@@ -41,7 +41,7 @@ class Cart extends StatelessWidget {
     final hasRxAttached = cart.hasPrescriptionAttached;
 
     final approvedPrescriptions = rxProvider?.prescriptions
-            .where((p) => p.status == PrescriptionStatus.approved)
+            .where((p) => p.status == PrescriptionStatus.approved && !cart.isPrescriptionAttachFailed(p.id))
             .toList() ??
         [];
 
@@ -374,10 +374,17 @@ class Cart extends StatelessWidget {
       final uploadName = (uploadedRx.doctorName != null && uploadedRx.doctorName!.trim().isNotEmpty)
           ? uploadedRx.doctorName!.trim()
           : uploadedRx.fileName;
-      await cart.attachPrescriptionId(uploadedRx.id, prescriptionName: uploadName);
+      final attached = await cart.attachPrescriptionId(uploadedRx.id, prescriptionName: uploadName);
 
       if (!context.mounted) return;
-      AppToast.success(context, 'Prescription "${uploadedRx.fileName}" uploaded and attached!');
+      if (attached) {
+        AppToast.success(context, 'Prescription "${uploadedRx.fileName}" uploaded and attached!');
+      } else {
+        AppToast.error(
+          context,
+          cart.actionError ?? 'Prescription uploaded, but could not be attached to cart yet.',
+        );
+      }
     }
   }
 
@@ -588,8 +595,16 @@ class Cart extends StatelessWidget {
                                           );
                                           if (!ctx.mounted) return;
                                           Navigator.pop(ctx);
-                                          if (success && context.mounted) {
-                                            AppToast.success(context, 'Prescription "$displayName" attached to cart!');
+                                          if (context.mounted) {
+                                            if (success) {
+                                              AppToast.success(context, 'Prescription "$displayName" attached to cart!');
+                                            } else {
+                                              AppToast.error(
+                                                context,
+                                                cart.actionError ??
+                                                    'Could not attach prescription. Please ensure it is verified and approved.',
+                                              );
+                                            }
                                           }
                                         },
                                         borderRadius: BorderRadius.circular(10),

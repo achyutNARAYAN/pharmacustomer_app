@@ -150,6 +150,23 @@ class OrdersRepository {
     return res != null;
   }
 
+  /// 7. Reorder past order (POST /api/v1/orders/:orderId/reorder)
+  Future<Map<String, dynamic>> reorderOrder({
+    required String orderId,
+    String mode = 'REPLACE',
+    List<String>? selectedItemIds,
+  }) async {
+    final res = await ApiService.reorderOrder(
+      orderId: orderId,
+      mode: mode,
+      selectedItemIds: selectedItemIds,
+    );
+    if (res is Map<String, dynamic>) {
+      return res;
+    }
+    return <String, dynamic>{};
+  }
+
   Future<void> clearOrders(String userId) async {
     await store.remove(keyFor(userId));
   }

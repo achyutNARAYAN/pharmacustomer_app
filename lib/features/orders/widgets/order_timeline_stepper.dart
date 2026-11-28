@@ -166,34 +166,42 @@ class OrderTimelineStepper extends StatelessWidget {
           children: [
             const Icon(Icons.timeline_rounded, color: AppTheme.subsidyTeal, size: 20),
             const SizedBox(width: 8),
-            const Text(
-              'Live Order Timeline',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.text,
-              ),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: isTerminal
-                    ? Colors.red.shade50
-                    : AppTheme.subsidyTeal.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: isTerminal
-                      ? Colors.red.shade200
-                      : AppTheme.subsidyTeal.withValues(alpha: 0.35),
+            const Expanded(
+              child: Text(
+                'Live Order Timeline',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.text,
                 ),
               ),
-              child: Text(
-                status.displayTitle,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isTerminal ? Colors.red.shade700 : AppTheme.primaryDark,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isTerminal
+                      ? Colors.red.shade50
+                      : AppTheme.subsidyTeal.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isTerminal
+                        ? Colors.red.shade200
+                        : AppTheme.subsidyTeal.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Text(
+                  status.displayTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isTerminal ? Colors.red.shade700 : AppTheme.primaryDark,
+                  ),
                 ),
               ),
             ),

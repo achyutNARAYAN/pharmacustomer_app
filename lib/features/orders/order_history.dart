@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/errors/failures.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/providers/cart_notifier.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/customer_support_sheet.dart';
@@ -112,29 +113,70 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
     super.dispose();
   }
 
-  void _handleReorder(BuildContext context, OrderModel order) {
+  Future<void> _handleReorder(BuildContext context, OrderModel order) async {
     final cart = context.read<CartNotifier>();
-    for (final item in order.items) {
-      cart.add(CartItem(
-        id: item.medicineId.isNotEmpty ? item.medicineId : item.name,
-        name: item.name,
-        pack: item.pack,
-        price: item.price,
-        quantity: item.quantity,
-        requiresPrescription: item.isPrescriptionRequired,
-      ));
+    final ordersProvider = context.read<OrdersProvider>();
+
+    if (ApiService.token == null) {
+      for (final item in order.items) {
+        cart.add(CartItem(
+          id: item.medicineId.isNotEmpty ? item.medicineId : item.name,
+          name: item.name,
+          pack: item.pack,
+          price: item.price,
+          quantity: item.quantity,
+          requiresPrescription: item.isPrescriptionRequired,
+        ));
+      }
+
+      AppToast.cart(
+        context,
+        '${order.items.length} medicines added to your cart',
+        onViewCart: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const Cart()),
+          );
+        },
+      );
+      return;
     }
 
-    AppToast.cart(
-      context,
-      '${order.items.length} medicines added to your cart',
-      onViewCart: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => const Cart()),
-        );
-      },
-    );
+    final effectiveId = order.id.isNotEmpty ? order.id : order.orderCode;
+    final selectedItemIds = order.items
+        .map((item) => item.medicineId)
+        .where((id) => id.isNotEmpty)
+        .toList();
+
+    try {
+      final res = await ordersProvider.reorderOrder(
+        orderId: effectiveId,
+        mode: 'REPLACE',
+        selectedItemIds: selectedItemIds,
+      );
+      await cart.syncRemoteCart(force: true);
+      if (!context.mounted) return;
+
+      final serverMsg = res['message']?.toString();
+      final toastMsg = (serverMsg != null && serverMsg.trim().isNotEmpty)
+          ? serverMsg.trim()
+          : '${order.items.length} medicines added to your cart';
+
+      AppToast.cart(
+        context,
+        toastMsg,
+        onViewCart: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const Cart()),
+          );
+        },
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      AppToast.error(context, msg.isNotEmpty ? msg : 'Unable to reorder right now');
+    }
   }
 
   void _showCancelOrderDialog(BuildContext context, OrderModel order) {

@@ -46,6 +46,9 @@ class CartNotifier extends ChangeNotifier {
   Timer? _stockHoldTimer;
   int _remainingHoldSeconds = 0;
   bool _userExplicitlyDetachedRx = false;
+  final Set<String> _failedPrescriptionIds = <String>{};
+
+  bool isPrescriptionAttachFailed(String id) => _failedPrescriptionIds.contains(id.trim());
 
   // ── Debounced Synchronization State ──────────────────────────────────────
   static const Duration _debounceDuration = Duration(milliseconds: 400);
@@ -180,7 +183,7 @@ class CartNotifier extends ChangeNotifier {
 
   bool get hasPrescriptionAttached {
     if (_summary.hasPrescriptionAttached) return true;
-    if (_remoteCart?.hasPrescription == true) return true;
+    if (_remoteCart != null) return _remoteCart!.hasPrescription;
     return _localPrescriptionIds.any((id) => id.trim().isNotEmpty);
   }
 
@@ -352,7 +355,12 @@ class CartNotifier extends ChangeNotifier {
     );
   }
 
-  void _applyRemoteCart(CartModel cart, {CartSummary? summary, List<CartWarning>? warnings}) {
+  void _applyRemoteCart(
+    CartModel cart, {
+    CartSummary? summary,
+    List<CartWarning>? warnings,
+    bool preserveRxOnNull = true,
+  }) {
     CartModel effectiveCart = cart;
     if (_pendingQuantities.isNotEmpty) {
       effectiveCart = _overlayPendingQuantities(cart);
@@ -376,20 +384,18 @@ class CartNotifier extends ChangeNotifier {
     // If backend returns null prescription (happens on qty PATCH / other partial updates),
     // preserve the previously attached prescription so the cart never accidentally loses it.
     final incomingRxId = effectiveCart.prescriptionId;
-    final hadRxBefore = (_remoteCart?.prescriptionId != null && _remoteCart!.prescriptionId!.isNotEmpty) ||
-        _localPrescriptionIds.any((id) => id.trim().isNotEmpty);
-    final backendDroppedRx = (incomingRxId == null || incomingRxId.isEmpty) && hadRxBefore && !_userExplicitlyDetachedRx;
+    final hadServerRxBefore = _remoteCart?.prescriptionId != null && _remoteCart!.prescriptionId!.isNotEmpty;
+    final backendDroppedRx =
+        preserveRxOnNull && (incomingRxId == null || incomingRxId.isEmpty) && hadServerRxBefore && !_userExplicitlyDetachedRx;
 
     if (backendDroppedRx) {
       // Rehydrate the previously known prescription ID back into the incoming cart
-      final preservedRxId = _remoteCart?.prescriptionId ?? _localPrescriptionIds.firstWhere((id) => id.trim().isNotEmpty, orElse: () => '');
-      if (preservedRxId.isNotEmpty) {
-        effectiveCart = effectiveCart.copyWith(
-          prescriptionId: preservedRxId,
-          prescriptionDoctorName: _attachedPrescriptionName ?? _remoteCart?.prescriptionDoctorName,
-        );
-        debugPrint('[CartNotifier] Preserved prescriptionId=$preservedRxId (backend returned null on partial update)');
-      }
+      final preservedRxId = _remoteCart!.prescriptionId!;
+      effectiveCart = effectiveCart.copyWith(
+        prescriptionId: preservedRxId,
+        prescriptionDoctorName: _attachedPrescriptionName ?? _remoteCart?.prescriptionDoctorName,
+      );
+      debugPrint('[CartNotifier] Preserved prescriptionId=$preservedRxId (backend returned null on partial update)');
     }
 
     _remoteCart = effectiveCart;
@@ -411,8 +417,9 @@ class CartNotifier extends ChangeNotifier {
     if (effectiveCart.prescriptionId != null && effectiveCart.prescriptionId!.isNotEmpty) {
       _localPrescriptionIds.clear();
       _localPrescriptionIds.add(effectiveCart.prescriptionId!);
-    } else if (effectiveCart.prescriptionId == '' || _userExplicitlyDetachedRx) {
+    } else if (effectiveCart.prescriptionId == '' || _userExplicitlyDetachedRx || !preserveRxOnNull) {
       _localPrescriptionIds.clear();
+      _attachedPrescriptionName = null;
     }
 
     if (effectiveCart.isLocked && effectiveCart.expiresAt != null) {
@@ -772,6 +779,7 @@ class CartNotifier extends ChangeNotifier {
           envelope.cart,
           summary: envelope.summary,
           warnings: envelope.warnings,
+          preserveRxOnNull: false,
         );
       }
     } catch (e) {
@@ -891,6 +899,15 @@ class CartNotifier extends ChangeNotifier {
       _isStoreAllocating = false;
       _actionError = e.toString();
       _storeAllocationMessage = null;
+      if (_actionError!.toLowerCase().contains('prescription')) {
+        // Server rejected allocation due to missing/unapproved prescription; clear any stale local Rx state.
+        _localPrescriptionIds.clear();
+        _attachedPrescriptionName = null;
+        if (_remoteCart != null) {
+          _remoteCart = _remoteCart!.copyWith(prescriptionId: '');
+        }
+        _schedulePersist();
+      }
       _safeNotify();
       return false;
     }
@@ -901,13 +918,17 @@ class CartNotifier extends ChangeNotifier {
     final cleanId = prescriptionId.trim();
     if (cleanId.isEmpty) return false;
 
+    final prevRxIds = List<String>.from(_localPrescriptionIds);
+    final prevRemoteCart = _remoteCart;
+    final prevName = _attachedPrescriptionName;
+
     _userExplicitlyDetachedRx = false;
     _actionError = null;
     if (prescriptionName != null && prescriptionName.trim().isNotEmpty) {
       _attachedPrescriptionName = prescriptionName.trim();
     }
 
-    // Immediately record locally so UI updates and customer is never stuck
+    // Optimistic update while remote call is in flight
     _localPrescriptionIds.clear();
     _localPrescriptionIds.add(cleanId);
     if (_remoteCart != null) {
@@ -923,6 +944,7 @@ class CartNotifier extends ChangeNotifier {
       try {
         final updatedCart = await _repository.attachPrescriptionRemote(cleanId);
         if (updatedCart != null) {
+          _failedPrescriptionIds.remove(cleanId);
           final resolvedCart = (updatedCart.prescriptionId == null || updatedCart.prescriptionId!.isEmpty)
               ? updatedCart.copyWith(
                   prescriptionId: cleanId,
@@ -934,17 +956,30 @@ class CartNotifier extends ChangeNotifier {
           _applyRemoteCart(resolvedCart);
           return true;
         }
+        // Null response: rollback optimistic state
+        _localPrescriptionIds
+          ..clear()
+          ..addAll(prevRxIds);
+        _remoteCart = prevRemoteCart;
+        _attachedPrescriptionName = prevName;
+        _failedPrescriptionIds.add(cleanId);
+        _actionError = 'Failed to attach prescription to cart.';
+        _schedulePersist();
+        _safeNotify();
+        return false;
       } catch (e) {
         _actionError = e.toString();
         debugPrint('[CartNotifier] attachPrescriptionRemote error: $e');
-        if (_remoteCart != null) {
-          _remoteCart = _remoteCart!.copyWith(
-            prescriptionId: cleanId,
-            prescriptionDoctorName: _attachedPrescriptionName,
-          );
-        }
+        // Rollback optimistic state so UI doesn't falsely show prescription as attached
+        _localPrescriptionIds
+          ..clear()
+          ..addAll(prevRxIds);
+        _remoteCart = prevRemoteCart;
+        _attachedPrescriptionName = prevName;
+        _failedPrescriptionIds.add(cleanId);
+        _schedulePersist();
         _safeNotify();
-        return true;
+        return false;
       }
     }
 

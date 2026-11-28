@@ -257,6 +257,34 @@ class OrdersProvider extends ChangeNotifier {
     }
   }
 
+  Future<Map<String, dynamic>> reorderOrder({
+    required String orderId,
+    String mode = 'REPLACE',
+    List<String>? selectedItemIds,
+  }) async {
+    final repo = _repository;
+    if (repo == null) {
+      throw Exception('OrdersRepository not initialized');
+    }
+    _isLoading = true;
+    _errorMessage = null;
+    _safeNotify();
+
+    try {
+      return await repo.reorderOrder(
+        orderId: orderId,
+        mode: mode,
+        selectedItemIds: selectedItemIds,
+      );
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      _safeNotify();
+    }
+  }
+
   void bindUser(String? userId) {
     if (_userId == userId) return;
     _userId = userId;

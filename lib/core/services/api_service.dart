@@ -913,4 +913,20 @@ class ApiService {
     }
     return await post(ApiConstants.cancelOrder(orderId), body: body);
   }
+
+  /// 16. Reorder Past Order (Populate Cart from Order)
+  /// Endpoint: POST /api/v1/orders/:orderId/reorder (supports Mongo _id or ORD-2026-0001 code)
+  static Future<dynamic> reorderOrder({
+    required String orderId,
+    String mode = 'REPLACE',
+    List<String>? selectedItemIds,
+  }) async {
+    final body = <String, dynamic>{
+      'mode': mode,
+    };
+    if (selectedItemIds != null && selectedItemIds.isNotEmpty) {
+      body['selectedItemIds'] = selectedItemIds;
+    }
+    return await post(ApiConstants.reorderOrder(orderId), body: body);
+  }
 }

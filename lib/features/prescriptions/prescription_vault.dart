@@ -325,11 +325,16 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
     }
   }
 
-  void _reorderMeds(String? rxId) {
+  Future<void> _reorderMeds(String? rxId) async {
     if (rxId != null) {
       final cart = context.read<CartNotifier?>();
-      cart?.attachPrescriptionId(rxId);
-      AppToast.success(context, 'Prescription linked! Pharmacist will verify refills.');
+      final ok = cart != null ? await cart.attachPrescriptionId(rxId) : true;
+      if (!mounted) return;
+      if (ok) {
+        AppToast.success(context, 'Prescription linked! Pharmacist will verify refills.');
+      } else {
+        AppToast.error(context, cart.actionError ?? 'Could not attach prescription to cart.');
+      }
       Navigator.push(
         context,
         MaterialPageRoute<void>(builder: (_) => const Cart()),
