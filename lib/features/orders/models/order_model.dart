@@ -92,7 +92,7 @@ enum OrderStatus {
       this == OrderStatus.STORE_ACCEPTED;
 
   /// Whether customer should show delivery OTP to rider
-  bool get showDeliveryOtp => this == OrderStatus.OUT_FOR_DELIVERY;
+  bool get showDeliveryOtp => isActive;
 
   /// Order is active / in progress
   bool get isActive =>

@@ -99,6 +99,7 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
             couponCode: couponCode,
             allocatedStore: allocatedStore,
             paymentMethod: widget.method,
+            deliveryOtp: placedOrder?.deliveryOtp,
           ),
         ),
       );

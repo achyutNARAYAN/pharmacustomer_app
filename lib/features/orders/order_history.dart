@@ -1032,8 +1032,10 @@ class _ActiveOrderCard extends StatelessWidget {
               ),
             ),
 
-            // Doorstep Delivery OTP (If Out for Delivery)
-            if (order.deliveryOtp != null && order.status.showDeliveryOtp) ...[
+            // Doorstep Delivery OTP (Active orders)
+            if (order.deliveryOtp != null &&
+                order.deliveryOtp!.trim().isNotEmpty &&
+                order.status.showDeliveryOtp) ...[
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

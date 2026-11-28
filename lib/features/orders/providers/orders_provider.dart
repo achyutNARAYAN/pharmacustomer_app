@@ -127,8 +127,23 @@ class OrdersProvider extends ChangeNotifier {
         search: search,
       );
       if (filterStatus == null && (search == null || search.isEmpty)) {
+        // Preserve any known deliveryOtp (e.g. from POST /orders) if GET /orders omits it
+        final knownOtps = <String, String>{};
+        for (final existing in _orders) {
+          final otp = existing.deliveryOtp?.trim();
+          if (otp != null && otp.isNotEmpty) {
+            if (existing.id.isNotEmpty) knownOtps[existing.id] = otp;
+            if (existing.orderCode.isNotEmpty) knownOtps[existing.orderCode] = otp;
+          }
+        }
+        final merged = remoteOrders.map((o) {
+          if (o.deliveryOtp != null && o.deliveryOtp!.trim().isNotEmpty) return o;
+          final fallbackOtp = knownOtps[o.id] ?? knownOtps[o.orderCode];
+          return fallbackOtp != null ? o.copyWith(deliveryOtp: fallbackOtp) : o;
+        }).toList();
+
         _orders.clear();
-        _orders.addAll(remoteOrders);
+        _orders.addAll(merged);
         _lastSyncedAt = DateTime.now();
         final uid = _userId;
         if (uid != null) {
@@ -190,7 +205,19 @@ class OrdersProvider extends ChangeNotifier {
       if (updated != null) {
         final idx = _orders.indexWhere((o) => o.id == updated.id || o.orderCode == updated.orderCode);
         if (idx != -1) {
-          _orders[idx] = updated;
+          final existingOtp = _orders[idx].deliveryOtp?.trim();
+          final resolved = (updated.deliveryOtp == null || updated.deliveryOtp!.trim().isEmpty) &&
+                  existingOtp != null &&
+                  existingOtp.isNotEmpty
+              ? updated.copyWith(deliveryOtp: existingOtp)
+              : updated;
+          _orders[idx] = resolved;
+          final uid = _userId;
+          if (uid != null) {
+            repo.schedulePersist(uid, _orders);
+          }
+          _safeNotify();
+          return resolved;
         } else {
           _orders.insert(0, updated);
         }

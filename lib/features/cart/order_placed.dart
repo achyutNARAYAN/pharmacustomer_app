@@ -32,6 +32,7 @@ class OrderPlaced extends StatefulWidget {
   final String? couponCode;
   final String? allocatedStore;
   final String? paymentMethod;
+  final String? deliveryOtp;
 
   const OrderPlaced({
     super.key,
@@ -45,6 +46,7 @@ class OrderPlaced extends StatefulWidget {
     this.couponCode,
     this.allocatedStore,
     this.paymentMethod,
+    this.deliveryOtp,
   });
 
   @override
@@ -431,6 +433,43 @@ class _OrderPlacedState extends State<OrderPlaced> {
                           const Icon(Icons.copy_rounded, size: 14, color: AppTheme.mutedText),
                         ],
                       ),
+                    ),
+                  ),
+                ],
+
+                // Doorstep Delivery OTP Chip
+                if (widget.deliveryOtp != null && widget.deliveryOtp!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2F1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.primary, width: 1.2),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.key_rounded, size: 18, color: AppTheme.primaryDark),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Delivery OTP: ',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.primaryDark,
+                          ),
+                        ),
+                        Text(
+                          widget.deliveryOtp!.trim(),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 3,
+                            color: AppTheme.primaryDark,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

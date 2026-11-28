@@ -276,6 +276,15 @@ class _LiveTrackingState extends State<LiveTracking> {
         : _cachedResolvedCoords!;
 
     backendData ??= fetchedOrder?.toJson();
+    final cachedOtp = matchedCachedOrder?.deliveryOtp?.trim();
+    if (cachedOtp != null && cachedOtp.isNotEmpty) {
+      backendData = <String, dynamic>{
+        ...?backendData,
+        if (backendData?['deliveryOtp'] == null ||
+            backendData!['deliveryOtp'].toString().trim().isEmpty)
+          'deliveryOtp': cachedOtp,
+      };
+    }
 
     var resolvedTracking = DeliveryTrackingModel.fromBackend(
       json: backendData,
