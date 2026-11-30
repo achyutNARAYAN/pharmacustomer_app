@@ -188,13 +188,12 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
     children: [
       ...list.map(
         (p) {
-          final shortId = p.id.length > 8 ? p.id.substring(0, 8) : p.id;
           final displayTitle = (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
               ? p.doctorName!.trim()
               : (p.fileName.trim().isNotEmpty ? p.fileName.trim() : 'Uploaded Prescription');
           final subtitle = p.status == PrescriptionStatus.approved
-              ? 'ID: #$shortId • Valid 1 month'
-              : 'ID: #$shortId • Uploaded ${_formatDate(p.createdAt)}';
+              ? '${p.id} • Valid 1 month'
+              : '${p.id} • Uploaded ${_formatDate(p.createdAt)}';
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: _prescriptionCard(
@@ -626,7 +625,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
               (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
                   ? p.doctorName!.trim()
                   : (p.fileName.trim().isNotEmpty ? p.fileName.trim() : 'Uploaded Prescription'),
-              'Prescription ${p.id.length > 8 ? p.id.substring(0, 8) : p.id}',
+              'Prescription ${p.id}',
               'Expired on ${_formatDate(p.createdAt)}',
               p.fileName,
               'Archived prescription record',
@@ -1064,7 +1063,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
 
     final docName = rx?.doctorName ?? 'Prescribing Physician';
     final docSpecialty = rx != null
-        ? 'Prescription ${rx.id.length > 8 ? rx.id.substring(0, 8) : rx.id}'
+        ? 'Prescription ${rx.id}'
         : 'Clinical Prescription';
 
     showPrescriptionDetailSheet(
@@ -1073,16 +1072,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
       status: rx?.status ?? status,
       doctorName: docName,
       doctorSpecialty: docSpecialty,
-      onArchive: () {
-      if (rxId != null) {
-        context.read<PrescriptionProvider?>()?.archivePrescription(rxId);
-      }
-      setState(() {
-        _tab = 2;
-      });
-      AppToast.info(context, 'Prescription moved to Past & Expired.');
-    },
-    onDelete: () async {
+      onDelete: () async {
       if (rxId != null) {
         final prov = context.read<PrescriptionProvider?>();
         final res = await prov?.deletePrescription(rxId);

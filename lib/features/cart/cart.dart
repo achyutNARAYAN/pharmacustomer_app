@@ -1082,15 +1082,6 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                             color: AppTheme.text,
                           ),
                         ),
-                        SizedBox(height: 1),
-                        Text(
-                          'Schedule H Compliance Verified',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.mutedText,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -1281,15 +1272,6 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                           color: AppTheme.text,
-                        ),
-                      ),
-                      SizedBox(height: 1),
-                      Text(
-                        'Schedule H Regulated Medicine',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.mutedText,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],

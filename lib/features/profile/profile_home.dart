@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../../core/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
@@ -195,37 +194,29 @@ class _ProfileHomeState extends State<ProfileHome> {
 
     // ── Live Order Metrics ──────────────────────────────────────────────────
     final totalOrdersCount = orders.length;
-    final inTransitCount = orders
-        .where((o) => o.status == OrderStatus.OUT_FOR_DELIVERY)
-        .length;
-    final activeOrdersCount = orders.where((o) => o.isActive).length;
     final deliveredCount =
         orders.where((o) => o.status == OrderStatus.DELIVERED).length;
+    final cancelledCount =
+        orders.where((o) => o.status == OrderStatus.CANCELLED).length;
 
-    final String ordersBadge;
-    final Color ordersBadgeBg;
-    final Color ordersBadgeFg;
-    if (inTransitCount > 0) {
-      ordersBadge = '$inTransitCount In Transit';
-      ordersBadgeBg = const Color(0xFFCCFBF1);
-      ordersBadgeFg = const Color(0xFF0F766E);
-    } else if (activeOrdersCount > 0) {
-      ordersBadge = '$activeOrdersCount Active';
-      ordersBadgeBg = const Color(0xFFCCFBF1);
-      ordersBadgeFg = const Color(0xFF0F766E);
-    } else if (deliveredCount > 0) {
-      ordersBadge = '$deliveredCount Delivered';
-      ordersBadgeBg = const Color(0xFFDCFCE7);
-      ordersBadgeFg = const Color(0xFF15803D);
-    } else if (totalOrdersCount > 0) {
-      ordersBadge = '$totalOrdersCount Orders';
-      ordersBadgeBg = const Color(0xFFF1F5F9);
-      ordersBadgeFg = const Color(0xFF475569);
-    } else {
-      ordersBadge = 'No Orders';
-      ordersBadgeBg = const Color(0xFFF1F5F9);
-      ordersBadgeFg = const Color(0xFF64748B);
-    }
+    final ordersBadges = <_QuickActionBadge>[
+      _QuickActionBadge(
+        label: '$deliveredCount Delivered',
+        bg: deliveredCount > 0 ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+        fg: deliveredCount > 0 ? const Color(0xFF15803D) : const Color(0xFF64748B),
+      ),
+      _QuickActionBadge(
+        label: '$cancelledCount Cancelled',
+        bg: cancelledCount > 0 ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
+        fg: cancelledCount > 0 ? const Color(0xFFB91C1C) : const Color(0xFF64748B),
+      ),
+    ];
+    final ordersIconBg = deliveredCount > 0
+        ? const Color(0xFFDCFCE7)
+        : (cancelledCount > 0 ? const Color(0xFFFEE2E2) : const Color(0xFFCCFBF1));
+    final ordersIconFg = deliveredCount > 0
+        ? const Color(0xFF15803D)
+        : (cancelledCount > 0 ? const Color(0xFFB91C1C) : const Color(0xFF0F766E));
 
     // ── Live Prescription Metrics ───────────────────────────────────────────
     final approvedRxCount = prescriptions
@@ -236,27 +227,33 @@ class _ProfileHomeState extends State<ProfileHome> {
             p.status == PrescriptionStatus.underReview ||
             p.status == PrescriptionStatus.uploaded)
         .length;
+    final expiredRxCount = prescriptions
+        .where((p) => p.status == PrescriptionStatus.expired)
+        .length;
 
-    final String rxBadge;
-    final Color rxBadgeBg;
-    final Color rxBadgeFg;
-    if (approvedRxCount > 0) {
-      rxBadge = '$approvedRxCount Approved';
-      rxBadgeBg = const Color(0xFFDCFCE7);
-      rxBadgeFg = const Color(0xFF15803D);
-    } else if (pendingRxCount > 0) {
-      rxBadge = '$pendingRxCount In Review';
-      rxBadgeBg = const Color(0xFFFEF3C7);
-      rxBadgeFg = const Color(0xFFD97706);
-    } else if (prescriptions.isNotEmpty) {
-      rxBadge = '${prescriptions.length} Saved';
-      rxBadgeBg = const Color(0xFFF1F5F9);
-      rxBadgeFg = const Color(0xFF475569);
-    } else {
-      rxBadge = '0 Approved';
-      rxBadgeBg = const Color(0xFFF1F5F9);
-      rxBadgeFg = const Color(0xFF64748B);
-    }
+    final rxBadges = <_QuickActionBadge>[
+      _QuickActionBadge(
+        label: '$approvedRxCount Approved',
+        bg: approvedRxCount > 0 ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+        fg: approvedRxCount > 0 ? const Color(0xFF15803D) : const Color(0xFF64748B),
+      ),
+      _QuickActionBadge(
+        label: '$pendingRxCount Approval Pending',
+        bg: pendingRxCount > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+        fg: pendingRxCount > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B),
+      ),
+      _QuickActionBadge(
+        label: '$expiredRxCount Expired',
+        bg: expiredRxCount > 0 ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
+        fg: expiredRxCount > 0 ? const Color(0xFFB91C1C) : const Color(0xFF64748B),
+      ),
+    ];
+    final rxIconBg = approvedRxCount > 0
+        ? const Color(0xFFDCFCE7)
+        : (pendingRxCount > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9));
+    final rxIconFg = approvedRxCount > 0
+        ? const Color(0xFF15803D)
+        : (pendingRxCount > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B));
 
     // ── Live Family Members ─────────────────────────────────────────────────
     final providerProfiles =
@@ -417,57 +414,60 @@ class _ProfileHomeState extends State<ProfileHome> {
           const SizedBox(height: 20),
 
           // ── 3. Quick Actions Grid ─────────────────────────────────────────
-          Row(
-            children: [
-              Expanded(
-                child: _QuickAction(
-                  title: 'My Orders',
-                  badge: ordersBadge,
-                  icon: Icons.local_shipping_outlined,
-                  iconBg: ordersBadgeBg,
-                  iconColor: ordersBadgeFg,
-                  badgeBg: ordersBadgeBg,
-                  badgeFg: ordersBadgeFg,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => const OrderHistory()),
-                  ).then((_) => _refreshBackendData(silent: true)),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _QuickAction(
+                    title: 'My Orders',
+                    badges: ordersBadges,
+                    icon: Icons.local_shipping_outlined,
+                    iconBg: ordersIconBg,
+                    iconColor: ordersIconFg,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(builder: (_) => const OrderHistory()),
+                    ).then((_) => _refreshBackendData(silent: true)),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _QuickAction(
-                  title: 'Prescriptions',
-                  badge: rxBadge,
-                  icon: Icons.receipt_long_outlined,
-                  iconBg: rxBadgeBg,
-                  iconColor: rxBadgeFg,
-                  badgeBg: rxBadgeBg,
-                  badgeFg: rxBadgeFg,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => PrescriptionVault(
-                        patientName: widget.name,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickAction(
+                    title: 'Prescriptions',
+                    badges: rxBadges,
+                    icon: Icons.receipt_long_outlined,
+                    iconBg: rxIconBg,
+                    iconColor: rxIconFg,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => PrescriptionVault(
+                          patientName: widget.name,
+                        ),
                       ),
-                    ),
-                  ).then((_) => _refreshBackendData(silent: true)),
+                    ).then((_) => _refreshBackendData(silent: true)),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _QuickAction(
-                  title: '24x7 Help',
-                  badge: 'Instant Chat',
-                  icon: Icons.support_agent_rounded,
-                  iconBg: const Color(0xFFE0F2FE),
-                  iconColor: const Color(0xFF0369A1),
-                  badgeBg: const Color(0xFFE0F2FE),
-                  badgeFg: const Color(0xFF0369A1),
-                  onTap: () => showCustomerSupportSheet(context),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickAction(
+                    title: '24x7 Help',
+                    badges: const [
+                      _QuickActionBadge(
+                        label: 'Instant Chat',
+                        bg: Color(0xFFE0F2FE),
+                        fg: Color(0xFF0369A1),
+                      ),
+                    ],
+                    icon: Icons.support_agent_rounded,
+                    iconBg: const Color(0xFFE0F2FE),
+                    iconColor: const Color(0xFF0369A1),
+                    onTap: () => showCustomerSupportSheet(context),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 16),
 
@@ -698,9 +698,6 @@ class _ProfileHomeState extends State<ProfileHome> {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// HERO CARD — Gradient with stats strip
-// ═══════════════════════════════════════════════════════════════════════════════
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
     required this.displayName,
@@ -848,7 +845,7 @@ class _HeroCard extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.15),
+                      color: Colors.white.withValues(alpha: 0.35),
                     ),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -862,7 +859,7 @@ class _HeroCard extends StatelessWidget {
                       ),
                       Container(
                         width: 1, height: 32,
-                        color: Colors.white.withValues(alpha: 0.2),
+                        color: Colors.white.withValues(alpha: 0.85),
                       ),
                       Expanded(
                         child: _StatItem(
@@ -872,7 +869,7 @@ class _HeroCard extends StatelessWidget {
                       ),
                       Container(
                         width: 1, height: 32,
-                        color: Colors.white.withValues(alpha: 0.2),
+                        color: Colors.white.withValues(alpha: 0.85),
                       ),
                       Expanded(
                         child: _StatItem(
@@ -894,7 +891,7 @@ class _HeroCard extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        color: Colors.white.withValues(alpha: 0.38),
                       ),
                     ),
                     child: Row(
@@ -908,8 +905,8 @@ class _HeroCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
                               color: Colors.white.withValues(alpha: 0.85),
                             ),
                           ),
@@ -921,7 +918,7 @@ class _HeroCard extends StatelessWidget {
                             'CHANGE',
                             style: TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.bold,
                               color: Color(0xFFA7F3D0),
                               letterSpacing: 0.5,
                             ),
@@ -1070,25 +1067,33 @@ class _FamilyPill extends StatelessWidget {
   }
 }
 
+class _QuickActionBadge {
+  const _QuickActionBadge({
+    required this.label,
+    required this.bg,
+    required this.fg,
+  });
+
+  final String label;
+  final Color bg;
+  final Color fg;
+}
+
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.title,
-    required this.badge,
+    required this.badges,
     required this.icon,
     required this.iconBg,
     required this.iconColor,
-    required this.badgeBg,
-    required this.badgeFg,
     required this.onTap,
   });
 
   final String title;
-  final String badge;
+  final List<_QuickActionBadge> badges;
   final IconData icon;
   final Color iconBg;
   final Color iconColor;
-  final Color badgeBg;
-  final Color badgeFg;
   final VoidCallback onTap;
 
   @override
@@ -1111,7 +1116,7 @@ class _QuickAction extends StatelessWidget {
           ],
         ),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
             Container(
               width: 44,
@@ -1134,18 +1139,26 @@ class _QuickAction extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: badgeBg,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                badge,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  color: badgeFg,
+            ...badges.map(
+              (b) => Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: b.bg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    b.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: b.fg,
+                    ),
+                  ),
                 ),
               ),
             ),

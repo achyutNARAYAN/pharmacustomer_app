@@ -5,32 +5,13 @@ import '../repositories/prescription_repository.dart';
 
 Future<void> showPrescriptionDetailSheet(
   BuildContext context, {
-  required VoidCallback onArchive,
   Future<void> Function()? onDelete,
   String? prescriptionId,
   PrescriptionStatus status = PrescriptionStatus.approved,
   String doctorName = 'Prescribing Physician',
   String doctorSpecialty = 'Clinical Prescription',
-  String prescriptionDetail = 'Verified & Stored in Vault',
 }) {
   final doc = doctorName;
-  String detail = prescriptionDetail;
-
-  if (prescriptionDetail == 'Verified & Stored in Vault') {
-    switch (status) {
-      case PrescriptionStatus.underReview:
-        detail = 'Under Review • Pharmacist verification in progress';
-        break;
-      case PrescriptionStatus.rejected:
-        detail = 'Rejected • Schedule H requirements not met';
-        break;
-      case PrescriptionStatus.expired:
-        detail = 'Expired • Valid validity period has lapsed';
-        break;
-      default:
-        detail = 'Verified & Stored in Vault';
-    }
-  }
 
   return showModalBottomSheet<void>(
     context: context,
@@ -126,19 +107,6 @@ Future<void> showPrescriptionDetailSheet(
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDFF7FB),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    detail,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                  ),
-                ),
                 const SizedBox(height: 8),
                 if (status == PrescriptionStatus.approved) ...[
                   ListTile(
@@ -156,19 +124,6 @@ Future<void> showPrescriptionDetailSheet(
                     subtitle: const Text('Fulfillment log and verification timestamps'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.pop(sheetContext),
-                  ),
-                  ListTile(
-                    leading: const _IconTile(Icons.archive_outlined),
-                    title: const Text(
-                      'Archive / Deactivate Prescription',
-                      style: TextStyle(color: Colors.amber),
-                    ),
-                    subtitle: const Text('Stops reminder cadence • Move to inactive'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      onArchive();
-                    },
                   ),
                 ],
                 if (status == PrescriptionStatus.underReview ||
