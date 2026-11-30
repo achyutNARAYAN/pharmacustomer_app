@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/providers/cart_notifier.dart';
+import '../../core/services/api_service.dart';
 import '../cart/cart.dart';
+import '../orders/providers/orders_provider.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/customer_support_sheet.dart';
@@ -325,26 +327,94 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
   }
 
   Future<void> _reorderMeds(String? rxId) async {
-    if (rxId != null) {
-      final cart = context.read<CartNotifier?>();
-      final ok = cart != null ? await cart.attachPrescriptionId(rxId) : true;
-      if (!mounted) return;
-      if (ok) {
-        AppToast.success(context, 'Prescription linked! Pharmacist will verify refills.');
-      } else {
-        AppToast.error(context, cart.actionError ?? 'Could not attach prescription to cart.');
-      }
-      Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => const Cart()),
-      );
-    } else {
+    if (rxId == null) {
       AppToast.info(context, 'Opening medicines catalog...');
       Navigator.push(
         context,
         MaterialPageRoute<void>(builder: (_) => const Search()),
       );
+      return;
     }
+
+    final cart = context.read<CartNotifier?>();
+    final orders = context.read<OrdersProvider?>();
+    int addedCount = 0;
+
+    try {
+      final detail = await ApiService.getPrescriptionById(rxId);
+      final payload = detail?['data'] is Map<String, dynamic>
+          ? detail!['data'] as Map<String, dynamic>
+          : detail;
+
+      if (payload != null) {
+        final assocOrders = payload['associatedOrders'];
+        final firstAssocOrder = assocOrders is List && assocOrders.isNotEmpty
+            ? assocOrders.first
+            : null;
+        final linkedOrderId = (payload['orderId'] ??
+                payload['lastOrderId'] ??
+                (firstAssocOrder is Map
+                    ? (firstAssocOrder['_id'] ?? firstAssocOrder['id'] ?? firstAssocOrder['orderId'])
+                    : firstAssocOrder) ??
+                (payload['order'] is Map ? (payload['order']['_id'] ?? payload['order']['id']) : null))
+            ?.toString();
+
+        if (linkedOrderId != null && linkedOrderId.isNotEmpty && orders != null) {
+          await orders.reorderOrder(orderId: linkedOrderId, mode: 'REPLACE');
+          await cart?.syncRemoteCart(force: true);
+          addedCount = cart?.items.length ?? 1;
+        } else {
+          final rawList = payload['approvedMedicines'] ??
+              payload['medicines'] ??
+              payload['approvedQuotas'] ??
+              payload['quotas'] ??
+              payload['items'];
+          if (rawList is List && cart != null) {
+            for (final entry in rawList) {
+              if (entry is! Map) continue;
+              final med = entry['medicine'];
+              final medId = (entry['medicineId'] ??
+                      (med is Map ? (med['_id'] ?? med['id']) : med) ??
+                      entry['_id'] ??
+                      entry['id'])
+                  ?.toString();
+              if (medId == null || medId.isEmpty) continue;
+              final qty = (entry['quantity'] as num?)?.toInt() ??
+                  (entry['approvedQuantity'] as num?)?.toInt() ??
+                  1;
+              await cart.addMedicine(medId, quantity: qty > 0 ? qty : 1);
+              addedCount++;
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Fall back to attaching the prescription so the user can still refill.
+    }
+
+    if (addedCount == 0 && (cart == null || cart.items.isEmpty)) {
+      if (!mounted) return;
+      AppToast.info(context, 'No medicines linked to this Rx yet. Add medicines first.');
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const Search()),
+      );
+      return;
+    }
+
+    final ok = cart != null ? await cart.attachPrescriptionId(rxId) : true;
+    if (!mounted) return;
+    if (!ok) {
+      AppToast.error(context, cart.actionError ?? 'Could not attach prescription to cart.');
+    } else if (addedCount > 0) {
+      AppToast.success(context, 'Medicines & prescription added to cart!');
+    } else {
+      AppToast.success(context, 'Prescription linked! Add medicines to reorder.');
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const Cart()),
+    );
   }
 
   Widget _prescriptionCard({

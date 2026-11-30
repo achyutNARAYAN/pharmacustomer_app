@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import 'core/logging/app_logger.dart';
 import 'core/providers/cart_notifier.dart';
 import 'core/providers/profile_notifier.dart';
+import 'core/storage/hive_store.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/secure_token_store.dart';
-import 'core/storage/shared_preferences_store.dart';
 import 'features/auth/models/auth_session.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/repositories/auth_repository.dart';
@@ -47,7 +47,7 @@ class AppDependencies {
 
   static Future<AppDependencies> bootstrap() async {
     final logger = ConsoleLogger();
-    final KeyValueStore store = SharedPreferencesStore();
+    final KeyValueStore store = await HiveKeyValueStore.open();
     final SecureTokenStore secureStore = FlutterSecureTokenStore();
 
     ApiService.logger = logger;

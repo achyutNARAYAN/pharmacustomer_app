@@ -62,13 +62,19 @@ class OrdersProvider extends ChangeNotifier {
     _safeNotify();
 
     // 1. Hydrate local cache only; remote orders are fetched lazily when Orders tab opens.
-    final loaded = await repo.hydrate(uid);
-    _orders.clear();
-    _orders.addAll(loaded);
-    _lastSyncedAt = null;
-
-    _status = LoadStatus.ready;
-    _safeNotify();
+    try {
+      final loaded = await repo.hydrate(uid);
+      if (_disposed || _userId != uid || _lastSyncedAt != null) return;
+      _orders.clear();
+      _orders.addAll(loaded);
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      if (!_disposed && _userId == uid) {
+        _status = LoadStatus.ready;
+        _safeNotify();
+      }
+    }
   }
 
   Future<void> syncRemoteOrders({
@@ -276,7 +282,10 @@ class OrdersProvider extends ChangeNotifier {
       // Revert optimistic update on failure
       if (idx != -1 && originalOrder != null) {
         _orders[idx] = originalOrder;
-        _safeNotify();
+        final uid = _userId;
+        if (uid != null) {
+          repo.schedulePersist(uid, _orders);
+        }
       }
       _errorMessage = e.toString();
       _safeNotify();
