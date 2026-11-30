@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/providers/cart_notifier.dart';
-import '../../core/providers/profile_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
+import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';

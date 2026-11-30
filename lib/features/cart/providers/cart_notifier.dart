@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
-import '../errors/failures.dart';
-import '../models/cart_item.dart';
-import '../../features/cart/models/cart_models.dart';
-import '../../features/cart/models/cart_snapshot.dart';
-import '../../features/cart/repositories/cart_repository.dart';
-import '../services/api_service.dart';
-import 'load_status.dart';
+import '../../../core/errors/failures.dart';
+import '../../../core/models/cart_item.dart';
+import '../models/cart_models.dart';
+import '../models/cart_snapshot.dart';
+import '../repositories/cart_repository.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/providers/load_status.dart';
 
 /// Senior Production-Grade CartNotifier managing local offline cache,
 /// 11 REST API endpoints, FinTech integer paise calculations,

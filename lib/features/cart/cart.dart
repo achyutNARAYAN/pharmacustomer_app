@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/providers/cart_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../../core/providers/load_status.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/theme.dart';
@@ -12,7 +12,7 @@ import '../prescriptions/repositories/prescription_repository.dart';
 import '../prescriptions/prescription_vault.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../prescriptions/prescription_review.dart';
-import '../../core/providers/profile_notifier.dart';
+import '../profile/providers/profile_notifier.dart';
 import 'address.dart';
 import 'coupon_offers.dart';
 

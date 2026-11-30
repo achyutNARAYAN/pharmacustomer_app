@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
-import '../../core/providers/cart_notifier.dart';
-import '../../core/providers/profile_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
+import '../profile/providers/profile_notifier.dart';
 import '../prescriptions/providers/prescription_provider.dart';
 import '../prescriptions/repositories/prescription_repository.dart';
 import '../orders/providers/orders_provider.dart';

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/logging/app_logger.dart';
-import 'core/providers/cart_notifier.dart';
-import 'core/providers/profile_notifier.dart';
+import 'features/cart/providers/cart_notifier.dart';
+import 'features/profile/providers/profile_notifier.dart';
 import 'core/storage/hive_store.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/secure_token_store.dart';

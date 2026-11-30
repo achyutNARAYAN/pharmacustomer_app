@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/errors/failures.dart';
-import '../../core/providers/cart_notifier.dart';
-import '../../core/providers/profile_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
+import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/utils/pincode_validator.dart';

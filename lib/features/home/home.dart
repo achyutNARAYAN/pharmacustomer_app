@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../core/models/medicine_model.dart';
-import '../../core/providers/cart_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import 'search.dart';

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/models/cart_item.dart';
 import '../../core/errors/failures.dart';
-import '../../core/providers/cart_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../orders/providers/orders_provider.dart';

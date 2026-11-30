@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/providers/cart_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../../core/theme.dart';
 import 'coupon_offers.dart';
 import 'order_review.dart';

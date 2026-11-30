@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/providers/cart_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../../core/models/medicine_model.dart';
 import '../../core/models/cart_item.dart';
 import '../cart/cart.dart';

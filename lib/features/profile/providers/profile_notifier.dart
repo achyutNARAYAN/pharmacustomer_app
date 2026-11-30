@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import '../services/api_service.dart';
-import '../../features/profile/repositories/profile_repository.dart';
-import 'load_status.dart';
+import '../../../core/services/api_service.dart';
+import '../repositories/profile_repository.dart';
+import '../../../core/providers/load_status.dart';
 
 class ProfileNotifier extends ChangeNotifier {
   final ProfileRepository? _repository;

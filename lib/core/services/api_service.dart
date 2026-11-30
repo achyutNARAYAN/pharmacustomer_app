@@ -1,25 +1,23 @@
 import 'dart:convert';
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../constants/api_constants.dart';
 import '../errors/failures.dart';
 import '../logging/app_logger.dart';
+import '../network/api_client.dart';
 
-/// Single unified ApiService for all HTTP communication with the MDP backend.
+/// Unified endpoint facade delegating HTTP transport to [ApiClient].
 class ApiService {
-  static http.Client _client = http.Client();
+  static final ApiClient _api = ApiClient.shared;
   static AppLogger? logger;
-  static String? _authToken;
   static String? _currentCustomerId;
   static Map<String, dynamic>? _cachedCustomerProfile;
 
   static void setHttpClient(http.Client client) {
-    _client = client;
+    _api.setHttpClient(client);
   }
 
   static String? _extractBusinessCustomerId([String? tokenToParse]) {
-    final t = tokenToParse ?? _authToken;
+    final t = tokenToParse ?? _api.token;
     if (t == null || t.isEmpty) return null;
     try {
       final parts = t.split('.');
@@ -95,7 +93,7 @@ class ApiService {
   }
 
   static void setToken(String? token) {
-    _authToken = token;
+    _api.setToken(token);
     if (token != null && token.isNotEmpty) {
       final bizId = _extractBusinessCustomerId(token);
       if (bizId != null && bizId.isNotEmpty) {
@@ -124,270 +122,20 @@ class ApiService {
     }
   }
 
-  static String? get token => _authToken;
+  static String? get token => _api.token;
 
-  static Map<String, String> _headers([Map<String, String>? extra]) {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-    if (_authToken != null && _authToken!.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $_authToken';
-    }
-    if (extra != null) {
-      headers.addAll(extra);
-    }
-    return headers;
-  }
+  // ── Raw HTTP Primitives (delegated to ApiClient) ──────────────────────────
 
-  static Uri _uri(String endpoint, [Map<String, dynamic>? queryParameters]) {
-    final cleanPath = endpoint.startsWith('/') ? endpoint : '/$endpoint';
-    final fullUrl = '${ApiConstants.baseUrl}$cleanPath';
-    final uri = Uri.parse(fullUrl);
-    if (queryParameters == null || queryParameters.isEmpty) {
-      return uri;
-    }
-    final stringParams = queryParameters.map(
-      (k, v) => MapEntry(k, v.toString()),
-    );
-    return uri.replace(queryParameters: stringParams);
-  }
+  static Future<dynamic> get(String endpoint, {Map<String, dynamic>? queryParameters}) =>
+      _api.get(endpoint, queryParameters: queryParameters);
 
-  static dynamic _processResponse(http.Response response) {
-    final statusCode = response.statusCode;
-    final bodyString = response.body;
+  static Future<dynamic> post(String endpoint, {dynamic body}) =>
+      _api.post(endpoint, body: body);
 
-    dynamic decoded;
-    if (bodyString.isNotEmpty) {
-      try {
-        decoded = jsonDecode(bodyString);
-      } catch (_) {
-        decoded = null;
-      }
-    }
+  static Future<dynamic> patch(String endpoint, {dynamic body}) =>
+      _api.patch(endpoint, body: body);
 
-    if (statusCode >= 200 && statusCode < 300) {
-      if (decoded is Map<String, dynamic> && decoded.containsKey('data')) {
-        return decoded['data'];
-      }
-      return decoded;
-    }
-
-    String message = 'HTTP Request failed with status $statusCode';
-    if (decoded is Map<String, dynamic> && decoded['error'] is Map) {
-      final errorMap = decoded['error'] as Map<String, dynamic>;
-      final baseMsg = errorMap['message']?.toString();
-      final details = errorMap['details'];
-      if (details is List && details.isNotEmpty) {
-        final detailMsgs = <String>[];
-        for (final item in details) {
-          if (item is Map) {
-            final field = item['field']?.toString();
-            final fieldMsg = item['message']?.toString();
-            if (fieldMsg != null) {
-              detailMsgs.add(field != null ? '$field: $fieldMsg' : fieldMsg);
-            }
-          } else if (item is String && item != 'string' && item.trim().isNotEmpty) {
-            detailMsgs.add(item.trim());
-          }
-        }
-        if (detailMsgs.isNotEmpty) {
-          message = detailMsgs.join(', ');
-        } else if (baseMsg != null && baseMsg.isNotEmpty) {
-          message = baseMsg;
-        }
-      } else if (baseMsg != null && baseMsg.isNotEmpty) {
-        message = baseMsg;
-      }
-    }
-
-    if (statusCode == 400) {
-      throw ValidationFailure(message);
-    } else if (statusCode == 401 || statusCode == 403) {
-      throw AuthFailure(message);
-    } else if (statusCode == 404) {
-      throw NetworkFailure(message, statusCode: 404);
-    } else if (statusCode == 429) {
-      throw NetworkFailure(
-        message != 'HTTP Request failed with status 429'
-            ? message
-            : 'Too many requests. Cooldown active, please wait.',
-        statusCode: 429,
-      );
-    } else {
-      throw NetworkFailure(message, statusCode: statusCode);
-    }
-  }
-
-  // ── Terminal API Traffic Logging ──────────────────────────────────────────
-
-  static void _logRequest(String method, Uri uri, {Map<String, String>? headers, dynamic body}) {
-    if (kReleaseMode) return;
-    final buffer = StringBuffer();
-    buffer.writeln('\n==================== [API REQUEST] 🚀 ====================');
-    buffer.writeln('Endpoint: $method ${uri.toString()}');
-    if (headers != null && headers.isNotEmpty) {
-      final safeHeaders = Map<String, String>.from(headers);
-      if (safeHeaders.containsKey('Authorization')) {
-        final auth = safeHeaders['Authorization']!;
-        if (auth.length > 25) {
-          safeHeaders['Authorization'] = '${auth.substring(0, 18)}...${auth.substring(auth.length - 4)}';
-        }
-      }
-      buffer.writeln('Headers : $safeHeaders');
-    }
-    if (body != null) {
-      try {
-        final formatted = const JsonEncoder.withIndent('  ').convert(body is String ? jsonDecode(body) : body);
-        buffer.writeln('Payload :\n$formatted');
-      } catch (_) {
-        buffer.writeln('Payload : $body');
-      }
-    } else {
-      buffer.writeln('Payload : <none>');
-    }
-    buffer.write('==========================================================');
-    debugPrint(buffer.toString());
-  }
-
-  static void _logResponse(String method, Uri uri, http.Response response, {int? durationMs}) {
-    if (kReleaseMode) return;
-    final buffer = StringBuffer();
-    final status = response.statusCode;
-    final isSuccess = status >= 200 && status < 300;
-    final icon = isSuccess ? '✅ [API RESPONSE]' : '⚠️ [API ERROR RESPONSE]';
-    final dur = durationMs != null ? ' (${durationMs}ms)' : '';
-    buffer.writeln('\n-------------------- $icon --------------------');
-    buffer.writeln('Status  : $status$dur');
-    buffer.writeln('Endpoint: $method ${uri.toString()}');
-    if (response.body.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(response.body);
-        final formatted = const JsonEncoder.withIndent('  ').convert(decoded);
-        buffer.writeln('Response:\n$formatted');
-      } catch (_) {
-        buffer.writeln('Response: ${response.body}');
-      }
-    } else {
-      buffer.writeln('Response: <empty body>');
-    }
-    buffer.write('----------------------------------------------------------');
-    debugPrint(buffer.toString());
-  }
-
-  static void _logError(String method, Uri uri, Object error, {int? durationMs}) {
-    if (kReleaseMode) return;
-    final dur = durationMs != null ? ' (${durationMs}ms)' : '';
-    debugPrint(
-      '\n-------------------- ❌ [API NETWORK ERROR] --------------------\n'
-      'Status  : FAILED$dur\n'
-      'Endpoint: $method ${uri.toString()}\n'
-      'Error   : $error\n'
-      '----------------------------------------------------------',
-    );
-  }
-
-  // ── Raw HTTP Primitives ───────────────────────────────────────────────────
-
-  static Future<dynamic> get(String endpoint, {Map<String, dynamic>? queryParameters}) async {
-    final uri = _uri(endpoint, queryParameters);
-    final headers = _headers();
-    _logRequest('GET', uri, headers: headers);
-    final sw = Stopwatch()..start();
-    try {
-      final response = await _client.get(uri, headers: headers);
-      sw.stop();
-      _logResponse('GET', uri, response, durationMs: sw.elapsedMilliseconds);
-      return _processResponse(response);
-    } on SocketException catch (e) {
-      sw.stop();
-      _logError('GET', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('No internet connection', cause: e);
-    } on Failure {
-      rethrow;
-    } catch (e) {
-      sw.stop();
-      _logError('GET', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('Unexpected network error', cause: e);
-    }
-  }
-
-  static Future<dynamic> post(String endpoint, {dynamic body}) async {
-    final uri = _uri(endpoint);
-    final headers = _headers();
-    _logRequest('POST', uri, headers: headers, body: body);
-    final sw = Stopwatch()..start();
-    try {
-      final response = await _client.post(
-        uri,
-        headers: headers,
-        body: body != null ? jsonEncode(body) : null,
-      );
-      sw.stop();
-      _logResponse('POST', uri, response, durationMs: sw.elapsedMilliseconds);
-      return _processResponse(response);
-    } on SocketException catch (e) {
-      sw.stop();
-      _logError('POST', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('No internet connection', cause: e);
-    } on Failure {
-      rethrow;
-    } catch (e) {
-      sw.stop();
-      _logError('POST', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('Unexpected network error', cause: e);
-    }
-  }
-
-  static Future<dynamic> patch(String endpoint, {dynamic body}) async {
-    final uri = _uri(endpoint);
-    final headers = _headers();
-    _logRequest('PATCH', uri, headers: headers, body: body);
-    final sw = Stopwatch()..start();
-    try {
-      final response = await _client.patch(
-        uri,
-        headers: headers,
-        body: body != null ? jsonEncode(body) : null,
-      );
-      sw.stop();
-      _logResponse('PATCH', uri, response, durationMs: sw.elapsedMilliseconds);
-      return _processResponse(response);
-    } on SocketException catch (e) {
-      sw.stop();
-      _logError('PATCH', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('No internet connection', cause: e);
-    } on Failure {
-      rethrow;
-    } catch (e) {
-      sw.stop();
-      _logError('PATCH', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('Unexpected network error', cause: e);
-    }
-  }
-
-  static Future<dynamic> delete(String endpoint) async {
-    final uri = _uri(endpoint);
-    final headers = _headers();
-    _logRequest('DELETE', uri, headers: headers);
-    final sw = Stopwatch()..start();
-    try {
-      final response = await _client.delete(uri, headers: headers);
-      sw.stop();
-      _logResponse('DELETE', uri, response, durationMs: sw.elapsedMilliseconds);
-      return _processResponse(response);
-    } on SocketException catch (e) {
-      sw.stop();
-      _logError('DELETE', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('No internet connection', cause: e);
-    } on Failure {
-      rethrow;
-    } catch (e) {
-      sw.stop();
-      _logError('DELETE', uri, e, durationMs: sw.elapsedMilliseconds);
-      throw NetworkFailure('Unexpected network error', cause: e);
-    }
-  }
+  static Future<dynamic> delete(String endpoint) => _api.delete(endpoint);
 
   // ── 1. Auth & OTP Endpoints ───────────────────────────────────────────────
 

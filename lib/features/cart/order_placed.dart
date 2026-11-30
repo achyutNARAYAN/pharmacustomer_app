@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/cart_item.dart';
-import '../../core/providers/cart_notifier.dart';
-import '../../core/providers/profile_notifier.dart';
+import '../cart/providers/cart_notifier.dart';
+import '../profile/providers/profile_notifier.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/customer_support_sheet.dart';
