@@ -55,6 +55,7 @@ class _SearchState extends State<Search> {
     _debounceTimer?.cancel();
     final trimmed = val.trim();
     if (trimmed.isEmpty) {
+      _searchRequestId++;
       setState(() {
         _liveMedicines = [];
         _isSearching = false;

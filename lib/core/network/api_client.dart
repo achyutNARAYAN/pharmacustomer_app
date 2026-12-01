@@ -97,7 +97,7 @@ class ApiClient {
     _logRequest(method, uri, headers: headers, body: body);
     final sw = Stopwatch()..start();
     try {
-      final response = await request(uri, headers);
+      final response = await request(uri, headers).timeout(const Duration(seconds: 60));
       sw.stop();
       _logResponse(method, uri, response, durationMs: sw.elapsedMilliseconds);
       return _processResponse(response);
@@ -177,7 +177,7 @@ class ApiClient {
   void _logRequest(String method, Uri uri, {Map<String, String>? headers, dynamic body}) {
     if (kReleaseMode) return;
     final buffer = StringBuffer();
-    buffer.writeln('\n==================== [API REQUEST] 🚀 ====================');
+    buffer.writeln('\n============= [API REQUEST] 🚀 ==============');
     buffer.writeln('Endpoint: $method ${uri.toString()}');
     if (headers != null && headers.isNotEmpty) {
       final safeHeaders = Map<String, String>.from(headers);
@@ -201,7 +201,7 @@ class ApiClient {
     } else {
       buffer.writeln('Payload : <none>');
     }
-    buffer.write('==========================================================');
+    buffer.write('========================');
     debugPrint(buffer.toString());
   }
 
@@ -226,7 +226,7 @@ class ApiClient {
     } else {
       buffer.writeln('Response: <empty body>');
     }
-    buffer.write('----------------------------------------------------------');
+    buffer.write('------------------------------------------');
     debugPrint(buffer.toString());
   }
 
@@ -234,11 +234,11 @@ class ApiClient {
     if (kReleaseMode) return;
     final dur = durationMs != null ? ' (${durationMs}ms)' : '';
     debugPrint(
-      '\n-------------------- ❌ [API NETWORK ERROR] --------------------\n'
+      '\n------------ ❌ [API NETWORK ERROR] ----------\n'
       'Status  : FAILED$dur\n'
       'Endpoint: $method ${uri.toString()}\n'
       'Error   : $error\n'
-      '----------------------------------------------------------',
+      '----------------------------------------',
     );
   }
 }

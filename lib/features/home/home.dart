@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/models/medicine_model.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../../core/services/api_service.dart';
+import '../../core/storage/medicines_cache.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import 'search.dart';
 import '../cart/address.dart';
@@ -42,6 +43,7 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+    _loadCachedTrending();
     _fetchTrending();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -60,6 +62,19 @@ class _HomeState extends State<Home> {
     ]);
   }
 
+  void _loadCachedTrending() {
+    if (_cachedTrending.isNotEmpty) {
+      _trendingMedicines = _cachedTrending;
+      return;
+    }
+    final cached = MedicinesCache.loadTrending();
+    if (cached.isNotEmpty) {
+      final parsed = cached.map((m) => Medicine.fromJson(m)).toList();
+      _cachedTrending = parsed;
+      _trendingMedicines = parsed;
+    }
+  }
+
   Future<void> _fetchTrending({bool force = false}) async {
     if (!force &&
         _cachedTrending.isNotEmpty &&
@@ -70,12 +85,15 @@ class _HomeState extends State<Home> {
       }
       return;
     }
-    setState(() => _isLoadingTrending = true);
+    if (_trendingMedicines.isEmpty) {
+      setState(() => _isLoadingTrending = true);
+    }
     try {
       final items = await ApiService.searchMedicines(limit: 20);
       final parsed = items.map((m) => Medicine.fromJson(m)).toList();
       _cachedTrending = parsed;
       _trendingFetchedAt = DateTime.now();
+      MedicinesCache.saveTrending(items);
       if (mounted) {
         setState(() {
           _trendingMedicines = parsed;

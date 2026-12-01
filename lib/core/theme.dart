@@ -48,7 +48,7 @@ class AppTheme {
   static const Color deliveryYellow = Color(0xFFEAB308);
 
   // ── Theme ────────────────────────────────────────────────────────────────────
-  static ThemeData get lightTheme {
+  static final ThemeData lightTheme = (() {
     final base = GoogleFonts.dmSansTextTheme().copyWith(
       displayLarge: GoogleFonts.dmSans(fontSize: 32, fontWeight: FontWeight.bold, color: text, letterSpacing: -0.5),
       displayMedium: GoogleFonts.dmSans(fontSize: 28, fontWeight: FontWeight.bold, color: text, letterSpacing: -0.5),
@@ -169,5 +169,5 @@ class AppTheme {
       // ── Divider ─────────────────────────────────────────────────────────────
       dividerTheme: const DividerThemeData(color: outlineBorder, thickness: 1, space: 1),
     );
-  }
+  })();
 }

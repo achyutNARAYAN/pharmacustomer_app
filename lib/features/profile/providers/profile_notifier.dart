@@ -231,6 +231,8 @@ class ProfileNotifier extends ChangeNotifier {
     phoneNumber = '';
     email = '';
     address = '';
+    workAddress = '';
+    parentsAddress = '';
     profileImagePath = null;
     _status = LoadStatus.ready;
     _safeNotify();

@@ -200,10 +200,12 @@ class CustomerAddressProvider extends ChangeNotifier {
     try {
       await repository.setDefaultAddress(addressId);
       _addresses = repository.cachedAddresses;
-      _selectedAddress = _addresses.firstWhere(
-        (a) => a.id == addressId,
-        orElse: () => _addresses.first,
-      );
+      _selectedAddress = _addresses.isEmpty
+          ? null
+          : _addresses.firstWhere(
+              (a) => a.id == addressId,
+              orElse: () => _addresses.first,
+            );
       _safeNotify();
     } catch (_) {
       _error = 'Failed to set default address.';
