@@ -47,6 +47,7 @@ class CartNotifier extends ChangeNotifier {
   int _remainingHoldSeconds = 0;
   bool _userExplicitlyDetachedRx = false;
   final Set<String> _failedPrescriptionIds = <String>{};
+  int _clearEpoch = 0;
 
   bool isPrescriptionAttachFailed(String id) => _failedPrescriptionIds.contains(id.trim());
 
@@ -263,7 +264,8 @@ class CartNotifier extends ChangeNotifier {
         refresh();
       } else {
         _remainingHoldSeconds = remaining;
-        _safeNotify();
+        // ponytail: skip _safeNotify() every second to avoid rebuilding Cart/Payment/OrderReview;
+        // use ValueNotifier if a live per-second countdown widget is added later.
       }
     });
   }
@@ -568,6 +570,7 @@ class CartNotifier extends ChangeNotifier {
   Future<void> _executeSync(String key) async {
     if (_disposed) return;
     if (_inFlightSyncs.contains(key)) return;
+    final epoch = _clearEpoch;
 
     if (!_pendingQuantities.containsKey(key)) return;
     final targetQty = _pendingQuantities[key]!;
@@ -626,7 +629,7 @@ class CartNotifier extends ChangeNotifier {
           debugPrint('[CartNotifier._executeSync] PATCH updateRemoteQuantity(apiId=$apiId, qty=$targetQty)');
           try {
             final updatedCart = await _repository.updateRemoteQuantity(apiId, targetQty);
-            if (updatedCart != null) {
+            if (updatedCart != null && epoch == _clearEpoch) {
               syncSucceeded = true;
               _applyRemoteCart(updatedCart);
             }
@@ -639,7 +642,7 @@ class CartNotifier extends ChangeNotifier {
                   ? remoteItem.medicineId
                   : cleanKey;
               final updatedCart = await _repository.addRemoteItem(medId, targetQty);
-              if (updatedCart != null) {
+              if (updatedCart != null && epoch == _clearEpoch) {
                 syncSucceeded = true;
                 _applyRemoteCart(updatedCart);
               }
@@ -650,7 +653,7 @@ class CartNotifier extends ChangeNotifier {
         } else {
           debugPrint('[CartNotifier._executeSync] DELETE removeRemoteItem(apiId=$apiId)');
           final updatedCart = await _repository.removeRemoteItem(apiId);
-          if (updatedCart != null) {
+          if (updatedCart != null && epoch == _clearEpoch) {
             syncSucceeded = true;
             _applyRemoteCart(updatedCart);
           }
@@ -704,7 +707,7 @@ class CartNotifier extends ChangeNotifier {
           if (_objectIdRegExp.hasMatch(resolvedId) || (!resolvedId.contains('-') && !resolvedId.contains(' ') && !resolvedId.contains('_forte'))) {
             debugPrint('[CartNotifier._executeSync] POST addRemoteItem(resolvedId=$resolvedId, qty=$targetQty)');
             final updatedCart = await _repository.addRemoteItem(resolvedId, targetQty);
-            if (updatedCart != null) {
+            if (updatedCart != null && epoch == _clearEpoch) {
               syncSucceeded = true;
               _applyRemoteCart(updatedCart);
             }
@@ -835,6 +838,7 @@ class CartNotifier extends ChangeNotifier {
 
   /// 5. Clear entire cart
   Future<void> clearAll() async {
+    _clearEpoch++;
     _actionError = null;
     _allocatedStoreId = null;
     _storeAllocationMessage = null;

@@ -69,7 +69,7 @@ class CartItem {
       return null;
     }
 
-    if (quantity < 1 || quantity > 10) return null;
+    if (quantity < 1 || quantity > 50) return null;
 
     double parsedPrice = 0.0;
     if (rawPrice is int) {

@@ -31,7 +31,7 @@ class _LiveTrackingState extends State<LiveTracking> {
   bool _isLoading = true;
   Timer? _pollTimer;
   Timer? _countdownTimer;
-  Duration _remainingSla = Duration.zero;
+  final ValueNotifier<Duration> _remainingSlaNotifier = ValueNotifier(Duration.zero);
   List<LatLng>? _cachedRoutePoints;
   LatLng? _cachedDestination;
   CustomerAddress? _cachedAddress;
@@ -47,6 +47,7 @@ class _LiveTrackingState extends State<LiveTracking> {
   void dispose() {
     _pollTimer?.cancel();
     _countdownTimer?.cancel();
+    _remainingSlaNotifier.dispose();
     _mapController?.dispose();
     super.dispose();
   }
@@ -77,6 +78,7 @@ class _LiveTrackingState extends State<LiveTracking> {
 
     // 2. 15-Minute Chemist Acceptance Countdown
     _countdownTimer?.cancel();
+    _remainingSlaNotifier.dispose();
     _countdownTimer = null;
 
     final isAwaitingChemist = order != null &&
@@ -89,9 +91,9 @@ class _LiveTrackingState extends State<LiveTracking> {
       final now = DateTime.now();
       final diff = deadline.difference(now);
       if (diff.isNegative || diff == Duration.zero) {
-        _remainingSla = Duration.zero;
+        _remainingSlaNotifier.value = Duration.zero;
       } else {
-        _remainingSla = diff;
+        _remainingSlaNotifier.value = diff;
         _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
           if (!mounted) {
             timer.cancel();
@@ -101,19 +103,19 @@ class _LiveTrackingState extends State<LiveTracking> {
           if (currentDiff.isNegative || currentDiff == Duration.zero) {
             timer.cancel();
             if (mounted) {
-              setState(() => _remainingSla = Duration.zero);
+              _remainingSlaNotifier.value = Duration.zero;
               // Trigger immediate fetch upon SLA timeout (00:00) to catch backend status change (rejection/timeout)
               await _fetchTracking(silent: true);
             }
           } else {
             if (mounted) {
-              setState(() => _remainingSla = currentDiff);
+              _remainingSlaNotifier.value = currentDiff;
             }
           }
         });
       }
     } else {
-      _remainingSla = Duration.zero;
+      _remainingSlaNotifier.value = Duration.zero;
     }
   }
 
@@ -559,7 +561,7 @@ class _LiveTrackingState extends State<LiveTracking> {
             builder: (context, scrollController) {
               final isAwaitingChemist = (_orderModel?.status == OrderStatus.ORDER_PLACED) &&
                   (_orderModel?.isStoreAccepted != true) &&
-                  (_remainingSla > Duration.zero);
+                  (_remainingSlaNotifier.value > Duration.zero);
 
               final isAcceptedOrPacking = (_orderModel?.isStoreAccepted == true ||
                       _orderModel?.status == OrderStatus.STORE_ACCEPTED ||
@@ -649,13 +651,16 @@ class _LiveTrackingState extends State<LiveTracking> {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: const Color(0xFFF59E0B)),
                               ),
-                              child: Text(
-                                _formatDuration(_remainingSla),
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'monospace',
-                                  color: Color(0xFFB45309),
+                              child: ValueListenableBuilder<Duration>(
+                                valueListenable: _remainingSlaNotifier,
+                                builder: (_, sla, __) => Text(
+                                  _formatDuration(sla),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    fontFamily: 'monospace',
+                                    color: Color(0xFFB45309),
+                                  ),
                                 ),
                               ),
                             ),

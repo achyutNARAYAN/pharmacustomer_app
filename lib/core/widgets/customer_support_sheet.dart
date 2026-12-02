@@ -337,9 +337,9 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 child: InkWell(
-                  onTap: () {
-                    Navigator.pop(context);
-                    _openWhatsApp();
+                  onTap: () async {
+                    await _openWhatsApp();
+                    if (context.mounted) Navigator.pop(context);
                   },
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
@@ -426,9 +426,9 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 child: InkWell(
-                  onTap: () {
-                    Navigator.pop(context);
-                    _callSupport();
+                  onTap: () async {
+                    await _callSupport();
+                    if (context.mounted) Navigator.pop(context);
                   },
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
@@ -623,9 +623,9 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
               // ── Footer: Clean Email Support Option ────────────────────────
               Center(
                 child: InkWell(
-                  onTap: () {
-                    Navigator.pop(context);
-                    _sendEmail();
+                  onTap: () async {
+                    await _sendEmail();
+                    if (context.mounted) Navigator.pop(context);
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(

@@ -202,8 +202,8 @@ class _OrderPlacedState extends State<OrderPlaced> {
 
   @override
   Widget build(BuildContext context) {
-    final cart = context.watch<CartNotifier>();
-    final profile = context.watch<ProfileNotifier>();
+    final cart = context.read<CartNotifier>();
+    final profile = context.read<ProfileNotifier>();
 
     CustomerAddressProvider? addressProvider;
     try {

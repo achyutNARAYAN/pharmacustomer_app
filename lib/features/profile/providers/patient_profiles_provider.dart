@@ -59,11 +59,13 @@ class PatientProfilesProvider extends ChangeNotifier {
   }
 
   Future<void> setDefault(PatientProfile profile) async {
-    for (final patient in profiles) {
-      await repository.updateProfile(
-        patient.copyWith(isDefault: patient.id == profile.id),
-      );
-    }
+    await Future.wait(
+      profiles.map(
+        (patient) => repository.updateProfile(
+          patient.copyWith(isDefault: patient.id == profile.id),
+        ),
+      ),
+    );
     await refresh();
   }
 }
