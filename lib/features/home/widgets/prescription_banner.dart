@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme.dart';
+import '../../../core/widgets/doctor_mascot.dart';
 import '../../prescriptions/prescription_upload_sheet.dart';
 
 /// Full-width teal banner prompting the user to upload a prescription.
@@ -123,12 +124,8 @@ class _AnimatedDoctorBadgeState extends State<_AnimatedDoctorBadge>
             width: 1.5,
           ),
         ),
-        child: const Center(
-          child: Icon(
-            Icons.medical_services_rounded,
-            color: Colors.white,
-            size: 28,
-          ),
+        child: ClipOval(
+          child: const DoctorMascot(size: 54),
         ),
       ),
     );

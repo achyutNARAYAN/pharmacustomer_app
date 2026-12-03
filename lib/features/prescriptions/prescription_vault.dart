@@ -6,6 +6,7 @@ import '../../core/services/api_service.dart';
 import '../cart/cart.dart';
 import '../orders/providers/orders_provider.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/doctor_mascot.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import '../home/search.dart';
@@ -235,11 +236,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.description_outlined,
-                color: AppTheme.primary,
-                size: 44,
-              ),
+              child: const DoctorMascot(size: 96),
             ),
             const SizedBox(height: 22),
             const Text(

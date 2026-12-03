@@ -152,55 +152,96 @@ class PrescriptionProvider extends ChangeNotifier {
   Future<void> _doSyncRemotePrescriptions() async {
     if (_repository == null || _userId == null || ApiService.token == null) return;
     try {
-      final remoteItems = await ApiService.listPrescriptions(customerId: _userId);
+      final remoteItems = await ApiService.listPrescriptions(
+        customerId: _userId,
+      );
       _lastSyncedAt = DateTime.now();
-      if (remoteItems.isNotEmpty) {
-        for (final item in remoteItems) {
-          final rxId = (item['prescriptionId'] ??
-                  item['_id'] ??
-                  item['id'] ??
-                  item['rxId'] ??
-                  '')
-              .toString();
-          if (rxId.isEmpty) continue;
+      final localOnly = _prescriptions
+          .where(
+            (p) =>
+                p.id.startsWith('rx_') ||
+                (p.localId?.startsWith('rx_') ?? false),
+          )
+          .toList();
+      final remoteSnapshot = <Prescription>[];
 
-          final statusStr = (item['status'] as String? ?? '').toUpperCase();
-          final status = switch (statusStr) {
-            'APPROVED' => PrescriptionStatus.approved,
-            'REJECTED' => PrescriptionStatus.rejected,
-            'EXPIRED' => PrescriptionStatus.expired,
-            'PENDING' || 'UNDER_REVIEW' || 'IN_REVIEW' || 'PENDING_REVIEW' || 'IN_PROGRESS' => PrescriptionStatus.underReview,
-            _ => PrescriptionStatus.underReview,
-          };
+      for (final item in remoteItems) {
+        final rxId =
+            (item['prescriptionId'] ??
+                    item['_id'] ??
+                    item['id'] ??
+                    item['rxId'] ??
+                    '')
+                .toString();
+        if (rxId.isEmpty) continue;
 
-          final existingIndex = _prescriptions.indexWhere((p) => p.id == rxId);
-          if (existingIndex >= 0) {
-            _prescriptions[existingIndex] = _prescriptions[existingIndex].copyWith(
-              status: status,
-              remoteUrl: item['documentUrl'] as String? ?? _prescriptions[existingIndex].remoteUrl,
-              doctorName: item['doctorName'] as String? ?? _prescriptions[existingIndex].doctorName,
-              updatedAt: DateTime.now(),
-            );
+        final statusStr = (item['status'] as String? ?? '').toUpperCase();
+        final status = switch (statusStr) {
+          'APPROVED' => PrescriptionStatus.approved,
+          'REJECTED' => PrescriptionStatus.rejected,
+          'EXPIRED' => PrescriptionStatus.expired,
+          'PENDING' ||
+          'UNDER_REVIEW' ||
+          'IN_REVIEW' ||
+          'PENDING_REVIEW' ||
+          'IN_PROGRESS' => PrescriptionStatus.underReview,
+          _ => PrescriptionStatus.underReview,
+        };
+        final existing = _prescriptions.where((p) => p.id == rxId).firstOrNull;
+        final now = DateTime.now();
+        final createdAt =
+            DateTime.tryParse(item['prescriptionDate'] as String? ?? '') ??
+            existing?.createdAt ??
+            now;
+        remoteSnapshot.add(
+          Prescription(
+            id: rxId,
+            localId: existing?.localId,
+            source: existing?.source ?? 'upload',
+            status: status,
+            fileName:
+                item['fileName'] as String? ??
+                existing?.fileName ??
+                'Prescription.pdf',
+            mime:
+                item['mimeType'] as String? ??
+                existing?.mime ??
+                'application/pdf',
+            sizeBytes:
+                (item['fileSize'] as num?)?.toInt() ??
+                existing?.sizeBytes ??
+                1024,
+            remoteUrl: item['documentUrl'] as String? ?? existing?.remoteUrl,
+            rejectionReason:
+                item['rejectionReason'] as String? ?? existing?.rejectionReason,
+            doctorName: item['doctorName'] as String? ?? existing?.doctorName,
+            createdAt: createdAt,
+            updatedAt:
+                DateTime.tryParse(item['updatedAt'] as String? ?? '') ?? now,
+          ),
+        );
+      }
+
+      // A short first page is the complete server snapshot. Drop stale cached
+      // server records while retaining local uploads awaiting server IDs.
+      if (remoteItems.length < 20) {
+        _prescriptions
+          ..clear()
+          ..addAll(localOnly)
+          ..addAll(remoteSnapshot);
+      } else {
+        for (final remote in remoteSnapshot) {
+          final index = _prescriptions.indexWhere((p) => p.id == remote.id);
+          if (index == -1) {
+            _prescriptions.add(remote);
           } else {
-            _prescriptions.add(
-              Prescription(
-                id: rxId,
-                source: 'upload',
-                status: status,
-                fileName: item['fileName'] as String? ?? 'Prescription.pdf',
-                mime: item['mimeType'] as String? ?? 'application/pdf',
-                sizeBytes: (item['fileSize'] as num?)?.toInt() ?? 1024,
-                remoteUrl: item['documentUrl'] as String?,
-                doctorName: item['doctorName'] as String?,
-                createdAt: DateTime.tryParse(item['prescriptionDate'] as String? ?? '') ?? DateTime.now(),
-                updatedAt: DateTime.now(),
-              ),
-            );
+            _prescriptions[index] = remote;
           }
         }
-        _repository.schedulePersist(_userId!, _prescriptions);
-        _safeNotify();
       }
+
+      _repository.schedulePersist(_userId!, _prescriptions);
+      _safeNotify();
     } catch (_) {}
   }
 

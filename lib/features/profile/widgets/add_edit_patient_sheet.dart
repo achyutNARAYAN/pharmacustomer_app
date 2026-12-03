@@ -154,7 +154,7 @@ class _AddEditPatientSheetState extends State<_AddEditPatientSheet> {
                       )
                     else
                       DropdownButtonFormField<PatientRelation>(
-                        value: PatientRelation.values
+                        initialValue: PatientRelation.values
                                 .where((e) => e != PatientRelation.self)
                                 .contains(_relation)
                             ? _relation
@@ -218,7 +218,7 @@ class _AddEditPatientSheetState extends State<_AddEditPatientSheet> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: _genderOptions.contains(_gender) ? _gender : null,
+                      initialValue: _genderOptions.contains(_gender) ? _gender : null,
                       decoration: const InputDecoration(
                         labelText: 'Gender (optional)',
                       ),
