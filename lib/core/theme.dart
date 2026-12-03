@@ -61,10 +61,10 @@ class AppTheme {
       titleSmall: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: text),
       bodyLarge: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.normal, color: text),
       bodyMedium: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.normal, color: textSecondary),
-      bodySmall: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.normal, color: mutedText),
+      bodySmall: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.normal, color: mutedText),
       labelLarge: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: text),
       labelMedium: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w500, color: mutedText),
-      labelSmall: GoogleFonts.dmSans(fontSize: 10, fontWeight: FontWeight.w500, color: mutedText, letterSpacing: 0.5),
+      labelSmall: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w500, color: mutedText, letterSpacing: 0.3),
     );
 
     return ThemeData(

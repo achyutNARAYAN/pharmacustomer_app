@@ -20,8 +20,9 @@ class ClinicalInstructionsCard extends StatelessWidget {
     final effectiveIndication = indication?.isNotEmpty == true
         ? indication!
         : 'Prescription & therapeutic healthcare medication. Refer to medical practitioner guidance.';
-    final effectiveDosage = dosage?.isNotEmpty == true
-        ? dosage!
+    final hasSpecificDosage = dosage?.trim().isNotEmpty == true;
+    final effectiveDosage = hasSpecificDosage
+        ? dosage!.trim()
         : 'Take as directed by your prescribing physician or as instructed on the package label.';
     final effectivePrecaution = precaution?.isNotEmpty == true
         ? precaution!
@@ -50,7 +51,7 @@ class ClinicalInstructionsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _dosageBox(effectiveDosage),
+          _dosageBox(effectiveDosage, isSpecific: hasSpecificDosage),
           const SizedBox(height: 14),
           const Text('THERAPEUTIC INDICATION',
               style: TextStyle(
@@ -68,7 +69,7 @@ class ClinicalInstructionsCard extends StatelessWidget {
     );
   }
 
-  Widget _dosageBox(String dosageText) => Container(
+  Widget _dosageBox(String dosageText, {required bool isSpecific}) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppTheme.primaryContainer,
@@ -77,13 +78,16 @@ class ClinicalInstructionsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.receipt_long_outlined,
+                const Icon(Icons.receipt_long_outlined,
                     size: 14, color: AppTheme.primary),
-                SizedBox(width: 6),
-                Text("Doctor's Prescribed Dosage",
-                    style: TextStyle(
+                const SizedBox(width: 6),
+                Text(
+                    isSpecific
+                        ? "Doctor's Prescribed Dosage"
+                        : 'General Usage Guidance',
+                    style: const TextStyle(
                         fontSize: 12,
                         color: AppTheme.primary,
                         fontWeight: FontWeight.w600)),
@@ -91,7 +95,7 @@ class ClinicalInstructionsCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '"$dosageText"',
+              isSpecific ? '"$dosageText"' : dosageText,
               style: const TextStyle(
                   fontStyle: FontStyle.italic,
                   fontSize: 13,

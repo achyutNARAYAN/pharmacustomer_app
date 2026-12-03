@@ -24,14 +24,14 @@ class OrderTimelineStepper extends StatelessWidget {
       'step': 1,
       'status': OrderStatus.ORDER_PLACED,
       'title': 'Order Confirmed',
-      'subtitle': 'Order placed & pushed to chemist queue',
+      'subtitle': 'Your order was sent to the pharmacy',
       'icon': Icons.receipt_long_rounded,
     },
     {
       'step': 2,
       'status': OrderStatus.STORE_ACCEPTED,
       'title': 'Pharmacy Accepted',
-      'subtitle': 'Verified inventory within 15-min SLA',
+      'subtitle': 'The pharmacy is checking item availability',
       'icon': Icons.storefront_rounded,
     },
     {

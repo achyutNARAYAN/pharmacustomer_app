@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
@@ -32,8 +33,6 @@ class _LiveTrackingState extends State<LiveTracking> {
   Timer? _pollTimer;
   Timer? _countdownTimer;
   final ValueNotifier<Duration> _remainingSlaNotifier = ValueNotifier(Duration.zero);
-  List<LatLng>? _cachedRoutePoints;
-  LatLng? _cachedDestination;
   CustomerAddress? _cachedAddress;
   LatLng? _cachedResolvedCoords;
 
@@ -78,7 +77,6 @@ class _LiveTrackingState extends State<LiveTracking> {
 
     // 2. 15-Minute Chemist Acceptance Countdown
     _countdownTimer?.cancel();
-    _remainingSlaNotifier.dispose();
     _countdownTimer = null;
 
     final isAwaitingChemist = order != null &&
@@ -298,26 +296,6 @@ class _LiveTrackingState extends State<LiveTracking> {
       fallbackItemNames: fallbackItems.isNotEmpty ? fallbackItems : null,
     );
 
-    // ── ROAD ROUTE (Backend points if available, otherwise local curved waypoints) ──
-    if (resolvedTracking.routePoints.length > 2) {
-      _cachedRoutePoints = resolvedTracking.routePoints;
-      _cachedDestination = resolvedTracking.destinationLocation;
-    } else if (_cachedRoutePoints == null || _cachedDestination != resolvedTracking.destinationLocation) {
-      final pts = _generateCurvedRoute(
-        resolvedTracking.driverLocation,
-        resolvedTracking.destinationLocation,
-      );
-      _cachedRoutePoints = pts;
-      _cachedDestination = resolvedTracking.destinationLocation;
-      resolvedTracking = resolvedTracking.copyWith(
-        routePoints: pts,
-      );
-    } else {
-      resolvedTracking = resolvedTracking.copyWith(
-        routePoints: _cachedRoutePoints,
-      );
-    }
-
     if (!mounted) return;
 
     if (fetchedOrder != null && ordersProvider != null) {
@@ -337,30 +315,21 @@ class _LiveTrackingState extends State<LiveTracking> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _fitMapBounds());
   }
 
-  static List<LatLng> _generateCurvedRoute(LatLng start, LatLng end) {
-    final latDiff = end.latitude - start.latitude;
-    final lngDiff = end.longitude - start.longitude;
-
-    return [
-      start,
-      LatLng(start.latitude + latDiff * 0.20, start.longitude + lngDiff * 0.05),
-      LatLng(start.latitude + latDiff * 0.38, start.longitude + lngDiff * 0.32),
-      LatLng(start.latitude + latDiff * 0.60, start.longitude + lngDiff * 0.58),
-      LatLng(start.latitude + latDiff * 0.82, start.longitude + lngDiff * 0.75),
-      LatLng(start.latitude + latDiff * 0.94, start.longitude + lngDiff * 0.96),
-      end,
-    ];
-  }
-
   void _fitMapBounds() {
     if (_mapController == null || _tracking == null) return;
 
     final points = _tracking!.routePoints.isNotEmpty
         ? _tracking!.routePoints
-        : [
-            _tracking!.driverLocation,
-            _tracking!.destinationLocation,
-          ];
+        : _tracking!.hasLiveDriverLocation
+            ? [_tracking!.driverLocation, _tracking!.destinationLocation]
+            : [_tracking!.destinationLocation];
+
+    if (points.length == 1) {
+      _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(points.single, 15),
+      );
+      return;
+    }
 
     double minLat = points.first.latitude;
     double maxLat = points.first.latitude;
@@ -420,7 +389,9 @@ class _LiveTrackingState extends State<LiveTracking> {
           Positioned.fill(
             child: GoogleMap(
               initialCameraPosition: CameraPosition(
-                target: tracking.driverLocation,
+                target: tracking.hasLiveDriverLocation
+                    ? tracking.driverLocation
+                    : tracking.destinationLocation,
                 zoom: 14.5,
               ),
               onMapCreated: (controller) {
@@ -429,17 +400,19 @@ class _LiveTrackingState extends State<LiveTracking> {
                   _fitMapBounds();
                 });
               },
-              polylines: {
-                Polyline(
-                  polylineId: const PolylineId('delivery_route'),
-                  points: tracking.routePoints,
-                  width: 6,
-                  color: const Color(0xFF0D9488),
-                  jointType: JointType.round,
-                  startCap: Cap.roundCap,
-                  endCap: Cap.roundCap,
-                ),
-              },
+              polylines: tracking.routePoints.length > 1
+                  ? {
+                      Polyline(
+                        polylineId: const PolylineId('delivery_route'),
+                        points: tracking.routePoints,
+                        width: 6,
+                        color: const Color(0xFF0D9488),
+                        jointType: JointType.round,
+                        startCap: Cap.roundCap,
+                        endCap: Cap.roundCap,
+                      ),
+                    }
+                  : {},
               markers: {
                 // Destination Home Marker (Customer Address)
                 Marker(
@@ -447,20 +420,20 @@ class _LiveTrackingState extends State<LiveTracking> {
                   position: destination,
                   icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
                   infoWindow: InfoWindow(
-                    title: 'Delivery Address',
+                    title: 'Approximate delivery area',
                     snippet: tracking.destinationAddress,
                   ),
                 ),
-                // Live Moving Driver Marker
-                Marker(
-                  markerId: const MarkerId('driver'),
-                  position: tracking.driverLocation,
-                  icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
-                  infoWindow: InfoWindow(
-                    title: tracking.driverName,
-                    snippet: tracking.etaDisplay,
+                if (tracking.hasLiveDriverLocation)
+                  Marker(
+                    markerId: const MarkerId('driver'),
+                    position: tracking.driverLocation,
+                    icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+                    infoWindow: InfoWindow(
+                      title: tracking.driverName,
+                      snippet: tracking.etaDisplay,
+                    ),
                   ),
-                ),
               },
               zoomControlsEnabled: false,
               zoomGesturesEnabled: true,
@@ -878,6 +851,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                                         fontSize: 16,
                                       ),
                                     ),
+                                    if (tracking.driverRating > 0) ...[
                                     const SizedBox(width: 6),
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -901,27 +875,33 @@ class _LiveTrackingState extends State<LiveTracking> {
                                         ],
                                       ),
                                     ),
+                                    ],
                                   ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  tracking.driverVehicle,
-                                  style: const TextStyle(
-                                    color: AppTheme.mutedText,
-                                    fontSize: 12,
+                                if (tracking.driverVehicle.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tracking.driverVehicle,
+                                    style: const TextStyle(
+                                      color: AppTheme.mutedText,
+                                      fontSize: 12,
+                                    ),
                                   ),
-                                ),
+                                ],
+                                if (!tracking.hasLiveDriverLocation)
+                                  const Text(
+                                    'Live location is not available yet.',
+                                    style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
+                                  ),
                               ],
                             ),
                           ),
-                          Material(
+                          if (tracking.driverPhone.isNotEmpty)
+                            Material(
                             color: AppTheme.primaryContainer,
                             shape: const CircleBorder(),
                             child: IconButton(
-                              onPressed: () => _message(
-                                context,
-                                'Calling ${tracking.driverName} (${tracking.driverPhone})...',
-                              ),
+                              onPressed: () => _callDriver(tracking.driverPhone),
                               icon: const Icon(Icons.call_rounded, color: AppTheme.primaryDark),
                               tooltip: 'Call Driver',
                             ),
@@ -1097,4 +1077,15 @@ class _LiveTrackingState extends State<LiveTracking> {
 
   void _message(BuildContext context, String text) =>
       AppToast.show(context, text);
+
+  Future<void> _callDriver(String phone) async {
+    final uri = Uri(scheme: 'tel', path: phone);
+    try {
+      if (!await launchUrl(uri) && mounted) {
+        AppToast.error(context, 'Could not open the phone app.');
+      }
+    } catch (_) {
+      if (mounted) AppToast.error(context, 'Could not open the phone app.');
+    }
+  }
 }

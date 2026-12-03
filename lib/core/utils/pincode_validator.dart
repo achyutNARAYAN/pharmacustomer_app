@@ -111,14 +111,15 @@ class PincodeValidator {
         isValidFormat: true,
         isServiceable: true,
         hubName: zone,
-        estimatedDeliveryTime: '22-45 mins (Dark store express)',
+        estimatedDeliveryTime: '22–45 mins',
         message: 'PIN $cleaned is serviceable for express pharmacy delivery.',
       );
     } else {
       return PincodeValidationResult(
         isValidFormat: true,
         isServiceable: false,
-        message: 'PIN code $cleaned is currently unserviceable for delivery. We are expanding to your location soon.',
+        message:
+            'PIN code $cleaned is currently unserviceable for delivery. We are expanding to your location soon.',
       );
     }
   }
@@ -156,4 +157,3 @@ class PincodeValidationResult {
     this.estimatedDeliveryTime,
   });
 }
-

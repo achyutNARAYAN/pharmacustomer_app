@@ -77,7 +77,7 @@ class _ProfileSetupState extends State<ProfileSetup> {
 
     try {
       final res = await ApiService.registerCustomer(
-        mobileNumber: _phoneNumber.isNotEmpty ? _phoneNumber : '9876543210',
+        mobileNumber: _phoneNumber,
         fullName: name,
         email: _emailController.text.trim().isNotEmpty ? _emailController.text.trim() : null,
         dob: dobIso.isNotEmpty ? dobIso : null,

@@ -297,31 +297,6 @@ class _ProfileHomeState extends State<ProfileHome> {
           'PharmaCustomer',
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: -0.3),
         ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              tooltip: 'Notifications',
-              onPressed: () {},
-              icon: const Icon(Icons.notifications_none_rounded, size: 20, color: AppTheme.text),
-            ),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => _refreshBackendData(),
@@ -455,7 +430,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _QuickAction(
-                    title: '24x7 Help',
+                    title: 'Help & Support',
                     badges: const [
                       _QuickActionBadge(
                         label: 'Instant Chat',
@@ -531,7 +506,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                 icon: Icons.support_agent_rounded,
                 iconBg: AppTheme.infoBg,
                 iconColor: AppTheme.infoText,
-                title: '24x7 Customer Support',
+                title: 'Customer Support',
                 subtitle: 'Instant WhatsApp chat, toll-free call & FAQs',
                 onTap: () => showCustomerSupportSheet(context),
               ),

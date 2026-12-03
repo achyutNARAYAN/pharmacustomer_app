@@ -73,7 +73,7 @@ class _OtpState extends State<Otp> {
     final code = _otpController.text.trim();
     if (code.length != 6) return;
 
-    final phone = widget.phoneNumber ?? '9876543210';
+    final phone = widget.phoneNumber ?? '';
     setState(() {
       _isVerifying = true;
       hasError = false;
@@ -177,10 +177,10 @@ class _OtpState extends State<Otp> {
 
   @override
   Widget build(BuildContext context) {
-    final raw = widget.phoneNumber ?? '9876543210';
+    final raw = widget.phoneNumber ?? '';
     // Show only last 3 digits: +91 XXXXXXX543
     final masked = '+91 ${raw.substring(0, raw.length > 3 ? raw.length - 3 : 0).replaceAll(RegExp(r'\d'), 'X')}${raw.substring(raw.length > 3 ? raw.length - 3 : 0)}';
-    final phoneDisplay = raw.isNotEmpty ? masked : '+91 XXXXXXX210';
+    final phoneDisplay = raw.isNotEmpty ? masked : '+91 ••••••••••';
     final timerText = '00:${_secondsLeft.toString().padLeft(2, '0')}';
 
     return Scaffold(

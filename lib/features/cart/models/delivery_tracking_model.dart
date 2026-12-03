@@ -20,6 +20,7 @@ class DeliveryTrackingModel {
   final String driverVehicle;
   final String driverPhone;
   final bool hasDriverAssigned;
+  final bool hasLiveDriverLocation;
   final String handoverOtp;
   final int itemCount;
   final List<String> itemNames;
@@ -42,6 +43,7 @@ class DeliveryTrackingModel {
     required this.driverVehicle,
     required this.driverPhone,
     this.hasDriverAssigned = false,
+    this.hasLiveDriverLocation = false,
     required this.handoverOtp,
     required this.itemCount,
     required this.itemNames,
@@ -65,6 +67,7 @@ class DeliveryTrackingModel {
     String? driverVehicle,
     String? driverPhone,
     bool? hasDriverAssigned,
+    bool? hasLiveDriverLocation,
     String? handoverOtp,
     int? itemCount,
     List<String>? itemNames,
@@ -87,6 +90,7 @@ class DeliveryTrackingModel {
       driverVehicle: driverVehicle ?? this.driverVehicle,
       driverPhone: driverPhone ?? this.driverPhone,
       hasDriverAssigned: hasDriverAssigned ?? this.hasDriverAssigned,
+      hasLiveDriverLocation: hasLiveDriverLocation ?? this.hasLiveDriverLocation,
       handoverOtp: handoverOtp ?? this.handoverOtp,
       itemCount: itemCount ?? this.itemCount,
       itemNames: itemNames ?? this.itemNames,
@@ -207,7 +211,7 @@ class DeliveryTrackingModel {
     // 4. Pharmacy Hub resolution (located ~2 km from the customer destination)
     String hubName = data['hubName'] as String? ??
         (data['hub'] is Map ? (data['hub'] as Map)['name'] as String? : null) ??
-        'Verified Fulfillment Hub';
+        'Pharmacy location';
     LatLng hubLocation = LatLng(destLat + 0.015, destLng + 0.012);
 
     if (data['hub'] is Map<String, dynamic>) {
@@ -229,12 +233,15 @@ class DeliveryTrackingModel {
     final parsedEtaMinutes = (data['etaMinutes'] as num?)?.toInt() ??
         (data['eta_minutes'] as num?)?.toInt() ??
         (data['estimatedMinutes'] as num?)?.toInt() ??
-        14;
-    final etaDisplay = 'Arriving in $parsedEtaMinutes mins';
+        0;
+    final etaDisplay = parsedEtaMinutes > 0
+        ? 'Arriving in $parsedEtaMinutes mins'
+        : 'Delivery estimate unavailable';
 
     // 6. Driver Location & Route
     // Default driver position ~1.4 km away from customer destination along the road corridor
-    LatLng driverLocation = LatLng(destLat + 0.0045, destLng + 0.0115);
+    LatLng driverLocation = destination;
+    var hasLiveDriverLocation = false;
     if (data['driver'] is Map<String, dynamic>) {
       final dMap = data['driver'] as Map<String, dynamic>;
       if (dMap['location'] is Map) {
@@ -245,6 +252,7 @@ class DeliveryTrackingModel {
           // Only accept backend driver coordinates if they are in the same city/region (within 25 km)
           if ((dLat - destLat).abs() < 0.25 && (dLng - destLng).abs() < 0.25) {
             driverLocation = LatLng(dLat, dLng);
+            hasLiveDriverLocation = true;
           }
         }
       }
@@ -261,10 +269,6 @@ class DeliveryTrackingModel {
       }
     }
 
-    if (routePoints.isEmpty) {
-      routePoints = [driverLocation, destination];
-    }
-
     // 7. Driver Info
     final driverData = data['driver'];
     final bool hasRealDriverMap = driverData is Map<String, dynamic> &&
@@ -275,13 +279,16 @@ class DeliveryTrackingModel {
         rawStatus == 'OUTFORDELIVERY' ||
         rawStatus == 'DISPATCHED' ||
         rawStatus == 'DELIVERED';
-    final bool hasDriverAssigned = hasRealDriverMap || (isDriverAssignedStatus && driverData != null);
+    final bool hasDriverAssigned = hasRealDriverMap || isDriverAssignedStatus;
 
     final driverMap = driverData is Map<String, dynamic> ? driverData : <String, dynamic>{};
-    final driverName = driverMap['name'] as String? ?? (hasDriverAssigned ? 'Delivery Partner' : 'Ramesh Kumar');
-    final driverRating = (driverMap['rating'] as num?)?.toDouble() ?? 4.9;
-    final driverVehicle = driverMap['vehicle'] as String? ?? 'pharmaCustomer Express · Hero Electric';
-    final driverPhone = driverMap['phone'] as String? ?? '+919876543210';
+    final resolvedDriverName = driverMap['name']?.toString().trim() ?? '';
+    final driverName = resolvedDriverName.isNotEmpty
+        ? resolvedDriverName
+        : (hasDriverAssigned ? 'Delivery partner assigned' : '');
+    final driverRating = (driverMap['rating'] as num?)?.toDouble() ?? 0;
+    final driverVehicle = (driverMap['vehicle'] as String? ?? '').trim();
+    final driverPhone = (driverMap['phone'] as String? ?? '').trim();
 
     // 8. Handover OTP (matches MDP backend deliveryOtp)
     final handoverOtp = data['deliveryOtp'] as String? ??
@@ -327,6 +334,7 @@ class DeliveryTrackingModel {
       driverVehicle: driverVehicle,
       driverPhone: driverPhone,
       hasDriverAssigned: hasDriverAssigned,
+      hasLiveDriverLocation: hasLiveDriverLocation,
       handoverOtp: handoverOtp,
       itemCount: itemCount,
       itemNames: itemNames,

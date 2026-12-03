@@ -420,7 +420,7 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
                   ),
                   const SizedBox(width: 8),
                   const Text(
-                    'Express Delivery in 15-30 Mins',
+                    'Delivery estimate shown at checkout',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,

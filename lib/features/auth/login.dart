@@ -78,7 +78,7 @@ class _LoginState extends State<Login> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('PharmaCustomer', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppTheme.primary)),
-                      Text('Verified pharmacy network', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text('Your pharmacy care, online', style: TextStyle(fontSize: 12, color: Colors.grey)),
                     ],
                   ),
                 ],
@@ -114,7 +114,7 @@ class _LoginState extends State<Login> {
                           child: const Row(
                             children: [
                               Text('🇮🇳 +91', style: TextStyle(fontWeight: FontWeight.bold)),
-                              Icon(Icons.arrow_drop_down, size: 20),
+
                             ],
                           ),
                         ),

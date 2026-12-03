@@ -164,7 +164,11 @@ class _HomeState extends State<Home> {
               color: AppTheme.primary,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.local_pharmacy_outlined, color: Colors.white, size: 20),
+            child: const Icon(
+              Icons.local_pharmacy_outlined,
+              color: Colors.white,
+              size: 20,
+            ),
           ),
           const SizedBox(width: 10),
           const Expanded(
@@ -187,7 +191,7 @@ class _HomeState extends State<Home> {
       actions: [
         IconButton(
           icon: const Icon(Icons.support_agent_rounded),
-          tooltip: '24x7 Help & Support',
+          tooltip: 'Help & Support',
           onPressed: () => showCustomerSupportSheet(context),
         ),
         Consumer<CartNotifier>(
@@ -212,7 +216,10 @@ class _HomeState extends State<Home> {
                       color: AppTheme.primary,
                       shape: BoxShape.circle,
                     ),
-                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
                     child: Text(
                       '${cart.totalCount}',
                       textAlign: TextAlign.center,
@@ -227,21 +234,6 @@ class _HomeState extends State<Home> {
             ],
           ),
         ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.notifications_outlined),
-              onPressed: () {},
-            ),
-            Positioned(
-              right: 10, top: 10,
-              child: Container(
-                width: 8, height: 8,
-                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-              ),
-            ),
-          ],
-        ),
         const SizedBox(width: 4),
       ],
     );
@@ -253,16 +245,22 @@ class _HomeState extends State<Home> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('WELCOME BACK',
-            style: Theme.of(context)
-                .textTheme
-                .labelSmall
-                ?.copyWith(color: AppTheme.mutedText, letterSpacing: 1)),
+        Text(
+          'WELCOME BACK',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: AppTheme.mutedText,
+            letterSpacing: 1,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text('$_greeting, ${widget.name}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20, height: 1.15)),
+        Text(
+          '$_greeting, ${widget.name}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.headlineMedium?.copyWith(fontSize: 20, height: 1.15),
+        ),
       ],
     );
   }
@@ -284,9 +282,19 @@ class _HomeState extends State<Home> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.location_on_outlined, size: 18, color: AppTheme.primary),
+              const Icon(
+                Icons.location_on_outlined,
+                size: 18,
+                color: AppTheme.primary,
+              ),
               const SizedBox(width: 6),
-              Flexible(child: Text(widget.location, style: Theme.of(context).textTheme.bodyMedium, overflow: TextOverflow.ellipsis)),
+              Flexible(
+                child: Text(
+                  widget.location,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),
@@ -307,15 +315,25 @@ class _HomeState extends State<Home> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: AppTheme.outlineBorder),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8)],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+            ),
+          ],
         ),
         child: Row(
           children: [
             const Icon(Icons.search, color: AppTheme.primary, size: 20),
             const SizedBox(width: 10),
-            Expanded(child: Text('Search medicines, brands, generics...',
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: AppTheme.textDisabled, fontSize: 14))),
+            Expanded(
+              child: Text(
+                'Search medicines, brands, generics...',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: AppTheme.textDisabled, fontSize: 14),
+              ),
+            ),
           ],
         ),
       ),
@@ -326,14 +344,23 @@ class _HomeState extends State<Home> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text('Browse by Condition', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          'Browse by Condition',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         TextButton(
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const Search()),
           ),
-          child: const Text('View all  ›',
-              style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, fontSize: 12)),
+          child: const Text(
+            'View all  ›',
+            style: TextStyle(
+              color: AppTheme.primary,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
         ),
       ],
     );
@@ -381,8 +408,10 @@ class _HomeState extends State<Home> {
     );
   }
 
-  Widget _trendingHeader(BuildContext context) =>
-      Text('Trending essentials', style: Theme.of(context).textTheme.headlineSmall);
+  Widget _trendingHeader(BuildContext context) => Text(
+    'Popular medicines',
+    style: Theme.of(context).textTheme.headlineSmall,
+  );
 
   Widget _trendingRow() {
     if (_isLoadingTrending && _trendingMedicines.isEmpty) {
@@ -406,10 +435,14 @@ class _HomeState extends State<Home> {
         child: Center(
           child: Column(
             children: [
-              const Icon(Icons.inventory_2_outlined, color: Colors.grey, size: 36),
+              const Icon(
+                Icons.inventory_2_outlined,
+                color: Colors.grey,
+                size: 36,
+              ),
               const SizedBox(height: 8),
               const Text(
-                'No medicines found in central catalogue.',
+                'No medicines are available to show right now.',
                 style: TextStyle(color: Colors.grey, fontSize: 13),
               ),
               const SizedBox(height: 4),
@@ -446,8 +479,12 @@ class _HomeState extends State<Home> {
                 subtitle: med.tag ?? med.description,
                 price: '₹${med.price}',
                 tag: med.requiresPrescription ? 'Rx' : 'OTC',
-                tagColor: med.requiresPrescription ? Colors.amber.shade50 : Colors.teal.shade50,
-                tagTextColor: med.requiresPrescription ? Colors.amber.shade900 : Colors.teal.shade800,
+                tagColor: med.requiresPrescription
+                    ? Colors.amber.shade50
+                    : Colors.teal.shade50,
+                tagTextColor: med.requiresPrescription
+                    ? Colors.amber.shade900
+                    : Colors.teal.shade800,
               ),
             ),
           );

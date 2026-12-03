@@ -14,7 +14,7 @@ import 'tax_invoice.dart';
 
 /// Production Quick-Commerce Order Placed Confirmation Screen
 /// Engineered to Blinkit & Zomato celebration standards:
-/// - Celebratory Hero Card with exact clock ETA ('Arriving by 1:38 PM') and pulsing radar dot
+/// - Order confirmation with status and live tracking access
 /// - Live 3-Stage Micro-Progress Stepper (Confirmed -> Chemist Packing -> Delivery)
 /// - One-Tap Quick Delivery Instructions for the rider ('Don't ring bell', 'Leave at door')
 /// - Route & Verified Chemist Safety Snapshot with Tamper-evident Packaging seal
@@ -55,27 +55,10 @@ class OrderPlaced extends StatefulWidget {
 
 class _OrderPlacedState extends State<OrderPlaced> {
   bool _isItemsExpanded = false;
-  DateTime _estimatedArrival = DateTime.now().add(const Duration(minutes: 12));
   final Set<String> _selectedInstructions = <String>{};
 
-  @override
-  void initState() {
-    super.initState();
-    // Dynamic Blinkit-style delivery clock ETA (12 mins from now)
-    _estimatedArrival = DateTime.now().add(const Duration(minutes: 12));
-  }
-
-  String _formatEtaClock(DateTime dt) {
-    int hour = dt.hour;
-    final minute = dt.minute.toString().padLeft(2, '0');
-    final period = hour >= 12 ? 'PM' : 'AM';
-    hour = hour % 12;
-    if (hour == 0) hour = 12;
-    return '$hour:$minute $period';
-  }
-
   String _formatPharmacyName(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return 'pharmaCustomer Express Pharmacy';
+    if (raw == null || raw.trim().isEmpty) return 'Assigned pharmacy';
     final words = raw.trim().split(RegExp(r'\s+'));
     if (words.length <= 3) return words.join(' ');
     return '${words[0]} ${words[1]} ${words[2]}';
@@ -356,7 +339,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                 ),
                 const SizedBox(height: 8),
 
-                // Blinkit Exact Clock Time ETA Badge with Live Radar Dot
+                // Avoid showing an ETA until the server provides one.
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(
@@ -366,38 +349,17 @@ class _OrderPlacedState extends State<OrderPlaced> {
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Pulsing Live Dot
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF16A34A),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Arriving by ${_formatEtaClock(_estimatedArrival)}',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0369A1),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          '10–15 mins',
+                    children: const [
+                      Icon(Icons.schedule_rounded, size: 16, color: Color(0xFF0369A1)),
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Track your order for the latest delivery estimate',
+                          softWrap: true,
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.primaryDark,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0369A1),
                           ),
                         ),
                       ),

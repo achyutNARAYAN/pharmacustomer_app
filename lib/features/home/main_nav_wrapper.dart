@@ -176,15 +176,16 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
             }
           },
           items: [
-            const Icon(Icons.home_rounded, size: 28, color: Colors.white),
-            const Icon(Icons.search_rounded, size: 28, color: Colors.white),
-            _BadgedIcon(
+            _NavItem(icon: Icons.home_rounded, label: 'Home', selected: _currentIndex == 0),
+            _NavItem(icon: Icons.search_rounded, label: 'Search', selected: _currentIndex == 1),
+            _NavItem(
               icon: Icons.receipt_long_rounded,
-              count: orders.activeCount,
-              size: 28,
+              label: 'Orders',
+              badge: orders.activeCount,
+              selected: _currentIndex == 2,
             ),
-            const Icon(Icons.description_rounded, size: 28, color: Colors.white),
-            const Icon(Icons.person_rounded, size: 28, color: Colors.white),
+            _NavItem(icon: Icons.description_rounded, label: 'Prescriptions', selected: _currentIndex == 3),
+            _NavItem(icon: Icons.person_rounded, label: 'Profile', selected: _currentIndex == 4),
           ],
         ),
       ),
@@ -234,4 +235,23 @@ class _BadgedIcon extends StatelessWidget {
       ],
     );
   }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({required this.icon, required this.label, required this.selected, this.badge = 0});
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: badge > 0 ? '$label, $badge active orders' : label,
+        button: true,
+        selected: selected,
+        child: ExcludeSemantics(
+          child: _BadgedIcon(icon: icon, count: badge, size: 28),
+        ),
+      );
 }

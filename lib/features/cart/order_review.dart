@@ -52,9 +52,8 @@ class _OrderReviewState extends State<OrderReview> {
             ],
           ),
           content: Text(
-            'Delivery is not available at PIN code ${pinCode ?? "selected"}. '
-            'Our dark store network does not service this location yet. '
-            'Please select or add a serviceable delivery address to place your order.',
+            'Delivery is not available for PIN code ${pinCode ?? "selected"}. '
+            'Choose another saved address or add a different delivery address.',
           ),
           actions: [
             TextButton(

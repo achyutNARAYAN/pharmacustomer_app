@@ -48,11 +48,8 @@ class _CouponOffersState extends State<CouponOffers> {
       AppToast.success(context, 'Coupon \'$trimmed\' applied successfully!');
     } else {
       setState(() {
-        final rawErr = cart.actionError ?? 'Unable to apply coupon. Please check minimum order value.';
-        _errorMessage = rawErr
-            .replaceAll('ValidationFailure: ', '')
-            .replaceAll('NetworkFailure: ', '')
-            .replaceAll('Exception: ', '');
+        _errorMessage =
+            'We couldn’t apply this coupon. Check its requirements and try again.';
       });
     }
   }
@@ -126,7 +123,7 @@ class _CouponOffersState extends State<CouponOffers> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Available MVP Coupons',
+              'Available Coupons',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             const SizedBox(height: 10),

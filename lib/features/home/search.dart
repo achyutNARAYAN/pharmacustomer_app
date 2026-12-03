@@ -11,6 +11,8 @@ import '../prescriptions/prescription_upload_sheet.dart';
 import '../../core/services/api_service.dart';
 import '../category/category_detail.dart';
 import '../medicine/medicine_detail.dart';
+import '../profile/providers/profile_notifier.dart';
+import '../prescriptions/prescription_review.dart';
 
 class _HealthCategoryItem {
   final String label;
@@ -42,6 +44,7 @@ class _SearchState extends State<Search> {
   bool _filterColdChain = false;
   List<Medicine> _liveMedicines = [];
   bool _isSearching = false;
+  bool _searchFailed = false;
   String _lastCompletedQuery = '';
 
   @override
@@ -59,6 +62,7 @@ class _SearchState extends State<Search> {
       setState(() {
         _liveMedicines = [];
         _isSearching = false;
+        _searchFailed = false;
         _lastCompletedQuery = '';
       });
       return;
@@ -79,16 +83,22 @@ class _SearchState extends State<Search> {
     final currentRequestId = ++_searchRequestId;
     setState(() => _isSearching = true);
     try {
-      final items = await ApiService.searchMedicines(search: query.isNotEmpty ? query : null);
+      final items = await ApiService.searchMedicines(
+        search: query.isNotEmpty ? query : null,
+      );
       if (mounted && currentRequestId == _searchRequestId) {
         setState(() {
           _liveMedicines = items.map((m) => Medicine.fromJson(m)).toList();
           _lastCompletedQuery = query;
+          _searchFailed = false;
         });
       }
     } catch (_) {
       if (mounted && currentRequestId == _searchRequestId) {
-        _lastCompletedQuery = query;
+        setState(() {
+          _lastCompletedQuery = query;
+          _searchFailed = true;
+        });
       }
     } finally {
       if (mounted && currentRequestId == _searchRequestId) {
@@ -123,7 +133,13 @@ class _SearchState extends State<Search> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.outlineBorder),
-            boxShadow: [BoxShadow(color: AppTheme.primary.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 3))],
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primary.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           child: TextField(
             controller: _searchController,
@@ -139,6 +155,7 @@ class _SearchState extends State<Search> {
                   _liveMedicines = [];
                   _isSearching = false;
                   _lastCompletedQuery = '';
+                  _searchFailed = false;
                 });
               }
             },
@@ -154,6 +171,7 @@ class _SearchState extends State<Search> {
                 children: [
                   if (_searchController.text.isNotEmpty)
                     IconButton(
+                      tooltip: 'Clear search',
                       icon: const Icon(
                         Icons.close,
                         size: 18,
@@ -166,6 +184,7 @@ class _SearchState extends State<Search> {
                           _liveMedicines = [];
                           _isSearching = false;
                           _lastCompletedQuery = '';
+                          _searchFailed = false;
                         });
                       },
                     ),
@@ -181,6 +200,7 @@ class _SearchState extends State<Search> {
             builder: (context, cart, child) => Stack(
               children: [
                 IconButton(
+                  tooltip: 'View cart',
                   icon: const Icon(
                     Icons.shopping_cart_outlined,
                     color: AppTheme.primary,
@@ -234,6 +254,27 @@ class _SearchState extends State<Search> {
     if (_filterColdChain) {
       return _buildNoFilterMatchView();
     }
+    if (_searchFailed) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Could not load search results. Check your connection and try again.',
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _fetchLiveMedicines(query),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (_liveMedicines.isEmpty) {
       return _buildNotFoundView(query);
     }
@@ -265,7 +306,11 @@ class _SearchState extends State<Search> {
                     color: AppTheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.grid_view_rounded, color: AppTheme.primary, size: 16),
+                  child: const Icon(
+                    Icons.grid_view_rounded,
+                    color: AppTheme.primary,
+                    size: 16,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 const Text(
@@ -283,7 +328,7 @@ class _SearchState extends State<Search> {
             const Padding(
               padding: EdgeInsets.only(left: 30),
               child: Text(
-                'Certified prescription & OTC medicines delivered in 10 mins',
+                'Browse prescription and over-the-counter medicines',
                 style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
               ),
             ),
@@ -317,7 +362,11 @@ class _SearchState extends State<Search> {
       children: [
         const Row(
           children: [
-            Icon(Icons.local_fire_department_rounded, color: Color(0xFFEA580C), size: 16),
+            Icon(
+              Icons.local_fire_department_rounded,
+              color: Color(0xFFEA580C),
+              size: 16,
+            ),
             SizedBox(width: 5),
             Text(
               'TRENDING SEARCHES',
@@ -342,7 +391,10 @@ class _SearchState extends State<Search> {
                   onTap: () => _selectTrendingQuery(pill),
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
@@ -358,7 +410,11 @@ class _SearchState extends State<Search> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.search_rounded, size: 13, color: AppTheme.mutedText),
+                        const Icon(
+                          Icons.search_rounded,
+                          size: 13,
+                          color: AppTheme.mutedText,
+                        ),
                         const SizedBox(width: 5),
                         Text(
                           pill,
@@ -597,7 +653,7 @@ class _SearchState extends State<Search> {
                         ),
                       ),
                       const Text(
-                        'Verified authentic supplies from certified pharmacies',
+                        'Availability depends on your delivery location',
                         style: TextStyle(color: Colors.grey, fontSize: 11),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -619,7 +675,10 @@ class _SearchState extends State<Search> {
                   ),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     side: BorderSide(color: Colors.teal.shade200),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -629,18 +688,20 @@ class _SearchState extends State<Search> {
               ],
             ),
             const SizedBox(height: 16),
-            ..._liveMedicines.map((med) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildMedicineCard(
-                    medicine: med,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => MedicineDetail(medicine: med),
-                      ),
+            ..._liveMedicines.map(
+              (med) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildMedicineCard(
+                  medicine: med,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MedicineDetail(medicine: med),
                     ),
                   ),
-                )),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -702,8 +763,8 @@ class _SearchState extends State<Search> {
                           medicine.badge.isNotEmpty
                               ? medicine.badge
                               : (medicine.requiresPrescription
-                                  ? 'Rx Required'
-                                  : 'OTC'),
+                                    ? 'Rx Required'
+                                    : 'OTC'),
                           style: TextStyle(
                             fontSize: 10,
                             color: medicine.requiresPrescription
@@ -779,7 +840,8 @@ class _SearchState extends State<Search> {
                 ElevatedButton(
                   onPressed: () => context.read<CartNotifier>().add(
                     CartItem(
-                      id: medicine.id ??
+                      id:
+                          medicine.id ??
                           medicine.medicineCode ??
                           'search_${medicine.name}',
                       name: medicine.name,
@@ -861,7 +923,7 @@ class _SearchState extends State<Search> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Medicine Not Found in Local\nInventory',
+              'No matching medicines found',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
@@ -871,7 +933,7 @@ class _SearchState extends State<Search> {
             ),
             const SizedBox(height: 8),
             Text(
-              'We couldn\'t find an exact match for "$query" across our dark-store pharmacy clusters.',
+              'Try a different medicine name or browse the full catalogue.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.grey, fontSize: 12),
             ),
@@ -896,12 +958,27 @@ class _SearchState extends State<Search> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Our platform pharmacist team will locate this exact molecule or an authorized bio-equivalent substitute directly from central state hubs.',
+                    'Upload a prescription for pharmacist review. Availability will be checked before dispensing.',
                     style: TextStyle(color: Colors.black54, fontSize: 11),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
-                    onPressed: () => showPrescriptionUploadSheet(context),
+                    onPressed: () async {
+                      final file = await showPrescriptionUploadSheet(context);
+                      if (file == null || !context.mounted) return;
+                      final name = context.read<ProfileNotifier?>()?.name;
+                      await Navigator.push<Object?>(
+                        context,
+                        MaterialPageRoute<Object?>(
+                          builder: (_) => PrescriptionReview(
+                            file: file,
+                            patientName: name?.isNotEmpty == true
+                                ? name!
+                                : 'Customer',
+                          ),
+                        ),
+                      );
+                    },
                     icon: const Icon(Icons.camera_alt_outlined, size: 16),
                     label: const Text('Upload Prescription Now'),
                     style: ElevatedButton.styleFrom(
@@ -918,7 +995,9 @@ class _SearchState extends State<Search> {
               child: OutlinedButton.icon(
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const CategoryDetail(categoryName: 'All')),
+                  MaterialPageRoute(
+                    builder: (_) => const CategoryDetail(categoryName: 'All'),
+                  ),
                 ),
                 icon: const Icon(Icons.category_outlined),
                 label: const Text('Browse Full Medicine Catalogue'),

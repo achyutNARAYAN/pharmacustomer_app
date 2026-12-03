@@ -26,15 +26,21 @@ class PrescriptionRequiredBanner extends StatelessWidget {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.description_outlined,
-                    color: AppTheme.error, size: 20),
+                child: const Icon(
+                  Icons.description_outlined,
+                  color: AppTheme.error,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 10),
-              const Text('Prescription Required (Rx)',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: AppTheme.error)),
+              const Text(
+                'Prescription Required (Rx)',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: AppTheme.error,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -47,11 +53,14 @@ class PrescriptionRequiredBanner extends StatelessWidget {
             children: [
               Icon(Icons.lock_outline, size: 12, color: AppTheme.error),
               SizedBox(width: 4),
-              Text('100% Doctor Verified',
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.error)),
+              Text(
+                'Pharmacist review required before dispensing',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.error,
+                ),
+              ),
             ],
           ),
         ],

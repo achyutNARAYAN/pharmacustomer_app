@@ -149,7 +149,7 @@ class _ImagePlaceholder extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(color: tagColor, borderRadius: BorderRadius.circular(4)),
               child: Text(tag,
-                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: tagTextColor)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: tagTextColor)),
             ),
           ),
         ],

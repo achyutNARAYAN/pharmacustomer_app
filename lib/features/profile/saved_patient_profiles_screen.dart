@@ -40,7 +40,7 @@ class _ProfilesView extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(state.error!),
+                const Text('Could not load patient profiles. Check your connection and try again.'),
                 const SizedBox(height: 12),
                 ElevatedButton(
                   onPressed: state.refresh,
@@ -153,6 +153,7 @@ class _ProfilesView extends StatelessWidget {
     );
     if (duplicate) {
       AppToast.error(context, 'A profile with this name and relation already exists.');
+      return;
     }
     final occupiedRelation = state.profiles.any(
       (p) =>
@@ -180,7 +181,7 @@ class _ProfilesView extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: Text('Delete ${profile.name}?'),
         content: Text(
-          'Delete ${profile.name}? Their saved prescriptions will also be removed.',
+          'This will remove ${profile.name} and their saved prescriptions. This action cannot be undone.',
         ),
         actions: [
           TextButton(

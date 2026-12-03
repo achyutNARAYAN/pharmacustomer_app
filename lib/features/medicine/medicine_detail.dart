@@ -12,7 +12,6 @@ import '../prescriptions/prescription_review.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../prescriptions/providers/prescription_provider.dart';
 import '../prescriptions/repositories/prescription_repository.dart';
-import 'widgets/clinical_instructions_card.dart';
 import 'widgets/delivery_banner.dart';
 import 'widgets/medicine_hero_card.dart';
 import 'widgets/prescription_required_banner.dart';
@@ -64,12 +63,12 @@ class _MedicineDetailState extends State<MedicineDetail> {
         leading: const BackButton(color: AppTheme.text),
         title: const Text(
           'Medicine Details',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.text),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: AppTheme.text,
+          ),
         ),
-        actions: [
-          IconButton(icon: const Icon(Icons.favorite_border, color: AppTheme.text), onPressed: () {}),
-          IconButton(icon: const Icon(Icons.share_outlined, color: AppTheme.text), onPressed: () {}),
-        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -82,10 +81,7 @@ class _MedicineDetailState extends State<MedicineDetail> {
             ],
             MedicineHeroCard(medicine: _medicine),
             const SizedBox(height: 16),
-            if (!_canAddToCart)
-              const PrescriptionRequiredBanner()
-            else
-              const ClinicalInstructionsCard(),
+            if (!_canAddToCart) const PrescriptionRequiredBanner(),
             const SizedBox(height: 80),
           ],
         ),
@@ -95,7 +91,11 @@ class _MedicineDetailState extends State<MedicineDetail> {
   }
 
   Widget _buildBottomBar(BuildContext context) {
-    final price = double.tryParse(_medicine.price.replaceAll('₹', '').replaceAll(',', '').trim()) ?? 0.0;
+    final price =
+        double.tryParse(
+          _medicine.price.replaceAll('₹', '').replaceAll(',', '').trim(),
+        ) ??
+        0.0;
     final cartId = _medicine.id ?? _medicine.name;
 
     return Container(
@@ -113,15 +113,29 @@ class _MedicineDetailState extends State<MedicineDetail> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Payable Amount', style: TextStyle(fontSize: 11, color: AppTheme.mutedText)),
+                    const Text(
+                      'Payable Amount',
+                      style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                    ),
                     Row(
                       children: [
-                        Text('₹${_medicine.price}',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.text)),
+                        Text(
+                          '₹${_medicine.price}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: AppTheme.text,
+                          ),
+                        ),
                         const SizedBox(width: 6),
-                        Text('₹${_medicine.mrp}',
-                            style: const TextStyle(
-                                decoration: TextDecoration.lineThrough, color: AppTheme.mutedText, fontSize: 10)),
+                        Text(
+                          '₹${_medicine.mrp}',
+                          style: const TextStyle(
+                            decoration: TextDecoration.lineThrough,
+                            color: AppTheme.mutedText,
+                            fontSize: 10,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -133,7 +147,9 @@ class _MedicineDetailState extends State<MedicineDetail> {
                       onPressed: () async {
                         final nav = Navigator.of(context);
                         final profile = context.read<ProfileNotifier?>();
-                        final pName = (profile?.name.isNotEmpty ?? false) ? profile!.name : 'Customer';
+                        final pName = (profile?.name.isNotEmpty ?? false)
+                            ? profile!.name
+                            : 'Customer';
                         final cart = context.read<CartNotifier>();
 
                         final file = await showPrescriptionUploadSheet(context);
@@ -153,11 +169,18 @@ class _MedicineDetailState extends State<MedicineDetail> {
                         }
                       },
                       icon: const Icon(Icons.upload_file, size: 16),
-                      label: const Text('Upload prescription',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      label: const Text(
+                        'Upload prescription',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size(0, 50),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -175,14 +198,34 @@ class _MedicineDetailState extends State<MedicineDetail> {
                   child: Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.remove, size: 18, color: AppTheme.primary),
-                        onPressed: () => setState(() => _quantity = (_quantity - 1).clamp(1, 50)),
+                        tooltip: 'Decrease quantity',
+                        icon: const Icon(
+                          Icons.remove,
+                          size: 18,
+                          color: AppTheme.primary,
+                        ),
+                        onPressed: () => setState(
+                          () => _quantity = (_quantity - 1).clamp(1, 50),
+                        ),
                       ),
-                      Text('$_quantity',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.text)),
+                      Text(
+                        '$_quantity',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: AppTheme.text,
+                        ),
+                      ),
                       IconButton(
-                        icon: const Icon(Icons.add, size: 18, color: AppTheme.primary),
-                        onPressed: () => setState(() => _quantity = (_quantity + 1).clamp(1, 50)),
+                        tooltip: 'Increase quantity',
+                        icon: const Icon(
+                          Icons.add,
+                          size: 18,
+                          color: AppTheme.primary,
+                        ),
+                        onPressed: () => setState(
+                          () => _quantity = (_quantity + 1).clamp(1, 50),
+                        ),
                       ),
                     ],
                   ),
@@ -200,12 +243,19 @@ class _MedicineDetailState extends State<MedicineDetail> {
                         quantity: _quantity,
                         requiresPrescription: _medicine.requiresPrescription,
                       );
-                      cart.addMedicine(cartId, quantity: _quantity, localFallback: item);
+                      cart.addMedicine(
+                        cartId,
+                        quantity: _quantity,
+                        localFallback: item,
+                      );
 
-                      if (_medicine.requiresPrescription && !cart.hasPrescriptionAttached) {
+                      if (_medicine.requiresPrescription &&
+                          !cart.hasPrescriptionAttached) {
                         final rxProv = context.read<PrescriptionProvider?>();
                         final approved = rxProv?.prescriptions
-                            .where((p) => p.status == PrescriptionStatus.approved)
+                            .where(
+                              (p) => p.status == PrescriptionStatus.approved,
+                            )
                             .toList();
                         if (approved != null && approved.isNotEmpty) {
                           cart.attachPrescriptionId(approved.first.id);
@@ -219,26 +269,21 @@ class _MedicineDetailState extends State<MedicineDetail> {
                     },
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(0, 50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: Text(
                       'Add to Cart  ₹${(price * _quantity).toStringAsFixed(0)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          const SizedBox(height: 8),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.security_outlined, size: 12, color: AppTheme.mutedText),
-              SizedBox(width: 4),
-              Text('Genuine medicine • Verified pharmacy',
-                  style: TextStyle(fontSize: 10, color: AppTheme.mutedText)),
-            ],
-          ),
         ],
       ),
     );

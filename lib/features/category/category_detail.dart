@@ -20,6 +20,7 @@ class _CategoryDetailState extends State<CategoryDetail>
   late final TabController _tabController;
   List<Medicine> _medicines = [];
   bool _isLoading = false;
+  bool _loadFailed = false;
 
   static const List<String> _tabs = ['All', 'OTC', 'Prescription (Rx)'];
 
@@ -37,7 +38,10 @@ class _CategoryDetailState extends State<CategoryDetail>
   }
 
   Future<void> _fetchMedicines() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
     try {
       final isAll = widget.categoryName.toLowerCase() == 'all';
       List<Map<String, dynamic>> items = [];
@@ -56,12 +60,14 @@ class _CategoryDetailState extends State<CategoryDetail>
           final queryCat = widget.categoryName.toLowerCase().trim();
           items = allItems.where((m) {
             final cat = (m['category'] ?? '').toString().toLowerCase().trim();
-            final subCat = (m['subCategory'] ?? '').toString().toLowerCase().trim();
-            return cat.contains(queryCat) || queryCat.contains(cat) || subCat.contains(queryCat);
+            final subCat = (m['subCategory'] ?? '')
+                .toString()
+                .toLowerCase()
+                .trim();
+            return (cat.isNotEmpty &&
+                    (cat.contains(queryCat) || queryCat.contains(cat))) ||
+                (subCat.isNotEmpty && subCat.contains(queryCat));
           }).toList();
-          if (items.isEmpty && allItems.isNotEmpty) {
-            items = allItems;
-          }
         }
       }
 
@@ -71,7 +77,7 @@ class _CategoryDetailState extends State<CategoryDetail>
         });
       }
     } catch (_) {
-      // Offline fallback
+      if (mounted) setState(() => _loadFailed = true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -80,9 +86,7 @@ class _CategoryDetailState extends State<CategoryDetail>
   void _openMedicineDetail(Medicine med) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => MedicineDetail(medicine: med),
-      ),
+      MaterialPageRoute(builder: (_) => MedicineDetail(medicine: med)),
     );
   }
 
@@ -116,6 +120,28 @@ class _CategoryDetailState extends State<CategoryDetail>
       return const Center(child: CircularProgressIndicator());
     }
 
+    if (_loadFailed && list.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Could not load medicines. Check your connection and try again.',
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _fetchMedicines,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (list.isEmpty) {
       return RefreshIndicator(
         onRefresh: _fetchMedicines,
@@ -128,11 +154,19 @@ class _CategoryDetailState extends State<CategoryDetail>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const SizedBox(height: 60),
-                Icon(Icons.inventory_2_outlined, size: 56, color: Colors.grey.shade400),
+                Icon(
+                  Icons.inventory_2_outlined,
+                  size: 56,
+                  color: Colors.grey.shade400,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   'No medicines found for ${widget.categoryName}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.text),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: AppTheme.text,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -148,7 +182,10 @@ class _CategoryDetailState extends State<CategoryDetail>
                   label: const Text('Refresh'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                   ),
                 ),
               ],
@@ -193,7 +230,11 @@ class _CategoryDetailState extends State<CategoryDetail>
       leading: const BackButton(color: AppTheme.text),
       title: Text(
         widget.categoryName,
-        style: const TextStyle(color: AppTheme.text, fontWeight: FontWeight.bold, fontSize: 16),
+        style: const TextStyle(
+          color: AppTheme.text,
+          fontWeight: FontWeight.bold,
+          fontSize: 16,
+        ),
         overflow: TextOverflow.ellipsis,
       ),
       actions: [
@@ -219,7 +260,10 @@ class _CategoryDetailState extends State<CategoryDetail>
             borderRadius: BorderRadius.circular(14),
           ),
           indicatorSize: TabBarIndicatorSize.tab,
-          indicatorPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          indicatorPadding: const EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: 5,
+          ),
           labelPadding: EdgeInsets.zero,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           tabs: _tabs.map((t) => Tab(child: _TabPill(label: t))).toList(),
@@ -235,11 +279,11 @@ class _TabPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Text(
+      label,
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+    ),
+  );
 }

@@ -5,7 +5,7 @@ import 'app_toast.dart';
 
 import '../theme.dart';
 
-/// Shows a customer-first, attractive 24x7 support modal sheet matching the app's brand theme.
+/// Shows support options and frequently asked questions.
 ///
 /// Automatically formats WhatsApp and dialer queries with pre-filled context
 /// if [orderId] or [prescriptionId] is provided.
@@ -59,17 +59,17 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
     {
       'icon': Icons.local_shipping_outlined,
       'q': 'Where is my order right now?',
-      'a': 'Orders are packed and dispatched from our local hub within 15–30 minutes. You can track real-time delivery status using the "Track order" button on your order card.',
+      'a': 'Delivery estimates depend on your address and are shown during checkout. Use the Track order button to see the latest status.',
     },
     {
       'icon': Icons.verified_user_outlined,
       'q': 'How does prescription verification work?',
-      'a': 'Our licensed pharmacists review every uploaded prescription for dosage and doctor authenticity within 20–30 minutes before packing your medicines.',
+      'a': 'A pharmacist reviews the uploaded prescription before dispensing. Check its current status in your Prescription Vault.',
     },
     {
       'icon': Icons.currency_rupee_rounded,
       'q': 'Can I cancel or get a refund?',
-      'a': 'Yes, you can cancel any order before dispatch for an immediate 100% refund credited directly back to your original payment method.',
+      'a': 'Cancellation and refund eligibility depends on the order status and payment method. Open the order details or contact support for help.',
     },
     {
       'icon': Icons.health_and_safety_outlined,
@@ -195,7 +195,7 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          '24x7 Customer Care',
+                          'Customer Care',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,

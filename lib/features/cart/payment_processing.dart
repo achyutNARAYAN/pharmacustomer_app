@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -50,24 +49,25 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
     // Snapshot current cart state for confirmation display
     final orderedItems = List<CartItem>.from(cart.items);
     final totalPaid = widget.amount;
-    final totalCount = cart.totalCount > 0 ? cart.totalCount : orderedItems.length;
+    final totalCount = cart.totalCount > 0
+        ? cart.totalCount
+        : orderedItems.length;
     final itemsTotal = cart.itemsTotalPaise > 0
         ? (cart.itemsTotalPaise / 100.0)
         : orderedItems.fold<double>(0.0, (sum, i) => sum + i.total);
-    final discount = cart.discountPaise > 0 ? (cart.discountPaise / 100.0) : 0.0;
+    final discount = cart.discountPaise > 0
+        ? (cart.discountPaise / 100.0)
+        : 0.0;
     final deliveryFee = (cart.deliveryFeePaise / 100.0);
     final couponCode = cart.couponCode;
     final allocatedStore = cart.allocatedStore;
 
-    final isCod = widget.method.toUpperCase().contains('COD') ||
+    final isCod =
+        widget.method.toUpperCase().contains('COD') ||
         widget.method.toUpperCase().contains('CASH');
     final paymentMethodParam = isCod ? 'COD' : 'ONLINE';
 
     try {
-      // Minimum visual handshake delay for banking security feel
-      await Future<void>.delayed(const Duration(milliseconds: 1600));
-      if (!mounted) return;
-
       OrderModel? placedOrder;
       if (ApiService.token != null) {
         placedOrder = await ordersProvider.placeOrder(
@@ -91,7 +91,9 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
           builder: (_) => OrderPlaced(
             orderId: resolvedOrderId,
             orderedItems: orderedItems,
-            totalPaid: placedOrder != null ? (placedOrder.totalPayablePaise / 100.0) : totalPaid,
+            totalPaid: placedOrder != null
+                ? (placedOrder.totalPayablePaise / 100.0)
+                : totalPaid,
             totalCount: totalCount,
             itemsTotal: itemsTotal,
             discount: discount,
@@ -108,7 +110,9 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
       _requestInFlight = false;
       setState(() {
         _isProcessing = false;
-        _errorMessage = e is Failure ? e.message : e.toString().replaceFirst('Exception: ', '');
+        _errorMessage = e is Failure
+            ? e.message
+            : 'We could not confirm your order. Please check Orders before retrying.';
       });
     }
   }
@@ -147,7 +151,9 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text('Please keep this screen open while we connect with pharmacy.'),
+            const Text(
+              'Please keep this screen open while we connect with pharmacy.',
+            ),
           ] else ...[
             Container(
               width: 64,
@@ -156,11 +162,15 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
                 color: Colors.red.shade50,
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.error_outline_rounded, color: Colors.red.shade700, size: 36),
+              child: Icon(
+                Icons.error_outline_rounded,
+                color: Colors.red.shade700,
+                size: 36,
+              ),
             ),
             const SizedBox(height: 20),
             const Text(
-              'Order Placement Failed',
+              'We couldn’t confirm your order',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 21,
@@ -172,9 +182,26 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
               child: Text(
-                _errorMessage ?? 'An unexpected network error occurred while placing your order.',
+                _errorMessage ??
+                    'An unexpected network error occurred while placing your order.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppTheme.textSecondary, height: 1.4),
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 28),
+              child: Text(
+                'If payment was deducted or you are unsure, check Orders before retrying.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.mutedText,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -218,7 +245,10 @@ class _PaymentProcessingState extends State<PaymentProcessing> {
                 const SizedBox(height: 8),
                 Text(
                   'Order total · ₹${widget.amount.toStringAsFixed(2)}',
-                  style: const TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: AppTheme.primaryDark,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),

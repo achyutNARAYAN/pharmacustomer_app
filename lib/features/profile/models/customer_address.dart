@@ -71,7 +71,7 @@ class CustomerAddress {
     this.isDefault = false,
     this.latitude = 17.4411,
     this.longitude = 78.4608,
-    this.eta = '22 Mins Express',
+    this.eta = 'Delivery estimate shown at checkout',
   });
 
   /// Validates whether this address's PIN code is serviceable by the dark store/delivery network.
@@ -235,12 +235,12 @@ class CustomerAddress {
       state: json['state'] as String? ?? '',
       pinCode: pin,
       contactName: json['contactName'] as String? ?? 'Customer',
-      contactMobile: json['contactMobile'] as String? ?? '9876543210',
+      contactMobile: json['contactMobile'] as String? ?? '',
       addressType: AddressType.fromString(rawType),
       isDefault: json['isDefault'] as bool? ?? false,
       latitude: lat,
       longitude: lng,
-      eta: json['eta'] as String? ?? '22 Mins Express',
+      eta: json['eta'] as String? ?? 'Delivery estimate shown at checkout',
     );
   }
 

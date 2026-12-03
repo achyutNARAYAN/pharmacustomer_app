@@ -222,7 +222,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
               ),
               const SizedBox(height: 8),
               const Text(
-                'Orders can only be cancelled before chemist starts packing.',
+                'Orders can only be cancelled before the pharmacy starts packing.',
                 style: TextStyle(color: AppTheme.mutedText, fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -351,7 +351,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        order.storeName ?? 'pharmaCustomer Express Pharmacy',
+                        order.storeName ?? 'Assigned pharmacy',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -726,7 +726,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
         actions: [
           IconButton(
             icon: const Icon(Icons.support_agent_rounded, color: AppTheme.primary),
-            tooltip: '24x7 Help & Support',
+            tooltip: 'Help & Support',
             onPressed: () => showCustomerSupportSheet(context),
           ),
         ],
@@ -1001,7 +1001,7 @@ class _ActiveOrderCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          order.storeName ?? 'pharmaCustomer Express',
+                          order.storeName ?? 'Assigned pharmacy',
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.text),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

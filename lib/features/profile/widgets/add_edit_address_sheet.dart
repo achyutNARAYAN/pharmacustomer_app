@@ -61,8 +61,8 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
   late final TextEditingController _contactMobile;
 
   late bool _isDefault;
-  late double _latitude;
-  late double _longitude;
+  double? _latitude;
+  double? _longitude;
   bool _isLocating = false;
   PincodeValidationResult? _pincodeResult;
 
@@ -81,16 +81,18 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
     _contactName = TextEditingController(
       text: item != null && item.contactName.isNotEmpty
           ? item.contactName
-          : (widget.defaultContactName.isNotEmpty ? widget.defaultContactName : 'Customer'),
+          : (widget.defaultContactName.isNotEmpty
+                ? widget.defaultContactName
+                : 'Customer'),
     );
     _contactMobile = TextEditingController(
       text: item != null && item.contactMobile.isNotEmpty
           ? item.contactMobile
-          : (widget.defaultContactMobile.isNotEmpty ? widget.defaultContactMobile : '9876543210'),
+          : widget.defaultContactMobile,
     );
     _isDefault = item?.isDefault ?? false;
-    _latitude = item?.latitude ?? 17.4156;
-    _longitude = item?.longitude ?? 78.4357;
+    _latitude = item?.latitude;
+    _longitude = item?.longitude;
 
     if (_pinCode.text.isNotEmpty) {
       _pincodeResult = PincodeValidator.validate(_pinCode.text);
@@ -145,7 +147,10 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
 
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
-          AppToast.error(context, 'Location permission is permanently denied. Please allow in app settings.');
+          AppToast.error(
+            context,
+            'Location permission is permanently denied. Please allow in app settings.',
+          );
         }
         return;
       }
@@ -160,23 +165,28 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
       _latitude = position.latitude;
       _longitude = position.longitude;
 
-      final placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
+      final placemarks = await placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
       if (placemarks.isNotEmpty && mounted) {
         final p = placemarks.first;
 
         if (_addressLine1.text.isEmpty) {
-          final street = [p.name, p.street, p.subThoroughfare, p.thoroughfare]
-              .where((s) => s != null && s.trim().isNotEmpty)
-              .toSet()
-              .join(', ');
+          final street = [
+            p.name,
+            p.street,
+            p.subThoroughfare,
+            p.thoroughfare,
+          ].where((s) => s != null && s.trim().isNotEmpty).toSet().join(', ');
           _addressLine1.text = street.isNotEmpty ? street : (p.name ?? '');
         }
 
         if (_addressLine2.text.isEmpty) {
-          final locality = [p.subLocality, p.locality]
-              .where((s) => s != null && s.trim().isNotEmpty)
-              .toSet()
-              .join(', ');
+          final locality = [
+            p.subLocality,
+            p.locality,
+          ].where((s) => s != null && s.trim().isNotEmpty).toSet().join(', ');
           _addressLine2.text = locality;
         }
 
@@ -193,7 +203,10 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
       }
     } catch (_) {
       if (mounted) {
-        AppToast.error(context, 'Could not fetch GPS location. Please enter manually.');
+        AppToast.error(
+          context,
+          'Could not fetch GPS location. Please enter manually.',
+        );
       }
     } finally {
       if (mounted) {
@@ -223,19 +236,26 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
       pinCode: pinVal,
       contactName: _contactName.text.trim().isNotEmpty
           ? _contactName.text.trim()
-          : (widget.defaultContactName.isNotEmpty ? widget.defaultContactName : 'Customer'),
+          : (widget.defaultContactName.isNotEmpty
+                ? widget.defaultContactName
+                : 'Customer'),
       contactMobile: _contactMobile.text.trim().isNotEmpty
           ? _contactMobile.text.trim()
-          : '9876543210',
+          : widget.defaultContactMobile,
       isDefault: _isDefault,
-      latitude: _latitude,
-      longitude: _longitude,
+      latitude: 78.46,
+      longitude: 17.44,
     );
 
     Navigator.pop(context, address);
   }
 
-  InputDecoration _fieldDeco(String label, IconData icon, {String? hint, Widget? suffix}) {
+  InputDecoration _fieldDeco(
+    String label,
+    IconData icon, {
+    String? hint,
+    Widget? suffix,
+  }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
@@ -269,10 +289,14 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? AppTheme.primary.withValues(alpha: 0.12) : const Color(0xFFF7FBFB),
+            color: isSelected
+                ? AppTheme.primary.withValues(alpha: 0.12)
+                : const Color(0xFFF7FBFB),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected ? AppTheme.primary : const BorderSide(color: Color(0xFFD7E8EC)).color,
+              color: isSelected
+                  ? AppTheme.primary
+                  : const BorderSide(color: Color(0xFFD7E8EC)).color,
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -314,314 +338,376 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
           maxHeight: MediaQuery.of(context).size.height * 0.9,
         ),
         child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + bottomInset),
-          child: Form(
-            key: _formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + bottomInset),
+            child: Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryContainer,
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            isEditing
+                                ? Icons.edit_location_alt_outlined
+                                : Icons.add_location_alt_outlined,
+                            color: AppTheme.primary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isEditing
+                                    ? 'Edit Delivery Address'
+                                    : 'Add New Delivery Address',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Auto-locate GPS Button
+                    OutlinedButton.icon(
+                      onPressed: _isLocating ? null : _locateAndAutoFill,
+                      icon: _isLocating
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location_rounded, size: 18),
+                      label: Text(
+                        _isLocating
+                            ? 'Detecting current GPS...'
+                            : 'Use current location',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primary,
+                        side: const BorderSide(color: AppTheme.primary),
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(
-                          isEditing ? Icons.edit_location_alt_outlined : Icons.add_location_alt_outlined,
-                          color: AppTheme.primary,
-                          size: 22,
-                        ),
+                        minimumSize: const Size.fromHeight(42),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Address Type: HOME | WORK | OTHER
+                    const Text(
+                      'ADDRESS TYPE',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: AppTheme.mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _typeButton(AddressType.home),
+                        const SizedBox(width: 8),
+                        _typeButton(AddressType.work),
+                        const SizedBox(width: 8),
+                        _typeButton(AddressType.other),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Address Line 1
+                    TextFormField(
+                      controller: _addressLine1,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _fieldDeco(
+                        'Address Line 1 *',
+                        Icons.home_outlined,
+                        hint: 'Flat / House No., Apartment, Building',
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Address Line 1 is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Address Line 2
+                    TextFormField(
+                      controller: _addressLine2,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _fieldDeco(
+                        'Address Line 2',
+                        Icons.signpost_outlined,
+                        hint: 'Street, Sector, Area',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Landmark
+                    TextFormField(
+                      controller: _landmark,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _fieldDeco(
+                        'Landmark',
+                        Icons.near_me_outlined,
+                        hint: 'Nearby hospital, park, school',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // City & State
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _city,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: _fieldDeco(
+                              'City *',
+                              Icons.location_city_outlined,
+                            ),
+                            validator: (val) =>
+                                (val == null || val.trim().isEmpty)
+                                ? 'City required'
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _state,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: _fieldDeco(
+                              'State *',
+                              Icons.map_outlined,
+                            ),
+                            validator: (val) =>
+                                (val == null || val.trim().isEmpty)
+                                ? 'State required'
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // PIN Code & Serviceability Feedback
+                    TextFormField(
+                      controller: _pinCode,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      buildCounter:
+                          (
+                            _, {
+                            required currentLength,
+                            required isFocused,
+                            maxLength,
+                          }) => null,
+                      decoration: _fieldDeco(
+                        'PIN Code *',
+                        Icons.pin_drop_outlined,
+                        hint: '6-digit PIN code (e.g. 500034)',
+                      ),
+                      onChanged: _onPinCodeChanged,
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty)
+                          return 'PIN Code is required';
+                        if (!PincodeValidator.isValidFormat(val))
+                          return 'Enter a valid 6-digit PIN';
+                        return null;
+                      },
+                    ),
+
+                    // Real-time Serviceability Status Banner
+                    if (_pincodeResult != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _pincodeResult!.isServiceable
+                              ? const Color(0xFFE8F5E9)
+                              : const Color(0xFFFFEBEE),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _pincodeResult!.isServiceable
+                                ? const Color(0xFF81C784)
+                                : const Color(0xFFE57373),
+                          ),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              isEditing ? 'Edit Delivery Address' : 'Add New Delivery Address',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.text,
+                            Icon(
+                              _pincodeResult!.isServiceable
+                                  ? Icons.check_circle_rounded
+                                  : Icons.error_outline_rounded,
+                              size: 18,
+                              color: _pincodeResult!.isServiceable
+                                  ? const Color(0xFF2E7D32)
+                                  : const Color(0xFFC62828),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                              _pincodeResult!.isServiceable
+                                  ? 'Delivery available for this PIN code.'
+                                    : 'Delivery is not available for this PIN code yet.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _pincodeResult!.isServiceable
+                                      ? const Color(0xFF2E7D32)
+                                      : const Color(0xFFC62828),
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(context),
-                      ),
                     ],
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 12),
 
-                  // Auto-locate GPS Button
-                  OutlinedButton.icon(
-                    onPressed: _isLocating ? null : _locateAndAutoFill,
-                    icon: _isLocating
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.my_location_rounded, size: 18),
-                    label: Text(_isLocating ? 'Detecting current GPS...' : 'Use current location'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.primary,
-                      side: const BorderSide(color: AppTheme.primary),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      minimumSize: const Size.fromHeight(42),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Address Type: HOME | WORK | OTHER
-                  const Text(
-                    'ADDRESS TYPE',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: AppTheme.mutedText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _typeButton(AddressType.home),
-                      const SizedBox(width: 8),
-                      _typeButton(AddressType.work),
-                      const SizedBox(width: 8),
-                      _typeButton(AddressType.other),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Address Line 1
-                  TextFormField(
-                    controller: _addressLine1,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: _fieldDeco(
-                      'Address Line 1 *',
-                      Icons.home_outlined,
-                      hint: 'Flat / House No., Apartment, Building',
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Address Line 1 is required';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Address Line 2
-                  TextFormField(
-                    controller: _addressLine2,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: _fieldDeco(
-                      'Address Line 2',
-                      Icons.signpost_outlined,
-                      hint: 'Street, Sector, Area',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Landmark
-                  TextFormField(
-                    controller: _landmark,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: _fieldDeco(
-                      'Landmark',
-                      Icons.near_me_outlined,
-                      hint: 'Nearby hospital, park, school',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // City & State
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _city,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: _fieldDeco('City *', Icons.location_city_outlined),
-                          validator: (val) => (val == null || val.trim().isEmpty) ? 'City required' : null,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _state,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: _fieldDeco('State *', Icons.map_outlined),
-                          validator: (val) => (val == null || val.trim().isEmpty) ? 'State required' : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // PIN Code & Serviceability Feedback
-                  TextFormField(
-                    controller: _pinCode,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-                    decoration: _fieldDeco(
-                      'PIN Code *',
-                      Icons.pin_drop_outlined,
-                      hint: '6-digit PIN code (e.g. 500034)',
-                    ),
-                    onChanged: _onPinCodeChanged,
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'PIN Code is required';
-                      if (!PincodeValidator.isValidFormat(val)) return 'Enter a valid 6-digit PIN';
-                      return null;
-                    },
-                  ),
-
-                  // Real-time Serviceability Status Banner
-                  if (_pincodeResult != null) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _pincodeResult!.isServiceable
-                            ? const Color(0xFFE8F5E9)
-                            : const Color(0xFFFFEBEE),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _pincodeResult!.isServiceable
-                              ? const Color(0xFF81C784)
-                              : const Color(0xFFE57373),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _pincodeResult!.isServiceable
-                                ? Icons.check_circle_rounded
-                                : Icons.error_outline_rounded,
-                            size: 18,
-                            color: _pincodeResult!.isServiceable
-                                ? const Color(0xFF2E7D32)
-                                : const Color(0xFFC62828),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _pincodeResult!.isServiceable
-                                  ? 'Serviceable: Dark store 22-min delivery available'
-                                  : 'Unserviceable PIN: Order placement is restricted',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _pincodeResult!.isServiceable
-                                    ? const Color(0xFF2E7D32)
-                                    : const Color(0xFFC62828),
-                              ),
+                    // Contact Details
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _contactName,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: _fieldDeco(
+                              'Contact Name *',
+                              Icons.person_outline,
                             ),
+                            validator: (val) =>
+                                (val == null || val.trim().isEmpty)
+                                ? 'Name required'
+                                : null,
                           ),
-                        ],
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _contactMobile,
+                            keyboardType: TextInputType.phone,
+                            maxLength: 10,
+                            buildCounter:
+                                (
+                                  _, {
+                                  required currentLength,
+                                  required isFocused,
+                                  maxLength,
+                                }) => null,
+                            decoration: _fieldDeco(
+                              'Contact Mobile *',
+                              Icons.phone_outlined,
+                              hint: '10 digits',
+                            ),
+                            validator: (val) {
+                              if (val == null || val.trim().isEmpty)
+                                return 'Mobile required';
+                              if (val.trim().length < 10)
+                                return '10-digit number';
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Default Address Switch
+                    Material(
+                      color: Colors.transparent,
+                      child: SwitchListTile.adaptive(
+                        value: _isDefault,
+                        activeTrackColor: AppTheme.primary,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Set as default delivery address',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Used as default for express deliveries & orders',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.mutedText,
+                          ),
+                        ),
+                        onChanged: (val) => setState(() => _isDefault = val),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Save Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: _onSave,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: const Text(
+                          'Save Address',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-
-                  // Contact Details
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _contactName,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: _fieldDeco('Contact Name *', Icons.person_outline),
-                          validator: (val) => (val == null || val.trim().isEmpty) ? 'Name required' : null,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _contactMobile,
-                          keyboardType: TextInputType.phone,
-                          maxLength: 10,
-                          buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-                          decoration: _fieldDeco('Contact Mobile *', Icons.phone_outlined, hint: '10 digits'),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) return 'Mobile required';
-                            if (val.trim().length < 10) return '10-digit number';
-                            return null;
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Default Address Switch
-                  Material(
-                    color: Colors.transparent,
-                    child: SwitchListTile.adaptive(
-                      value: _isDefault,
-                      activeTrackColor: AppTheme.primary,
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Set as default delivery address',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: const Text(
-                        'Used as default for express deliveries & orders',
-                        style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
-                      ),
-                      onChanged: (val) => setState(() => _isDefault = val),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Save Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: _onSave,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'Save Address',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
   }
 }
