@@ -240,6 +240,7 @@ class OrderItemModel {
   final int lineTotalPaise;
   final bool isPrescriptionRequired;
   final String pack;
+  final String? batchNumber;
 
   const OrderItemModel({
     required this.medicineId,
@@ -250,6 +251,7 @@ class OrderItemModel {
     required this.lineTotalPaise,
     required this.isPrescriptionRequired,
     this.pack = '1 Unit',
+    this.batchNumber,
   });
 
   factory OrderItemModel.fromJson(Map<String, dynamic> json) {
@@ -263,6 +265,7 @@ class OrderItemModel {
     final lineTotalPaise = (json['lineTotalPaise'] as num?)?.toInt() ?? (pricePaise * qty);
     final isRx = json['isPrescriptionRequired'] == true || json['requiresPrescription'] == true;
     final pack = json['pack']?.toString() ?? '1 Unit';
+    final batchNumber = json['batchNumber']?.toString();
 
     return OrderItemModel(
       medicineId: medId,
@@ -273,6 +276,7 @@ class OrderItemModel {
       lineTotalPaise: lineTotalPaise,
       isPrescriptionRequired: isRx,
       pack: pack,
+      batchNumber: batchNumber,
     );
   }
 
@@ -285,6 +289,7 @@ class OrderItemModel {
         'lineTotalPaise': lineTotalPaise,
         'isPrescriptionRequired': isPrescriptionRequired,
         'pack': pack,
+        if (batchNumber != null) 'batchNumber': batchNumber,
       };
 
   String get formattedPrice => '₹${(pricePaise / 100).toStringAsFixed(2)}';
@@ -312,6 +317,9 @@ class OrderModel {
   final String? customerNote;
   final String? storeName;
   final String? storeAddress;
+  final String? storeGstin;
+  final String? storeMobile;
+  final String? storeCode;
   final String? deliveryAddressText;
   final String? contactName;
   final String? contactMobile;
@@ -345,6 +353,9 @@ class OrderModel {
     this.customerNote,
     this.storeName,
     this.storeAddress,
+    this.storeGstin,
+    this.storeMobile,
+    this.storeCode,
     this.deliveryAddressText,
     this.contactName,
     this.contactMobile,
@@ -396,6 +407,9 @@ class OrderModel {
     String? customerNote,
     String? storeName,
     String? storeAddress,
+    String? storeGstin,
+    String? storeMobile,
+    String? storeCode,
     String? deliveryAddressText,
     String? contactName,
     String? contactMobile,
@@ -429,6 +443,9 @@ class OrderModel {
       customerNote: customerNote ?? this.customerNote,
       storeName: storeName ?? this.storeName,
       storeAddress: storeAddress ?? this.storeAddress,
+      storeGstin: storeGstin ?? this.storeGstin,
+      storeMobile: storeMobile ?? this.storeMobile,
+      storeCode: storeCode ?? this.storeCode,
       deliveryAddressText: deliveryAddressText ?? this.deliveryAddressText,
       contactName: contactName ?? this.contactName,
       contactMobile: contactMobile ?? this.contactMobile,
@@ -477,16 +494,25 @@ class OrderModel {
     // Store extraction
     String? storeName;
     String? storeAddress;
+    String? storeGstin;
+    String? storeMobile;
+    String? storeCode;
     List<double>? pickupCoords;
     if (json['store'] is Map<String, dynamic>) {
       final s = json['store'] as Map<String, dynamic>;
       storeName = s['name']?.toString();
       storeAddress = s['address']?.toString();
+      storeGstin = s['gstin']?.toString();
+      storeMobile = s['contactMobile']?.toString();
+      storeCode = s['storeCode']?.toString();
     }
     if (json['pickupAddress'] is Map<String, dynamic>) {
       final p = json['pickupAddress'] as Map<String, dynamic>;
       storeName ??= p['storeName']?.toString();
-      storeAddress ??= [p['addressLine1'], p['locality'], p['city']].whereType<String>().where((str) => str.isNotEmpty).join(', ');
+      storeAddress ??= [p['addressLine1'], p['locality'], p['city'], p['state'], p['pincode']].whereType<String>().where((str) => str.isNotEmpty).join(', ');
+      storeGstin ??= p['gstin']?.toString();
+      storeMobile ??= p['contactMobile']?.toString();
+      storeCode ??= p['storeCode']?.toString();
       if (p['location'] is Map && (p['location'] as Map)['coordinates'] is List) {
         final coords = (p['location'] as Map)['coordinates'] as List;
         if (coords.length >= 2) {
@@ -509,6 +535,7 @@ class OrderModel {
         d['addressLine2'],
         d['landmark'],
         d['city'],
+        d['state'],
         d['pinCode'],
       ].whereType<String>().where((str) => str.isNotEmpty).join(', ');
 
@@ -523,10 +550,30 @@ class OrderModel {
     // Items extraction
     final rawItems = json['items'];
     final items = <OrderItemModel>[];
+    final batchByMedicine = <String, String>{};
+    if (json['stockReservations'] is List) {
+      for (final reservation in json['stockReservations'] as List) {
+        if (reservation is Map) {
+          final medicine = reservation['medicine']?.toString();
+          final batch = reservation['batchNumber']?.toString();
+          if (medicine != null && batch != null && batch.isNotEmpty) {
+            batchByMedicine[medicine] = batch;
+          }
+        }
+      }
+    }
     if (rawItems is List) {
       for (final item in rawItems) {
         if (item is Map<String, dynamic>) {
-          items.add(OrderItemModel.fromJson(item));
+          final rawMedicine = item['medicine'];
+          final medicine = rawMedicine is Map
+              ? rawMedicine['_id']?.toString() ?? ''
+              : rawMedicine?.toString() ?? '';
+          items.add(OrderItemModel.fromJson({
+            ...item,
+            if (item['batchNumber'] == null && batchByMedicine[medicine] != null)
+              'batchNumber': batchByMedicine[medicine],
+          }));
         }
       }
     }
@@ -598,6 +645,9 @@ class OrderModel {
       customerNote: customerNote,
       storeName: storeName,
       storeAddress: storeAddress,
+      storeGstin: storeGstin,
+      storeMobile: storeMobile,
+      storeCode: storeCode,
       deliveryAddressText: deliveryAddressText,
       contactName: contactName,
       contactMobile: contactMobile,
@@ -631,7 +681,14 @@ class OrderModel {
         'totalPayablePaise': totalPayablePaise,
         if (deliveryOtp != null) 'deliveryOtp': deliveryOtp,
         if (customerNote != null) 'customerNote': customerNote,
-        if (storeName != null) 'store': {'name': storeName, 'address': storeAddress},
+        if (storeName != null)
+          'pickupAddress': {
+            'storeName': storeName,
+            'addressLine1': storeAddress,
+            if (storeGstin != null) 'gstin': storeGstin,
+            if (storeMobile != null) 'contactMobile': storeMobile,
+            if (storeCode != null) 'storeCode': storeCode,
+          },
         if (deliveryAddressText != null)
           'deliveryAddress': {
             'addressLine1': deliveryAddressText,

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -7,205 +8,159 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/cart_item.dart';
-import '../cart/providers/cart_notifier.dart';
-import '../profile/providers/profile_notifier.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../orders/models/order_model.dart';
 import '../orders/providers/orders_provider.dart';
-import '../profile/providers/customer_address_provider.dart';
+import '../profile/providers/profile_notifier.dart';
+import 'providers/cart_notifier.dart';
 
 String _formatInvoiceDate(DateTime dt) {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  final day = dt.day.toString().padLeft(2, '0');
-  final month = months[dt.month - 1];
-  final year = dt.year;
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-  final minute = dt.minute.toString().padLeft(2, '0');
-  final period = dt.hour >= 12 ? 'PM' : 'AM';
-  return '$day $month $year, $hour:$minute $period';
+  return '${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}, $hour:${dt.minute.toString().padLeft(2, '0')} ${dt.hour >= 12 ? 'PM' : 'AM'}';
 }
+
+String _money(int paise) => '₹${(paise / 100).toStringAsFixed(2)}';
 
 Future<File> generateAndSaveInvoicePdf({
   required String invoiceNumber,
+  required String storeName,
+  required String storeAddress,
+  required String storeGstin,
+  required String storeMobile,
   required String customerName,
-  required String customerLocation,
+  required String customerMobile,
+  required String customerAddress,
+  required String paymentMethod,
   required DateTime orderDate,
-  required List<CartItem> items,
-  required double grossAmount,
-  required double deliveryFee,
-  required double taxableSubtotal,
-  required double cgst,
-  required double sgst,
-  double? itemsTotal,
-  double? discount,
-  String? couponCode,
-  String? allocatedStore,
+  required List<OrderItemModel> items,
+  required int itemsTotalPaise,
+  required int discountPaise,
+  required int deliveryFeePaise,
+  required int taxPaise,
+  required int totalPaise,
 }) async {
   final pdf = pw.Document();
-  final formattedDate = _formatInvoiceDate(orderDate);
-
-  final double calcItemsTotal = itemsTotal ??
-      items.fold<double>(0.0, (sum, i) => sum + (i.price * i.quantity));
-  final double calcDiscount = discount ?? 0.0;
-
   pdf.addPage(
-    pw.Page(
+    pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      build: (pw.Context ctx) {
-        return pw.Padding(
-          padding: const pw.EdgeInsets.all(32),
+      margin: const pw.EdgeInsets.all(32),
+      build: (_) => [
+        pw.Center(
+          child: pw.Text(
+            storeName,
+            style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+          ),
+        ),
+        if (storeAddress.isNotEmpty) pw.Center(child: pw.Text(storeAddress)),
+        if (storeMobile.isNotEmpty)
+          pw.Center(child: pw.Text('Phone: $storeMobile')),
+        if (storeGstin.isNotEmpty)
+          pw.Center(child: pw.Text('GSTIN: $storeGstin')),
+        pw.SizedBox(height: 12),
+        pw.Center(
+          child: pw.Text(
+            'TAX INVOICE',
+            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+          ),
+        ),
+        pw.Divider(),
+        pw.Text('Patient Name: $customerName'),
+        if (customerMobile.isNotEmpty) pw.Text('Contact No.: $customerMobile'),
+        if (customerAddress.isNotEmpty)
+          pw.Text('Patient Address: $customerAddress'),
+        pw.Text('Invoice No.: $invoiceNumber'),
+        pw.Text('Invoice Date & Time: ${_formatInvoiceDate(orderDate)}'),
+        pw.Text('Payment Mode: $paymentMethod'),
+        pw.SizedBox(height: 14),
+        pw.Table.fromTextArray(
+          headers: [
+            'S.No',
+            'Medicine / Item Description',
+            'Batch No.',
+            'Qty',
+            'MRP',
+            'Amount',
+          ],
+          data: [
+            for (var i = 0; i < items.length; i++)
+              [
+                '${i + 1}',
+                items[i].name,
+                items[i].batchNumber ?? '',
+                '${items[i].quantity}',
+                (items[i].mrpPaise / 100).toStringAsFixed(2),
+                (items[i].lineTotalPaise / 100).toStringAsFixed(2),
+              ],
+          ],
+          headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+          headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+          cellPadding: const pw.EdgeInsets.all(5),
+        ),
+        pw.SizedBox(height: 14),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
           child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
-              pw.Center(
-                child: pw.Text(
-                  'pharmaCustomer',
-                  style: pw.TextStyle(
-                    fontSize: 24,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColor.fromInt(0xFF087F8C),
-                  ),
-                ),
-              ),
-              pw.SizedBox(height: 8),
-              pw.Text(
-                'pharmaCustomer Retail & Specialty Pharmacy Pvt Ltd',
-                style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
-              ),
-              pw.Text(
-                'Building 4B, Bio-Tech District, MIDC Phase II, Mumbai, MH - 400070',
-                style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
-              ),
-              pw.Divider(height: 20),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text('Invoice No: $invoiceNumber', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                      pw.Text('GSTIN: 27AABCA9182L1Z9', style: const pw.TextStyle(fontSize: 10)),
-                      pw.Text('Date: $formattedDate', style: const pw.TextStyle(fontSize: 10)),
-                      if (allocatedStore != null && allocatedStore.isNotEmpty)
-                        pw.Text('Dispensary Hub: $allocatedStore', style: const pw.TextStyle(fontSize: 10)),
-                    ],
-                  ),
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.end,
-                    children: [
-                      pw.Text('Billed To:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                      pw.Text(customerName, style: const pw.TextStyle(fontSize: 11)),
-                      pw.Text(customerLocation, style: const pw.TextStyle(fontSize: 10)),
-                    ],
-                  ),
-                ],
-              ),
-              pw.Divider(height: 20),
-              pw.Text('Prescription Items & Taxes', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-              pw.SizedBox(height: 8),
-              ...items.map((item) {
-                final qtySuffix = item.quantity > 1 ? ' x ${item.quantity}' : '';
-                return pw.Padding(
-                  padding: const pw.EdgeInsets.symmetric(vertical: 3),
-                  child: pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text('${item.name}$qtySuffix'),
-                      pw.Text('INR ${(item.price * item.quantity).toStringAsFixed(2)}'),
-                    ],
-                  ),
-                );
-              }),
-              pw.Divider(height: 16),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('Items Total'),
-                  pw.Text('INR ${calcItemsTotal.toStringAsFixed(2)}'),
-                ],
-              ),
-              if (calcDiscount > 0)
-                pw.Padding(
-                  padding: const pw.EdgeInsets.symmetric(vertical: 2),
-                  child: pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text(couponCode != null && couponCode.isNotEmpty
-                          ? 'Coupon Discount ($couponCode)'
-                          : 'Prescription Subsidy & Discount'),
-                      pw.Text('-INR ${calcDiscount.toStringAsFixed(2)}', style: pw.TextStyle(color: PdfColors.green800)),
-                    ],
-                  ),
-                ),
-              pw.Padding(
-                padding: const pw.EdgeInsets.symmetric(vertical: 2),
-                child: pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Express Delivery Fee'),
-                    pw.Text(deliveryFee == 0 ? 'FREE' : 'INR ${deliveryFee.toStringAsFixed(2)}'),
-                  ],
-                ),
-              ),
-              pw.Padding(
-                padding: const pw.EdgeInsets.symmetric(vertical: 2),
-                child: pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Handling & Packaging'),
-                    pw.Text('FREE', style: pw.TextStyle(color: PdfColors.green800)),
-                  ],
-                ),
-              ),
-              pw.Divider(height: 16),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('Taxable Supply Value'),
-                  pw.Text('INR ${taxableSubtotal.toStringAsFixed(2)}'),
-                ],
-              ),
-              pw.SizedBox(height: 4),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('Central GST (6%) + State GST (6%)'),
-                  pw.Text('INR ${(cgst + sgst).toStringAsFixed(2)}'),
-                ],
-              ),
-              pw.Divider(height: 16),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('Gross Amount Paid', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-                  pw.Text(
-                    'INR ${grossAmount.toStringAsFixed(2)}',
-                    style: pw.TextStyle(
-                      fontSize: 14,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColor.fromInt(0xFF087F8C),
-                    ),
-                  ),
-                ],
-              ),
+              _pdfTotal('Gross Amount', itemsTotalPaise),
+              if (discountPaise > 0)
+                _pdfTotal('Less: Discount', -discountPaise),
+              if (deliveryFeePaise > 0)
+                _pdfTotal('Delivery Fee', deliveryFeePaise),
+              _pdfTotal('Tax (as returned by order API)', taxPaise),
+              pw.Divider(),
+              _pdfTotal('Net Payable', totalPaise, bold: true),
             ],
           ),
-        );
-      },
+        ),
+      ],
     ),
   );
 
   final bytes = await pdf.save();
   final dir = await getApplicationDocumentsDirectory();
-  final cleanInv = invoiceNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-  final file = File('${dir.path}/Invoice_$cleanInv.pdf');
+  final cleanInvoice = invoiceNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+  final file = File('${dir.path}/Invoice_$cleanInvoice.pdf');
   await file.writeAsBytes(bytes);
-
-  // Share / save to device downloads or print
-  await Printing.sharePdf(bytes: bytes, filename: 'Invoice_$cleanInv.pdf');
-
+  await Printing.sharePdf(bytes: bytes, filename: 'Invoice_$cleanInvoice.pdf');
   return file;
 }
+
+pw.Widget _pdfTotal(String label, int paise, {bool bold = false}) => pw.Padding(
+  padding: const pw.EdgeInsets.symmetric(vertical: 2),
+  child: pw.Row(
+    mainAxisSize: pw.MainAxisSize.min,
+    children: [
+      pw.Text(
+        '$label: ',
+        style: pw.TextStyle(
+          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+        ),
+      ),
+      pw.Text(
+        _money(paise),
+        style: pw.TextStyle(
+          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+        ),
+      ),
+    ],
+  ),
+);
 
 class TaxInvoice extends StatelessWidget {
   final String? orderId;
@@ -234,280 +189,171 @@ class TaxInvoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = context.watch<ProfileNotifier>();
-    final ordersProvider = context.watch<OrdersProvider?>();
+    final orders =
+        context.watch<OrdersProvider?>()?.orders ?? const <OrderModel>[];
     final cart = context.watch<CartNotifier>();
+    final order =
+        orders.cast<OrderModel?>().firstWhere(
+          (o) => o != null && (o.orderId == orderId || o.id == orderId),
+          orElse: () => null,
+        ) ??
+        (orderId == null && orders.isNotEmpty ? orders.first : null);
 
-    CustomerAddressProvider? addressProvider;
-    try {
-      addressProvider = Provider.of<CustomerAddressProvider>(context, listen: false);
-    } catch (_) {}
+    final invoiceNumber = order?.orderId ?? orderId ?? 'N/A';
+    final invoiceDate = order?.createdAt ?? orderDate ?? DateTime.now();
+    final storeName = order?.storeName ?? '';
+    final storeAddress = order?.storeAddress ?? '';
+    final storeGstin = order?.storeGstin ?? '';
+    final storeMobile = order?.storeMobile ?? '';
+    final customerName =
+        order?.contactName ?? (profile.name.isNotEmpty ? profile.name : '');
+    final customerMobile = order?.contactMobile ?? '';
+    final customerAddress = order?.deliveryAddressText ?? profile.address;
 
-    final activeAddress = addressProvider?.selectedAddress ?? addressProvider?.defaultAddress;
+    final invoiceItems = order != null
+        ? order.items
+        : (items ?? cart.items)
+              .map(
+                (item) => OrderItemModel(
+                  medicineId: item.id,
+                  name: item.name,
+                  quantity: item.quantity,
+                  pricePaise: (item.price * 100).round(),
+                  mrpPaise: (item.price * 100).round(),
+                  lineTotalPaise: (item.total * 100).round(),
+                  isPrescriptionRequired: item.requiresPrescription,
+                  pack: item.pack,
+                ),
+              )
+              .toList();
 
-    final latestOrder = (ordersProvider != null && ordersProvider.orders.isNotEmpty)
-        ? ordersProvider.orders.first
-        : null;
+    final itemsPaise =
+        order?.itemsTotalPaise ??
+        ((itemsTotal ?? cart.itemsTotalPaise / 100) * 100).round();
+    final discountAmountPaise =
+        order?.discountPaise ?? ((discount ?? 0) * 100).round();
+    final deliveryPaise =
+        order?.deliveryFeePaise ?? ((deliveryFee ?? 0) * 100).round();
+    final taxPaise = order?.taxPaise ?? 0;
+    final totalPaise =
+        order?.totalPayablePaise ??
+        ((totalPaid ?? cart.totalPrice) * 100).round();
+    final paymentMethod = order?.paymentMethod ?? '';
 
-    final rawOrderId = orderId ?? latestOrder?.orderId ?? '';
-
-    final invoiceNumber = rawOrderId.isNotEmpty
-        ? (rawOrderId.startsWith('AC-') ? rawOrderId : 'AC-$rawOrderId')
-        : 'N/A';
-
-    final effectiveDate = orderDate ?? latestOrder?.createdAt ?? DateTime.now();
-
-    final orderItems = latestOrder?.items;
-    List<CartItem> effectiveItems = (items != null && items!.isNotEmpty)
-        ? items!
-        : (orderItems != null && orderItems.isNotEmpty
-            ? orderItems
-                .map((i) => CartItem(
-                      id: i.medicineId,
-                      name: i.name,
-                      pack: i.pack,
-                      price: i.price,
-                      quantity: i.quantity,
-                      requiresPrescription: i.isPrescriptionRequired,
-                    ))
-                .toList()
-            : cart.items);
-
-    final double calcItemsTotal = itemsTotal ??
-        (cart.itemsTotalPaise > 0
-            ? (cart.itemsTotalPaise / 100.0)
-            : effectiveItems.fold<double>(
-                0.0,
-                (sum, i) => sum + (i.price * i.quantity),
-              ));
-
-    final double grossAmount = totalPaid ??
-        (latestOrder != null ? latestOrder.totalPaise / 100.0 : null) ??
-        (cart.totalPrice > 0 ? cart.totalPrice : calcItemsTotal);
-
-    final double effectiveDiscount = discount ??
-        (cart.discountPaise > 0
-            ? (cart.discountPaise / 100.0)
-            : ((calcItemsTotal + (deliveryFee ?? 40.0) > grossAmount)
-                ? (calcItemsTotal + (deliveryFee ?? 40.0) - grossAmount)
-                : 0.0));
-
-    final double effectiveDeliveryFee = deliveryFee ??
-        (cart.deliveryFeePaise > 0
-            ? (cart.deliveryFeePaise / 100.0)
-            : ((grossAmount == calcItemsTotal - effectiveDiscount) ? 0.0 : 40.0));
-
-    final String? effectiveCoupon = couponCode ?? cart.couponCode;
-    final String? effectiveStore = allocatedStore ?? cart.allocatedStore;
-
-    // GST calculations (retail medicine pricing in India includes GST)
-    final double taxableSubtotal = grossAmount > 0 ? (grossAmount / 1.12) : 0.0;
-    final double totalGst = grossAmount - taxableSubtotal;
-    final double cgst = totalGst / 2;
-    final double sgst = totalGst / 2;
-
-    final customerName = activeAddress?.contactName ??
-        (profile.name.isNotEmpty ? profile.name : 'Customer');
-    final customerLocation = activeAddress != null
-        ? '${activeAddress.typeKey} · ${activeAddress.displayDetails}'
-        : (profile.address.isNotEmpty ? profile.address : 'Verified Account');
-    final formattedDate = _formatInvoiceDate(effectiveDate);
-
-    Future<void> handleDownloadPdf() async {
+    Future<void> download() async {
       try {
         final file = await generateAndSaveInvoicePdf(
           invoiceNumber: invoiceNumber,
+          storeName: storeName,
+          storeAddress: storeAddress,
+          storeGstin: storeGstin,
+          storeMobile: storeMobile,
           customerName: customerName,
-          customerLocation: customerLocation,
-          orderDate: effectiveDate,
-          items: effectiveItems,
-          grossAmount: grossAmount,
-          deliveryFee: effectiveDeliveryFee,
-          taxableSubtotal: taxableSubtotal,
-          cgst: cgst,
-          sgst: sgst,
-          itemsTotal: calcItemsTotal,
-          discount: effectiveDiscount,
-          couponCode: effectiveCoupon,
-          allocatedStore: effectiveStore,
+          customerMobile: customerMobile,
+          customerAddress: customerAddress,
+          paymentMethod: paymentMethod,
+          orderDate: invoiceDate,
+          items: invoiceItems,
+          itemsTotalPaise: itemsPaise,
+          discountPaise: discountAmountPaise,
+          deliveryFeePaise: deliveryPaise,
+          taxPaise: taxPaise,
+          totalPaise: totalPaise,
         );
-        if (context.mounted) {
+        if (context.mounted)
           AppToast.success(context, 'Invoice saved to ${file.path}');
-        }
       } catch (e) {
-        if (context.mounted) {
+        if (context.mounted)
           AppToast.error(context, 'Failed to save invoice: $e');
-        }
       }
     }
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Tax Invoice'),
-            Text(
-              'Order Tax Receipt',
-              style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
-            ),
-          ],
-        ),
+        title: const Text('Tax Invoice'),
         actions: [
           IconButton(
-            onPressed: handleDownloadPdf,
+            onPressed: download,
             icon: const Icon(Icons.share_outlined),
             tooltip: 'Share Invoice',
           ),
           IconButton(
-            onPressed: handleDownloadPdf,
+            onPressed: download,
             icon: const Icon(Icons.picture_as_pdf_outlined),
             tooltip: 'Download PDF',
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        padding: const EdgeInsets.all(18),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppTheme.outlineBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Center(
-                  child: Text(
-                    'pharmaCustomer',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'pharmaCustomer Retail & Specialty Pharmacy Pvt Ltd',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Building 4B, Bio-Tech District, MIDC Phase II, Mumbai, MH – 400070',
-                  style: TextStyle(color: AppTheme.textSecondary, height: 1.4),
-                ),
-                const Divider(height: 26),
-                Row(
-                  children: [
-                    const Expanded(child: _Detail('GSTIN Number', '27AABCA9182L1Z9')),
-                    const SizedBox(width: 8),
-                    const Expanded(child: _Detail('FSSAI License', '11521018000492')),
-                    if (effectiveStore != null && effectiveStore.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Expanded(child: _Detail('Fulfillment Hub', effectiveStore)),
-                    ],
-                  ],
-                ),
-                const Divider(height: 26),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Invoice Number', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-                          const SizedBox(height: 2),
-                          Text(
-                            invoiceNumber,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Date: $formattedDate',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const Text(
-                            'Billed To',
-                            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            customerName,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                            textAlign: TextAlign.right,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            customerLocation,
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary, height: 1.3),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 26),
-                const Text(
-                  'Prescription Items & Taxes',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 14),
-                if (effectiveItems.isNotEmpty)
-                  ...effectiveItems.map(
-                    (item) => _InvoiceItem(
-                      item.name,
-                      '${item.pack.isNotEmpty ? item.pack : "Standard Pack"}${item.quantity > 1 ? " · Qty: ${item.quantity}" : ""}',
-                      '₹${(item.price * item.quantity).toStringAsFixed(2)}',
-                    ),
-                  )
-                else
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
+          Card(
+            color: Colors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
                     child: Text(
-                      'No items listed in order',
-                      style: TextStyle(color: AppTheme.mutedText),
+                      storeName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                const Divider(height: 24),
-                _Total('Items total', '₹${calcItemsTotal.toStringAsFixed(2)}'),
-                if (effectiveDiscount > 0)
-                  _Total(
-                    effectiveCoupon != null && effectiveCoupon.isNotEmpty
-                        ? 'Coupon discount ($effectiveCoupon)'
-                        : 'Prescription subsidy & discount',
-                    '−₹${effectiveDiscount.toStringAsFixed(2)}',
-                    green: true,
+                  if (storeAddress.isNotEmpty)
+                    Center(
+                      child: Text(storeAddress, textAlign: TextAlign.center),
+                    ),
+                  if (storeMobile.isNotEmpty)
+                    Center(child: Text('Phone: $storeMobile')),
+                  if (storeGstin.isNotEmpty)
+                    Center(child: Text('GSTIN: $storeGstin')),
+                  const Divider(height: 28),
+                  const Center(
+                    child: Text(
+                      'TAX INVOICE',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
-                _Total(
-                  'Express delivery',
-                  effectiveDeliveryFee == 0 ? 'FREE' : '₹${effectiveDeliveryFee.toStringAsFixed(2)}',
-                  green: effectiveDeliveryFee == 0,
-                ),
-                const _Total('Handling & packaging', 'FREE', green: true),
-                const Divider(height: 20),
-                _Total('Taxable supply value', '₹${taxableSubtotal.toStringAsFixed(2)}'),
-                _Total('Central GST (6%)', '₹${cgst.toStringAsFixed(2)}'),
-                _Total('State GST (6%)', '₹${sgst.toStringAsFixed(2)}'),
-                const Divider(height: 24),
-                _Total('Gross amount', '₹${grossAmount.toStringAsFixed(2)}', bold: true),
-              ],
+                  const SizedBox(height: 12),
+                  _invoiceDetail('Patient Name', customerName),
+                  if (customerMobile.isNotEmpty)
+                    _invoiceDetail('Contact No.', customerMobile),
+                  if (customerAddress.isNotEmpty)
+                    _invoiceDetail('Patient Address', customerAddress),
+                  _invoiceDetail('Invoice No.', invoiceNumber),
+                  _invoiceDetail(
+                    'Invoice Date & Time',
+                    _formatInvoiceDate(invoiceDate),
+                  ),
+                  _invoiceDetail('Payment Mode', paymentMethod),
+                  const Divider(height: 26),
+                  const Text(
+                    'Medicine / Item Details',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < invoiceItems.length; i++)
+                    _invoiceItem(i + 1, invoiceItems[i]),
+                  const Divider(height: 20),
+                  _invoiceTotal('Gross Amount', itemsPaise),
+                  if (discountAmountPaise > 0)
+                    _invoiceTotal('Less: Discount', -discountAmountPaise),
+                  if (deliveryPaise > 0)
+                    _invoiceTotal('Delivery Fee', deliveryPaise),
+                  _invoiceTotal('Tax)', taxPaise),
+                  const Divider(height: 14),
+                  _invoiceTotal('Net Payable', totalPaise, bold: true),
+                ],
+              ),
             ),
           ),
         ],
@@ -518,7 +364,7 @@ class TaxInvoice extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: handleDownloadPdf,
+              onPressed: download,
               icon: const Icon(Icons.download_outlined),
               label: const Text('Download Invoice'),
             ),
@@ -529,94 +375,44 @@ class TaxInvoice extends StatelessWidget {
   }
 }
 
-class _Detail extends StatelessWidget {
-  const _Detail(this.title, this.value);
-  final String title, value;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(
-      color: AppTheme.surfaceLow,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary)),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-        ),
-      ],
-    ),
-  );
-}
+Widget _invoiceDetail(String label, String value) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 2),
+  child: Text('$label: $value'),
+);
 
-class _InvoiceItem extends StatelessWidget {
-  const _InvoiceItem(this.name, this.batch, this.price);
-  final String name, batch, price;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-              const SizedBox(height: 2),
-              Text(
-                batch,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Text(price, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-      ],
-    ),
-  );
-}
+Widget _invoiceItem(int index, OrderItemModel item) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 6),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        '$index. ${item.name}',
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      Text(
+        'Batch: ${item.batchNumber ?? '—'}  |  Qty: ${item.quantity}  |  MRP: ${_money(item.mrpPaise)}  |  Amount: ${_money(item.lineTotalPaise)}',
+      ),
+    ],
+  ),
+);
 
-class _Total extends StatelessWidget {
-  const _Total(this.label, this.value, {this.bold = false, this.green = false});
-  final String label, value;
-  final bool bold;
-  final bool green;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              height: 1.3,
-            ),
-          ),
+Widget _invoiceTotal(String label, int paise, {bool bold = false}) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 3),
+  child: Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Text(
+        label,
+        style: TextStyle(
+          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
         ),
-        const SizedBox(width: 12),
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: green
-                ? AppTheme.successText
-                : (bold ? AppTheme.primaryDark : AppTheme.text),
-            fontSize: bold ? 20 : 14,
-          ),
+      ),
+      Text(
+        _money(paise),
+        style: TextStyle(
+          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
         ),
-      ],
-    ),
-  );
-}
+      ),
+    ],
+  ),
+);
