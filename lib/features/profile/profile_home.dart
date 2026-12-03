@@ -264,7 +264,10 @@ class _ProfileHomeState extends State<ProfileHome> {
         : _cachedFamilyMembers;
     final totalMembersCount = 1 + familyMembers.length;
 
-    final displayName = _formatDisplayName(widget.name);
+    final liveProfileName = context.watch<ProfileNotifier>().name;
+    final displayName = _formatDisplayName(
+      liveProfileName.isNotEmpty ? liveProfileName : widget.name,
+    );
     final firstName = displayName.split(' ').first;
 
     final selfProfile = providerProfiles.cast<PatientProfile?>().firstWhere(
@@ -595,7 +598,7 @@ class _ProfileHomeState extends State<ProfileHome> {
       );
     } catch (_) {}
 
-    if (patientProvider != null) {
+    if (patientProvider != null && (current == null || !current.isSelf)) {
       await patientProvider.save(value, add: current == null);
       if (!mounted) return;
       setState(_loadCachedFamilyMembers);
@@ -603,6 +606,10 @@ class _ProfileHomeState extends State<ProfileHome> {
     }
 
     if (current == null) {
+      if (patientProvider != null) {
+        await patientProvider.save(value, add: true);
+        return;
+      }
       setState(() {
         _cachedFamilyMembers = [..._cachedFamilyMembers, value];
       });
@@ -639,18 +646,35 @@ class _ProfileHomeState extends State<ProfileHome> {
       setState(() => _localSelfProfile = value);
       try {
         final notifier = context.read<ProfileNotifier>();
-        notifier.update(
-          name: value.name,
-          phoneNumber: value.phoneNumber.isNotEmpty
-              ? value.phoneNumber
-              : notifier.phoneNumber,
-          email: notifier.email,
-          address: notifier.address,
-          workAddress: notifier.workAddress,
-          parentsAddress: notifier.parentsAddress,
-          profileImagePath: notifier.profileImagePath,
-        );
+        if (patientProvider != null) {
+          // The patient repository persists the self name remotely below.
+          // Keep the profile header in sync without sending a duplicate PATCH.
+          notifier.setName(value.name);
+          if (value.phoneNumber.isNotEmpty) {
+            notifier.setPhone(value.phoneNumber);
+          }
+        } else {
+          notifier.update(
+            name: value.name,
+            phoneNumber: value.phoneNumber.isNotEmpty
+                ? value.phoneNumber
+                : notifier.phoneNumber,
+            email: notifier.email,
+            address: notifier.address,
+            workAddress: notifier.workAddress,
+            parentsAddress: notifier.parentsAddress,
+            profileImagePath: notifier.profileImagePath,
+          );
+        }
       } catch (_) {}
+      if (patientProvider != null) {
+        await patientProvider.save(value, add: false);
+      }
+      return;
+    }
+
+    if (patientProvider != null) {
+      await patientProvider.save(value, add: false);
       return;
     }
 

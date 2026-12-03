@@ -5,7 +5,7 @@ import '../../core/widgets/app_toast.dart';
 import '../prescriptions/prescription_vault.dart';
 import 'models/patient_profile.dart';
 import 'providers/patient_profiles_provider.dart';
-import 'repositories/patient_repository.dart';
+import 'providers/profile_notifier.dart';
 import 'widgets/add_edit_patient_sheet.dart';
 import 'widgets/patient_profile_card.dart';
 
@@ -17,12 +17,8 @@ class SavedPatientProfilesScreen extends StatelessWidget {
   final String userName;
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) =>
-        PatientProfilesProvider(ApiServicePatientRepository(userName))..refresh(),
-    child: _ProfilesView(
-      userName: userName,
-    ),
+  Widget build(BuildContext context) => _ProfilesView(
+    userName: userName,
   );
 }
 
@@ -170,6 +166,11 @@ class _ProfilesView extends StatelessWidget {
       return;
     }
     await state.save(value, add: current == null);
+    if (value.isSelf && context.mounted) {
+      try {
+        context.read<ProfileNotifier>().setName(value.name);
+      } catch (_) {}
+    }
   }
 
   Future<void> _delete(BuildContext context, PatientProfile profile) async {

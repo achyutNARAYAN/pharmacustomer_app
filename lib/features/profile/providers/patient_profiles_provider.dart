@@ -12,10 +12,30 @@ class PatientProfilesProvider extends ChangeNotifier {
     }
   }
   final PatientRepository repository;
+  String? _userId;
   List<PatientProfile> profiles = const [];
   bool loading = true;
   String? error;
   bool _disposed = false;
+
+  void bindUser(String? userId) {
+    if (_userId == userId) return;
+    _userId = userId;
+    if (userId == null || userId.isEmpty) {
+      profiles = const [];
+      loading = false;
+      error = null;
+      _safeNotify();
+      return;
+    }
+    final cached = repository.cachedProfiles;
+    if (cached.isNotEmpty) {
+      profiles = cached;
+      loading = false;
+      _safeNotify();
+    }
+    refresh();
+  }
 
   @override
   void dispose() {
@@ -45,27 +65,72 @@ class PatientProfilesProvider extends ChangeNotifier {
   }
 
   Future<void> save(PatientProfile profile, {bool add = false}) async {
+    final previous = List<PatientProfile>.from(profiles);
+    error = null;
     if (add) {
-      await repository.addProfile(profile);
+      profiles = [...profiles, profile];
     } else {
-      await repository.updateProfile(profile);
+      profiles = [
+        for (final p in profiles)
+          if (p.id == profile.id) profile else p,
+      ];
     }
-    await refresh();
+    _safeNotify();
+
+    try {
+      if (add) {
+        await repository.addProfile(profile);
+      } else {
+        await repository.updateProfile(profile);
+      }
+      await refresh();
+    } catch (e) {
+      profiles = previous;
+      error = 'Could not save patient profile.';
+      _safeNotify();
+      rethrow;
+    }
   }
 
   Future<void> delete(String id) async {
-    await repository.deleteProfile(id);
-    await refresh();
+    final previous = List<PatientProfile>.from(profiles);
+    error = null;
+    profiles = profiles.where((p) => p.id != id).toList();
+    _safeNotify();
+
+    try {
+      await repository.deleteProfile(id);
+      await refresh();
+    } catch (e) {
+      profiles = previous;
+      error = 'Could not delete patient profile.';
+      _safeNotify();
+      rethrow;
+    }
   }
 
   Future<void> setDefault(PatientProfile profile) async {
-    await Future.wait(
-      profiles.map(
-        (patient) => repository.updateProfile(
-          patient.copyWith(isDefault: patient.id == profile.id),
+    final previous = List<PatientProfile>.from(profiles);
+    error = null;
+    profiles = [
+      for (final p in profiles) p.copyWith(isDefault: p.id == profile.id),
+    ];
+    _safeNotify();
+
+    try {
+      await Future.wait(
+        previous.map(
+          (patient) => repository.updateProfile(
+            patient.copyWith(isDefault: patient.id == profile.id),
+          ),
         ),
-      ),
-    );
-    await refresh();
+      );
+      await refresh();
+    } catch (e) {
+      profiles = previous;
+      error = 'Could not update default profile.';
+      _safeNotify();
+      rethrow;
+    }
   }
 }

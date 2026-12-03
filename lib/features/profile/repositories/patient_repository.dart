@@ -143,6 +143,13 @@ class ApiServicePatientRepository implements PatientRepository {
     if (index >= 0) _cachedProfiles[index] = profile;
     try {
       if (ApiService.token != null && profile.id.isNotEmpty) {
+        if (profile.isSelf || profile.id == 'self') {
+          await ApiService.updateCustomerProfile(
+            ApiService.currentCustomerId,
+            fullName: profile.name,
+          );
+          return;
+        }
         final relStr = switch (profile.relation) {
           PatientRelation.self => 'SELF',
           PatientRelation.father => 'FATHER',

@@ -45,14 +45,18 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
     final initialLocation = (widget.location.isNotEmpty && widget.location != 'Set delivery location')
         ? widget.location
         : (profile.address != 'Set delivery location' ? profile.address : '');
-    profile.initialize(
-      name: widget.name,
-      phoneNumber: widget.phoneNumber,
-      email: widget.email,
-      address: initialLocation,
-      workAddress: profile.workAddress,
-      parentsAddress: profile.parentsAddress,
-    );
+    // The constructor arguments are login-time values and can be stale when
+    // a restored profile has already been hydrated from local or remote data.
+    if (profile.name.isEmpty) {
+      profile.initialize(
+        name: widget.name,
+        phoneNumber: widget.phoneNumber,
+        email: widget.email,
+        address: initialLocation,
+        workAddress: profile.workAddress,
+        parentsAddress: profile.parentsAddress,
+      );
+    }
   }
 
   Future<void> _editProfile() async {

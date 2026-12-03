@@ -107,7 +107,22 @@ class ProfileNotifier extends ChangeNotifier {
 
     if (ApiService.token != null) {
       final custId = _userId.isNotEmpty ? _userId : ApiService.currentCustomerId;
-      ApiService.updateCustomerProfile(custId, fullName: name, email: email).catchError((_) {});
+      ApiService.updateCustomerProfile(custId, fullName: name, email: email)
+          .then((response) {
+        if (response is Map<String, dynamic>) {
+          final data = response['data'] is Map<String, dynamic>
+              ? response['data'] as Map<String, dynamic>
+              : response;
+          ApiService.setCachedCustomerProfile(data);
+          _applyRemoteMap(data);
+          _schedulePersist();
+          _safeNotify();
+        }
+      }).catchError((_) {
+        // Keep the locally edited values visible if the network request fails.
+        // The user can retry by saving again.
+        _schedulePersist();
+      });
     }
   }
 

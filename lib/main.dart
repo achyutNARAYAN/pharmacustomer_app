@@ -17,7 +17,9 @@ import 'features/orders/repositories/orders_repository.dart';
 import 'features/prescriptions/providers/prescription_provider.dart';
 import 'features/prescriptions/repositories/prescription_repository.dart';
 import 'features/profile/providers/customer_address_provider.dart';
+import 'features/profile/providers/patient_profiles_provider.dart';
 import 'features/profile/repositories/address_repository.dart';
+import 'features/profile/repositories/patient_repository.dart';
 import 'features/profile/repositories/profile_repository.dart';
 import 'core/services/api_service.dart';
 import 'app/app.dart';
@@ -193,6 +195,12 @@ class _BootstrapGateState extends State<BootstrapGate> {
         ChangeNotifierProxyProvider<AuthProvider, CustomerAddressProvider>(
           create: (_) => CustomerAddressProvider(ApiServiceAddressRepository()),
           update: (_, auth, addr) => addr!..bindUser(auth.userId),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, PatientProfilesProvider>(
+          create: (_) => PatientProfilesProvider(
+            ApiServicePatientRepository(deps.initialProfile?.name ?? ''),
+          ),
+          update: (_, auth, patients) => patients!..bindUser(auth.userId),
         ),
       ],
       child: const App(),

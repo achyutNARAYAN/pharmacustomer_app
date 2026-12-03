@@ -182,7 +182,15 @@ class CustomerAddressProvider extends ChangeNotifier {
   }
 
   Future<void> deleteAddress(String addressId) async {
+    final previousAddresses = List<CustomerAddress>.from(_addresses);
+    final previousSelected = _selectedAddress;
     _error = null;
+    _addresses = _addresses.where((a) => a.id != addressId).toList();
+    if (_selectedAddress?.id == addressId) {
+      _selectedAddress = _resolveDefault(_addresses);
+    }
+    _safeNotify();
+
     try {
       await repository.deleteAddress(addressId);
       _addresses = repository.cachedAddresses;
@@ -191,12 +199,28 @@ class CustomerAddressProvider extends ChangeNotifier {
       }
       _safeNotify();
     } catch (_) {
+      _addresses = previousAddresses;
+      _selectedAddress = previousSelected;
       _error = 'Failed to delete address.';
       _safeNotify();
     }
   }
 
   Future<void> setDefault(String addressId) async {
+    final previousAddresses = List<CustomerAddress>.from(_addresses);
+    final previousSelected = _selectedAddress;
+    _error = null;
+    _addresses = [
+      for (final a in _addresses) a.copyWith(isDefault: a.id == addressId),
+    ];
+    _selectedAddress = _addresses.isEmpty
+        ? null
+        : _addresses.firstWhere(
+            (a) => a.id == addressId,
+            orElse: () => _addresses.first,
+          );
+    _safeNotify();
+
     try {
       await repository.setDefaultAddress(addressId);
       _addresses = repository.cachedAddresses;
@@ -208,6 +232,8 @@ class CustomerAddressProvider extends ChangeNotifier {
             );
       _safeNotify();
     } catch (_) {
+      _addresses = previousAddresses;
+      _selectedAddress = previousSelected;
       _error = 'Failed to set default address.';
       _safeNotify();
     }

@@ -51,6 +51,7 @@ class PrescriptionProvider extends ChangeNotifier {
 
     final isLocalOnly = cleanId.startsWith('rx_');
 
+    final previous = List<Prescription>.from(_prescriptions);
     _prescriptions.removeWhere((p) => p.id == cleanId);
     if (_repository != null && _userId != null) {
       _repository.schedulePersist(_userId!, _prescriptions);
@@ -62,6 +63,13 @@ class PrescriptionProvider extends ChangeNotifier {
         await ApiService.deletePrescription(cleanId);
         return (success: true, message: null);
       } catch (e) {
+        _prescriptions
+          ..clear()
+          ..addAll(previous);
+        if (_repository != null && _userId != null) {
+          _repository.schedulePersist(_userId!, _prescriptions);
+        }
+        _safeNotify();
         debugPrint('[PrescriptionProvider] deletePrescription API error: $e');
         final String errorMsg = e is Failure ? e.message : e.toString();
         return (success: false, message: errorMsg);
