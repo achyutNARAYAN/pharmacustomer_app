@@ -11,6 +11,7 @@ abstract final class ApiConstants {
   // ── Customer Profile & Family Patients ─────────────────────────────────────────
   static String customerProfile(String customerId) => '/customers/$customerId';
   static String customerFamilyMembers(String customerId) => '/customers/$customerId/family-members';
+  static String customerFamilyMemberDetail(String customerId, String memberId) => '/customers/$customerId/family-members/$memberId';
 
   // ── Delivery Addresses (GeoJSON) ─────────────────────────────────────────────
   static String customerAddresses(String customerId) => '/customers/$customerId/addresses';

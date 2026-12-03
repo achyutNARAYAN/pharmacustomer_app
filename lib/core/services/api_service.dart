@@ -445,6 +445,62 @@ class ApiService {
     return await post(ApiConstants.customerFamilyMembers(targetId), body: body);
   }
 
+  /// Update an existing family patient profile
+  static Future<dynamic> updateFamilyMember(
+    String? customerId, {
+    required String memberId,
+    String? fullName,
+    String? relation,
+    String? gender,
+    String? dateOfBirth,
+    bool? isDefault,
+  }) async {
+    final targetId = _resolveCustomerId(customerId);
+    if (targetId.isEmpty || memberId.isEmpty) return null;
+
+    final body = <String, dynamic>{};
+    if (fullName != null && fullName.trim().isNotEmpty) {
+      body['fullName'] = fullName.trim();
+    }
+    if (relation != null) {
+      final rawRel = relation.trim().toUpperCase();
+      body['relation'] = switch (rawRel) {
+        'SELF' => 'SELF',
+        'SPOUSE' => 'SPOUSE',
+        'FATHER' => 'FATHER',
+        'MOTHER' => 'MOTHER',
+        'SON' => 'SON',
+        'DAUGHTER' => 'DAUGHTER',
+        _ => 'OTHER',
+      };
+    }
+    if (gender != null) {
+      final rawGen = gender.trim().toUpperCase();
+      body['gender'] = switch (rawGen) {
+        'MALE' || 'M' => 'MALE',
+        'FEMALE' || 'F' => 'FEMALE',
+        'PREFER_NOT_TO_SAY' || 'PREFER NOT TO SAY' => 'PREFER_NOT_TO_SAY',
+        _ => 'OTHER',
+      };
+    }
+    if (dateOfBirth != null && dateOfBirth.isNotEmpty) {
+      try {
+        body['dateOfBirth'] = DateTime.parse(dateOfBirth).toUtc().toIso8601String();
+      } catch (_) {
+        body['dateOfBirth'] = dateOfBirth;
+      }
+    }
+    if (isDefault != null) {
+      body['isDefault'] = isDefault;
+    }
+
+    if (body.isEmpty) return null;
+    return await patch(
+      ApiConstants.customerFamilyMemberDetail(targetId, memberId),
+      body: body,
+    );
+  }
+
   // ── 4. Digital Prescriptions ──────────────────────────────────────────────
 
   /// Upload digital prescription (Image or PDF <= 5MB)

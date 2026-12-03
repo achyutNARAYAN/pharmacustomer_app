@@ -660,6 +660,31 @@ class _ProfileHomeState extends State<ProfileHome> {
           if (m.id == value.id) value else m,
       ];
     });
+    if (ApiService.token != null && value.id.isNotEmpty) {
+      final relStr = switch (value.relation) {
+        PatientRelation.self => 'SELF',
+        PatientRelation.father => 'FATHER',
+        PatientRelation.mother => 'MOTHER',
+        PatientRelation.son => 'SON',
+        PatientRelation.daughter => 'DAUGHTER',
+        PatientRelation.other => 'OTHER',
+      };
+      final genStr = switch (value.gender.trim().toUpperCase()) {
+        'MALE' || 'M' => 'MALE',
+        'FEMALE' || 'F' => 'FEMALE',
+        'PREFER_NOT_TO_SAY' || 'PREFER NOT TO SAY' => 'PREFER_NOT_TO_SAY',
+        _ => 'OTHER',
+      };
+      await ApiService.updateFamilyMember(
+        ApiService.currentCustomerId,
+        memberId: value.id,
+        fullName: value.name,
+        relation: relStr,
+        gender: genStr,
+        dateOfBirth: value.dob?.toUtc().toIso8601String(),
+      );
+      await _refreshBackendData(silent: true);
+    }
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
