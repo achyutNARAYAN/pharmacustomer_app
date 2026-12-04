@@ -141,12 +141,12 @@ class _LoginState extends State<Login> {
                     const SizedBox(height: 12),
                     const Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
+                      spacing: 4,
                       children: [
-                        Icon(Icons.info_outline, size: 16, color: AppTheme.primary),
+                        Icon(Icons.info_outline, size: 12, color: AppTheme.primary),
                         Text(
                           "We'll send a 6-digit verification code via SMS",
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
                         ),
                       ],
                     ),

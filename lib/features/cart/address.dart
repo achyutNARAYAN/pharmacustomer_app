@@ -77,9 +77,6 @@ class _AddressState extends State<Address> {
   String get _selectedLabel =>
       _addresses.isNotEmpty ? _addresses[_selected.clamp(0, _addresses.length - 1)].label : 'Address';
 
-  String get _selectedEta =>
-      _addresses.isNotEmpty ? _addresses[_selected.clamp(0, _addresses.length - 1)].eta : 'Standard';
-
   Future<void> _deleteAddress(int index) async {
     if (index >= _addresses.length) return;
     final target = _addresses[index];
@@ -200,16 +197,26 @@ class _AddressState extends State<Address> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF0FAFD),
     appBar: AppBar(
-      centerTitle: true,
+      centerTitle: false,
+      titleSpacing: 0,
       backgroundColor: Colors.white,
       leading: const BackButton(),
-      title: const Text('Select Delivery Address'),
+      title: const FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text('Select Delivery Address', maxLines: 1),
+      ),
       actions: [
         TextButton.icon(
           onPressed: () => _editAddress(),
-          icon: const Icon(Icons.add, size: 20),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            minimumSize: const Size(0, 40),
+          ),
+          icon: const Icon(Icons.add, size: 18),
           label: const Text('Add new'),
         ),
+        const SizedBox(width: 4),
       ],
     ),
     body: ListView(
@@ -259,7 +266,6 @@ class _AddressState extends State<Address> {
                 label: address.label,
                 details: address.displayDetails,
                 contactInfo: contact,
-                eta: address.eta,
                 selected: _selected == index,
                 isDefault: address.isDefault || index == 0,
                 onTap: () => setState(() {
@@ -288,11 +294,6 @@ class _AddressState extends State<Address> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-              ),
-              const Icon(Icons.bolt, size: 17, color: Colors.orange),
-              Text(
-                ' $_selectedEta',
-                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -407,7 +408,6 @@ class _AddressCard extends StatelessWidget {
   const _AddressCard({
     required this.label,
     required this.details,
-    required this.eta,
     required this.selected,
     required this.isDefault,
     required this.onTap,
@@ -416,7 +416,7 @@ class _AddressCard extends StatelessWidget {
     this.contactInfo,
   });
 
-  final String label, details, eta;
+  final String label, details;
   final String? contactInfo;
   final bool selected, isDefault;
   final VoidCallback onTap, onEdit;
@@ -516,28 +516,6 @@ class _AddressCard extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.only(left: 37),
-              child: Row(
-                children: [
-                  Icon(
-                    eta.contains('Express') ? Icons.bolt : Icons.schedule,
-                    size: 16,
-                    color: AppTheme.primary,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    eta,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppTheme.primaryDark,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),

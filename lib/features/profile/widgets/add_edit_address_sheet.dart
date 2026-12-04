@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import '../../../core/theme.dart';
@@ -48,6 +49,30 @@ class AddEditAddressSheet extends StatefulWidget {
 }
 
 class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
+  // ---------------------------------------------------------------------------
+  // Config / constants
+  // ---------------------------------------------------------------------------
+
+  /// Agar true hai to unserviceable PIN code par address save nahi hoga.
+  /// Business requirement ke hisaab se change karo.
+  static const bool _blockUnserviceablePin = false;
+
+  /// GPS use na hone par fallback coordinates (Hyderabad).
+  /// FIX: pehle latitude/longitude swap the (78.46 / 17.44).
+  /// Hyderabad: latitude = 17.44, longitude = 78.46.
+  static const double _fallbackLatitude = 17.44;
+  static const double _fallbackLongitude = 78.46;
+
+  /// Indian mobile number: 10 digits, 6-9 se start hona chahiye.
+  static final RegExp _mobileRegex = RegExp(r'^[6-9]\d{9}$');
+
+  static const Color _borderColor = Color(0xFFD7E8EC);
+  static const Color _fieldFill = Color(0xFFF7FBFB);
+
+  // ---------------------------------------------------------------------------
+  // State
+  // ---------------------------------------------------------------------------
+
   final _formKey = GlobalKey<FormState>();
 
   late AddressType _selectedType;
@@ -111,6 +136,10 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
     _contactMobile.dispose();
     super.dispose();
   }
+
+  // ---------------------------------------------------------------------------
+  // Logic
+  // ---------------------------------------------------------------------------
 
   void _onPinCodeChanged(String value) {
     setState(() {
@@ -225,6 +254,15 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
       return;
     }
 
+    // Optional: unserviceable PIN par save rokna.
+    if (_blockUnserviceablePin && !result.isServiceable) {
+      AppToast.error(
+        context,
+        'Delivery is not available for this PIN code yet.',
+      );
+      return;
+    }
+
     final address = CustomerAddress(
       id: widget.initialAddress?.id ?? '',
       addressType: _selectedType,
@@ -243,12 +281,17 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
           ? _contactMobile.text.trim()
           : widget.defaultContactMobile,
       isDefault: _isDefault,
-      latitude: 78.46,
-      longitude: 17.44,
+      // FIX: lat/long ka order sahi kiya (pehle ulta tha).
+      latitude: _latitude ?? _fallbackLatitude,
+      longitude: _longitude ?? _fallbackLongitude,
     );
 
     Navigator.pop(context, address);
   }
+
+  // ---------------------------------------------------------------------------
+  // UI helpers
+  // ---------------------------------------------------------------------------
 
   InputDecoration _fieldDeco(
     String label,
@@ -262,15 +305,15 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
       prefixIcon: Icon(icon, size: 20, color: AppTheme.primary),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFFF7FBFB),
+      fillColor: _fieldFill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFD7E8EC)),
+        borderSide: const BorderSide(color: _borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFD7E8EC)),
+        borderSide: const BorderSide(color: _borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -291,12 +334,11 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
           decoration: BoxDecoration(
             color: isSelected
                 ? AppTheme.primary.withValues(alpha: 0.12)
-                : const Color(0xFFF7FBFB),
+                : _fieldFill,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected
-                  ? AppTheme.primary
-                  : const BorderSide(color: Color(0xFFD7E8EC)).color,
+              // FIX: unnecessary `BorderSide(...).color` hata diya.
+              color: isSelected ? AppTheme.primary : _borderColor,
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -324,6 +366,56 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
     );
   }
 
+  Widget _serviceabilityBanner() {
+    final result = _pincodeResult!;
+    final serviceable = result.isServiceable;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: serviceable ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: serviceable
+              ? const Color(0xFF81C784)
+              : const Color(0xFFE57373),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            serviceable
+                ? Icons.check_circle_rounded
+                : Icons.error_outline_rounded,
+            size: 18,
+            color: serviceable
+                ? const Color(0xFF2E7D32)
+                : const Color(0xFFC62828),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              serviceable
+                  ? 'Delivery available for this PIN code.'
+                  : 'Delivery is not available for this PIN code yet.',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: serviceable
+                    ? const Color(0xFF2E7D32)
+                    : const Color(0xFFC62828),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
@@ -347,6 +439,7 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Drag handle
                     Center(
                       child: Container(
                         width: 44,
@@ -358,6 +451,8 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                         ),
                       ),
                     ),
+
+                    // Header
                     Row(
                       children: [
                         Container(
@@ -376,20 +471,15 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isEditing
-                                    ? 'Edit Delivery Address'
-                                    : 'Add New Delivery Address',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.text,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            isEditing
+                                ? 'Edit Delivery Address'
+                                : 'Add New Delivery Address',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.text,
+                            ),
                           ),
                         ),
                         IconButton(
@@ -492,6 +582,7 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
 
                     // City & State
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: TextFormField(
@@ -531,6 +622,8 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                       controller: _pinCode,
                       keyboardType: TextInputType.number,
                       maxLength: 6,
+                      // FIX: sirf digits allowed.
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       buildCounter:
                           (
                             _, {
@@ -545,10 +638,12 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                       ),
                       onChanged: _onPinCodeChanged,
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty)
+                        if (val == null || val.trim().isEmpty) {
                           return 'PIN Code is required';
-                        if (!PincodeValidator.isValidFormat(val))
+                        }
+                        if (!PincodeValidator.isValidFormat(val)) {
                           return 'Enter a valid 6-digit PIN';
+                        }
                         return null;
                       },
                     ),
@@ -556,56 +651,13 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                     // Real-time Serviceability Status Banner
                     if (_pincodeResult != null) ...[
                       const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _pincodeResult!.isServiceable
-                              ? const Color(0xFFE8F5E9)
-                              : const Color(0xFFFFEBEE),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: _pincodeResult!.isServiceable
-                                ? const Color(0xFF81C784)
-                                : const Color(0xFFE57373),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _pincodeResult!.isServiceable
-                                  ? Icons.check_circle_rounded
-                                  : Icons.error_outline_rounded,
-                              size: 18,
-                              color: _pincodeResult!.isServiceable
-                                  ? const Color(0xFF2E7D32)
-                                  : const Color(0xFFC62828),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                              _pincodeResult!.isServiceable
-                                  ? 'Delivery available for this PIN code.'
-                                    : 'Delivery is not available for this PIN code yet.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: _pincodeResult!.isServiceable
-                                      ? const Color(0xFF2E7D32)
-                                      : const Color(0xFFC62828),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      _serviceabilityBanner(),
                     ],
                     const SizedBox(height: 12),
 
                     // Contact Details
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: TextFormField(
@@ -627,6 +679,10 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                             controller: _contactMobile,
                             keyboardType: TextInputType.phone,
                             maxLength: 10,
+                            // FIX: sirf digits allowed.
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
                             buildCounter:
                                 (
                                   _, {
@@ -639,11 +695,15 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
                               Icons.phone_outlined,
                               hint: '10 digits',
                             ),
+                            // FIX: regex validation (6-9 se start, 10 digits).
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty)
+                              final mobile = val?.trim() ?? '';
+                              if (mobile.isEmpty) {
                                 return 'Mobile required';
-                              if (val.trim().length < 10)
-                                return '10-digit number';
+                              }
+                              if (!_mobileRegex.hasMatch(mobile)) {
+                                return 'Enter valid 10-digit number';
+                              }
                               return null;
                             },
                           ),

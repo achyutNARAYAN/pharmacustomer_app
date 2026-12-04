@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/models/cart_item.dart';
 import '../../core/models/medicine_model.dart';
+import '../cart/cart.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
@@ -90,13 +91,31 @@ class _MedicineDetailState extends State<MedicineDetail> {
     );
   }
 
+  String get _cartId {
+    final id = _medicine.id?.trim();
+    if (id != null && id.isNotEmpty) return id;
+    return _medicine.name.toLowerCase().replaceAll(' ', '_');
+  }
+
   Widget _buildBottomBar(BuildContext context) {
     final price =
         double.tryParse(
           _medicine.price.replaceAll('₹', '').replaceAll(',', '').trim(),
         ) ??
         0.0;
-    final cartId = _medicine.id ?? _medicine.name;
+    final cartId = _cartId;
+    final cart = context.watch<CartNotifier>();
+    final cartQty = cart.quantityOf(cartId);
+    final isInCart = cartQty > 0;
+    final displayQty = isInCart ? cartQty : _quantity;
+    final cartItem = CartItem(
+      id: cartId,
+      name: _medicine.name,
+      pack: _medicine.tag ?? '',
+      price: price,
+      quantity: displayQty,
+      requiresPrescription: _medicine.requiresPrescription,
+    );
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -204,12 +223,18 @@ class _MedicineDetailState extends State<MedicineDetail> {
                           size: 18,
                           color: AppTheme.primary,
                         ),
-                        onPressed: () => setState(
-                          () => _quantity = (_quantity - 1).clamp(1, 50),
-                        ),
+                        onPressed: () {
+                          if (isInCart) {
+                            context.read<CartNotifier>().remove(cartId);
+                          } else {
+                            setState(
+                              () => _quantity = (_quantity - 1).clamp(1, 50),
+                            );
+                          }
+                        },
                       ),
                       Text(
-                        '$_quantity',
+                        '$displayQty',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -223,9 +248,15 @@ class _MedicineDetailState extends State<MedicineDetail> {
                           size: 18,
                           color: AppTheme.primary,
                         ),
-                        onPressed: () => setState(
-                          () => _quantity = (_quantity + 1).clamp(1, 50),
-                        ),
+                        onPressed: () {
+                          if (isInCart) {
+                            context.read<CartNotifier>().add(cartItem);
+                          } else {
+                            setState(
+                              () => _quantity = (_quantity + 1).clamp(1, 50),
+                            );
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -234,23 +265,27 @@ class _MedicineDetailState extends State<MedicineDetail> {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
-                      final cart = context.read<CartNotifier>();
-                      final item = CartItem(
-                        id: cartId,
-                        name: _medicine.name,
-                        pack: _medicine.tag ?? '',
-                        price: price,
-                        quantity: _quantity,
-                        requiresPrescription: _medicine.requiresPrescription,
-                      );
-                      cart.addMedicine(
+                      if (isInCart) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(builder: (_) => const Cart()),
+                        );
+                        return;
+                      }
+
+                      final addedQty = _quantity;
+                      final cartNotifier = context.read<CartNotifier>();
+                      cartNotifier.addMedicine(
                         cartId,
-                        quantity: _quantity,
-                        localFallback: item,
+                        quantity: addedQty,
+                        localFallback: cartItem,
                       );
+                      if (_quantity != 1) {
+                        setState(() => _quantity = 1);
+                      }
 
                       if (_medicine.requiresPrescription &&
-                          !cart.hasPrescriptionAttached) {
+                          !cartNotifier.hasPrescriptionAttached) {
                         final rxProv = context.read<PrescriptionProvider?>();
                         final approved = rxProv?.prescriptions
                             .where(
@@ -258,13 +293,13 @@ class _MedicineDetailState extends State<MedicineDetail> {
                             )
                             .toList();
                         if (approved != null && approved.isNotEmpty) {
-                          cart.attachPrescriptionId(approved.first.id);
+                          cartNotifier.attachPrescriptionId(approved.first.id);
                         }
                       }
 
                       AppToast.cart(
                         context,
-                        '$_quantity × ${_medicine.name} added to cart',
+                        '$addedQty × ${_medicine.name} added to cart',
                       );
                     },
                     style: ElevatedButton.styleFrom(
@@ -273,11 +308,17 @@ class _MedicineDetailState extends State<MedicineDetail> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: Text(
-                      'Add to Cart  ₹${(price * _quantity).toStringAsFixed(0)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        isInCart
+                            ? 'View Cart  ₹${(price * displayQty).toStringAsFixed(0)}'
+                            : 'Add to Cart  ₹${(price * displayQty).toStringAsFixed(0)}',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
                   ),

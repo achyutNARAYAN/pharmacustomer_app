@@ -47,6 +47,8 @@ class ConditionItem extends StatelessWidget {
           const SizedBox(height: 6),
           Text(label,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.text)),
         ],
       ),

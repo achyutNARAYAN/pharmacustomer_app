@@ -154,12 +154,8 @@ class Cart extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'Prescription & Health Items',
+                            'Prescription Items',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            '${cart.items.length} unique medicines',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
                           ),
                         ],
                       ),
@@ -278,6 +274,10 @@ class Cart extends StatelessWidget {
           : SafeArea(
               minimum: const EdgeInsets.all(16),
               child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  minimumSize: const Size(double.infinity, 56),
+                ),
                 onPressed: () {
                   if (requiresRx && !hasRxAttached) {
                     AppToast.info(
@@ -301,14 +301,33 @@ class Cart extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            cart.remoteCart?.formattedTotalPayable ??
-                                '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              cart.remoteCart?.formattedTotalPayable ??
+                                  '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                height: 1.15,
+                              ),
+                            ),
                           ),
-                          const Text(
-                            'Inclusive of applicable taxes',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Inclusive of applicable taxes',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.normal,
+                                color: Colors.white.withValues(alpha: 0.9),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -317,7 +336,14 @@ class Cart extends StatelessWidget {
                     const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Proceed to Checkout', style: TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          'Proceed to Checkout',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         SizedBox(width: 4),
                         Icon(Icons.arrow_forward_rounded, size: 18),
                       ],

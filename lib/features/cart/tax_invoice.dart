@@ -349,7 +349,7 @@ class TaxInvoice extends StatelessWidget {
                     _invoiceTotal('Less: Discount', -discountAmountPaise),
                   if (deliveryPaise > 0)
                     _invoiceTotal('Delivery Fee', deliveryPaise),
-                  _invoiceTotal('Tax)', taxPaise),
+                  _invoiceTotal('Tax', taxPaise),
                   const Divider(height: 14),
                   _invoiceTotal('Net Payable', totalPaise, bold: true),
                 ],

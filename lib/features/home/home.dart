@@ -344,9 +344,11 @@ class _HomeState extends State<Home> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          'Browse by Condition',
-          style: Theme.of(context).textTheme.headlineSmall,
+        Flexible(
+          child: Text(
+            'Browse by Condition',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
         ),
         TextButton(
           onPressed: () => Navigator.push(
