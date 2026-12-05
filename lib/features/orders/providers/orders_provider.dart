@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../../core/errors/failures.dart';
 import '../../../core/providers/load_status.dart';
 import '../../../core/services/api_service.dart';
 import '../repositories/orders_repository.dart';
 
 export '../models/order_model.dart';
+export '../models/payment_models.dart';
 
 class OrdersProvider extends ChangeNotifier {
   final OrdersRepository? _repository;
@@ -319,6 +321,106 @@ class OrdersProvider extends ChangeNotifier {
       _isLoading = false;
       _safeNotify();
     }
+  }
+
+  // ── PhonePe v2 Payments & Live Status Sync ────────────────────────────────
+
+  Future<PaymentInitiateResult> initiatePayment({
+    required String orderIdOrCode,
+    required String idempotencyKey,
+    String? redirectUrl,
+  }) async {
+    final repo = _repository;
+    if (repo == null) {
+      final res = await ApiService.initiatePayment(
+        orderIdOrCode: orderIdOrCode,
+        idempotencyKey: idempotencyKey,
+        redirectUrl: redirectUrl,
+      );
+      return PaymentInitiateResult.fromJson(res);
+    }
+    return repo.initiatePayment(
+      orderIdOrCode: orderIdOrCode,
+      idempotencyKey: idempotencyKey,
+      redirectUrl: redirectUrl,
+    );
+  }
+
+  /// Polls GET /api/v1/payments/status/:orderId and merges live payment/refund state into cached orders.
+  Future<PaymentStatusResult?> refreshPaymentStatus(
+    String orderIdOrCode, {
+    bool syncOrderDetailsOnPaid = false,
+    bool rethrowAuthFailure = false,
+  }) async {
+    final repo = _repository;
+    try {
+      final result = repo != null
+          ? await repo.fetchPaymentStatus(orderIdOrCode)
+          : PaymentStatusResult.fromJson(await ApiService.getPaymentStatus(orderIdOrCode));
+
+      final idx = _orders.indexWhere(
+        (o) =>
+            (result.orderId.isNotEmpty && o.id == result.orderId) ||
+            (result.orderCode.isNotEmpty && o.orderCode == result.orderCode) ||
+            o.id == orderIdOrCode ||
+            o.orderCode == orderIdOrCode,
+      );
+
+      if (idx != -1) {
+        final existing = _orders[idx];
+        final resolvedStatus = result.orderStatus.isNotEmpty
+            ? OrderStatus.fromString(result.orderStatus)
+            : existing.status;
+        final updated = existing.copyWith(
+          status: resolvedStatus,
+          paymentStatus:
+              result.paymentStatus.isNotEmpty ? result.paymentStatus : existing.paymentStatus,
+          merchantTransactionId:
+              result.merchantTransactionId ?? existing.merchantTransactionId,
+          transactionStatus: result.transactionStatus.isNotEmpty
+              ? result.transactionStatus
+              : existing.transactionStatus,
+          merchantRefundId: result.refund?.merchantRefundId ?? existing.merchantRefundId,
+          refundAmountPaise: result.refund?.amountPaise ?? existing.refundAmountPaise,
+        );
+        _orders[idx] = updated;
+        final uid = _userId;
+        if (repo != null && uid != null) {
+          repo.schedulePersist(uid, _orders);
+        }
+        _safeNotify();
+      }
+
+      if (syncOrderDetailsOnPaid && result.isCompleted) {
+        final lookupId = result.orderId.isNotEmpty ? result.orderId : orderIdOrCode;
+        await getOrderDetails(lookupId);
+      }
+
+      return result;
+    } on AuthFailure {
+      if (rethrowAuthFailure) rethrow;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> getSavedPaymentAttemptKey(String orderKey) async {
+    final repo = _repository;
+    if (repo == null) return null;
+    return repo.getSavedPaymentAttemptKey(_userId, orderKey);
+  }
+
+  Future<void> savePaymentAttemptKey(String orderKey, String idempotencyKey) async {
+    final repo = _repository;
+    if (repo == null) return;
+    await repo.savePaymentAttemptKey(_userId, orderKey, idempotencyKey);
+  }
+
+  Future<void> clearPaymentAttemptKey(List<String> orderKeys) async {
+    final repo = _repository;
+    if (repo == null) return;
+    await repo.clearPaymentAttemptKey(_userId, orderKeys);
   }
 
   void bindUser(String? userId) {

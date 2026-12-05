@@ -40,4 +40,6 @@ abstract final class ApiConstants {
   static String cancelOrder(String orderId) => '/orders/$orderId/cancel';
   static String reorderOrder(String orderId) => '/orders/$orderId/reorder';
   static const String initiatePayment = '/payments/initiate';
+  static String paymentStatus(String orderId) =>
+      '/payments/status/${Uri.encodeComponent(orderId.trim())}';
 }

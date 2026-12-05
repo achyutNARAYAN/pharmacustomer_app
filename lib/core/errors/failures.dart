@@ -19,7 +19,8 @@ final class NetworkFailure extends Failure {
 }
 
 final class AuthFailure extends Failure {
-  const AuthFailure(super.message, [super.cause]);
+  final int? statusCode;
+  const AuthFailure(String message, [Object? cause, this.statusCode]) : super(message, cause);
 }
 
 final class ConflictFailure extends Failure {

@@ -2,8 +2,10 @@ import 'dart:convert';
 import '../../../core/services/api_service.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../models/order_model.dart';
+import '../models/payment_models.dart';
 
 export '../models/order_model.dart';
+export '../models/payment_models.dart';
 
 class OrdersRepository {
   final KeyValueStore store;
@@ -173,5 +175,71 @@ class OrdersRepository {
 
   Future<void> wipeUser(String userId) async {
     await store.remove(keyFor(userId));
+    await store.remove(_paymentAttemptsKeyFor(userId));
+  }
+
+  // ── PhonePe v2 Payments & Idempotency Persistence ─────────────────────────
+
+  String _paymentAttemptsKeyFor(String? userId) =>
+      'payment_attempts.${(userId == null || userId.isEmpty) ? 'guest' : userId}';
+
+  Future<PaymentInitiateResult> initiatePayment({
+    required String orderIdOrCode,
+    required String idempotencyKey,
+    String? redirectUrl,
+  }) async {
+    final res = await ApiService.initiatePayment(
+      orderIdOrCode: orderIdOrCode,
+      idempotencyKey: idempotencyKey,
+      redirectUrl: redirectUrl,
+    );
+    return PaymentInitiateResult.fromJson(res);
+  }
+
+  Future<PaymentStatusResult> fetchPaymentStatus(String orderIdOrCode) async {
+    final res = await ApiService.getPaymentStatus(orderIdOrCode);
+    return PaymentStatusResult.fromJson(res);
+  }
+
+  Future<Map<String, String>> _readPaymentAttempts(String? userId) async {
+    try {
+      final raw = await store.read(_paymentAttemptsKeyFor(userId));
+      if (raw == null || raw.isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return decoded.map((k, v) => MapEntry(k.toString(), v.toString()));
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  Future<String?> getSavedPaymentAttemptKey(String? userId, String orderKey) async {
+    if (orderKey.trim().isEmpty) return null;
+    final map = await _readPaymentAttempts(userId);
+    return map[orderKey.trim()];
+  }
+
+  Future<void> savePaymentAttemptKey(
+    String? userId,
+    String orderKey,
+    String idempotencyKey,
+  ) async {
+    if (orderKey.trim().isEmpty || idempotencyKey.trim().isEmpty) return;
+    final map = await _readPaymentAttempts(userId);
+    map[orderKey.trim()] = idempotencyKey.trim();
+    await store.write(_paymentAttemptsKeyFor(userId), jsonEncode(map));
+  }
+
+  Future<void> clearPaymentAttemptKey(String? userId, List<String> orderKeys) async {
+    final cleanKeys = orderKeys.map((k) => k.trim()).where((k) => k.isNotEmpty).toList();
+    if (cleanKeys.isEmpty) return;
+    final map = await _readPaymentAttempts(userId);
+    var changed = false;
+    for (final key in cleanKeys) {
+      if (map.remove(key) != null) changed = true;
+    }
+    if (changed) {
+      await store.write(_paymentAttemptsKeyFor(userId), jsonEncode(map));
+    }
   }
 }

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../constants/api_constants.dart';
 import '../errors/failures.dart';
@@ -130,8 +132,12 @@ class ApiService {
   static Future<dynamic> get(String endpoint, {Map<String, dynamic>? queryParameters}) =>
       _api.get(endpoint, queryParameters: queryParameters);
 
-  static Future<dynamic> post(String endpoint, {dynamic body}) =>
-      _api.post(endpoint, body: body);
+  static Future<dynamic> post(
+    String endpoint, {
+    dynamic body,
+    Map<String, String>? headers,
+  }) =>
+      _api.post(endpoint, body: body, headers: headers);
 
   static Future<dynamic> patch(String endpoint, {dynamic body}) =>
       _api.patch(endpoint, body: body);
@@ -733,5 +739,102 @@ class ApiService {
       body['selectedItemIds'] = selectedItemIds;
     }
     return await post(ApiConstants.reorderOrder(orderId), body: body);
+  }
+
+  // ── 6. Customer Online Payments (PhonePe v2) ──────────────────────────────
+
+  static final RegExp _idempotencyKeyRegex = RegExp(r'^[a-zA-Z0-9._:-]{8,128}$');
+  static final Random _secureRandom = Random.secure();
+  static const String defaultPaymentRedirectUrl = 'https://medplatform.in/payment-status';
+
+  /// Generates a fresh RFC 4122 UUID v4 Idempotency-Key for one payment attempt.
+  static String createPaymentAttemptKey() {
+    final bytes = List<int>.generate(16, (_) => _secureRandom.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    final h = bytes.map(hex).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20, 32)}';
+  }
+
+  /// Validates that [url] is an http(s) URL on localhost, 127.0.0.1, or (*. )medplatform.in.
+  static bool isTrustedPaymentRedirectUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    return host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == 'medplatform.in' ||
+        host.endsWith('.medplatform.in');
+  }
+
+  /// Resolves a whitelisted PhonePe redirect URL for web local/prod or mobile builds.
+  static String resolvePaymentRedirectUrl() {
+    if (kIsWeb) {
+      final base = Uri.base;
+      if ((base.scheme == 'http' || base.scheme == 'https') &&
+          isTrustedPaymentRedirectUrl(base.origin)) {
+        return '${base.origin}/payment-status';
+      }
+    }
+    return defaultPaymentRedirectUrl;
+  }
+
+  /// 17. Initiate PhonePe Checkout Session
+  /// Endpoint: POST /api/v1/payments/initiate
+  /// Note: Never sends payment amounts; backend computes totalPayablePaise from Order.
+  static Future<Map<String, dynamic>> initiatePayment({
+    required String orderIdOrCode,
+    required String idempotencyKey,
+    String? redirectUrl,
+  }) async {
+    final cleanOrderId = orderIdOrCode.trim();
+    if (cleanOrderId.isEmpty) {
+      throw const ValidationFailure('Order ID is required to initiate payment.');
+    }
+    final cleanKey = idempotencyKey.trim();
+    if (!_idempotencyKeyRegex.hasMatch(cleanKey)) {
+      throw const ValidationFailure('Invalid Idempotency-Key format.');
+    }
+    final resolvedRedirect = (redirectUrl != null && redirectUrl.trim().isNotEmpty)
+        ? redirectUrl.trim()
+        : resolvePaymentRedirectUrl();
+    if (!isTrustedPaymentRedirectUrl(resolvedRedirect)) {
+      throw const ValidationFailure('Untrusted payment redirect URL.');
+    }
+
+    final res = await post(
+      ApiConstants.initiatePayment,
+      body: {
+        'orderId': cleanOrderId,
+        'redirectUrl': resolvedRedirect,
+        'idempotencyKey': cleanKey,
+      },
+    );
+
+    if (res is Map<String, dynamic>) {
+      final data = res['data'];
+      if (data is Map<String, dynamic>) return data;
+      return res;
+    }
+    throw const NetworkFailure('Invalid payment initiation response from server.');
+  }
+
+  /// 18. Live Payment & Refund Status Sync
+  /// Endpoint: GET /api/v1/payments/status/:orderId
+  static Future<Map<String, dynamic>> getPaymentStatus(String orderIdOrCode) async {
+    final cleanOrderId = orderIdOrCode.trim();
+    if (cleanOrderId.isEmpty) {
+      throw const ValidationFailure('Order ID is required to check payment status.');
+    }
+    final res = await get(ApiConstants.paymentStatus(cleanOrderId));
+    if (res is Map<String, dynamic>) {
+      final data = res['data'];
+      if (data is Map<String, dynamic>) return data;
+      return res;
+    }
+    throw const NetworkFailure('Invalid payment status response from server.');
   }
 }

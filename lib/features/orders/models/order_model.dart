@@ -337,6 +337,10 @@ class OrderModel {
   final int? pollIntervalSeconds;
   final String? rejectionReason;
   final String? cancellationReason;
+  final String? merchantTransactionId;
+  final String? transactionStatus;
+  final String? merchantRefundId;
+  final int? refundAmountPaise;
 
   const OrderModel({
     required this.id,
@@ -373,11 +377,28 @@ class OrderModel {
     this.pollIntervalSeconds,
     this.rejectionReason,
     this.cancellationReason,
+    this.merchantTransactionId,
+    this.transactionStatus,
+    this.merchantRefundId,
+    this.refundAmountPaise,
   });
 
   /// Primary ID accessor
   String get orderId => orderCode.isNotEmpty ? orderCode : id;
   bool get isActive => status.isActive;
+  bool get isPaymentPending => status == OrderStatus.PAYMENT_PENDING;
+  bool get isOnlinePayment => paymentMethod.toUpperCase() != 'COD';
+  bool get isRefundPending =>
+      paymentStatus.toUpperCase() == 'REFUND_PENDING' ||
+      transactionStatus?.toUpperCase() == 'REFUND_PENDING';
+  bool get isRefunded =>
+      status == OrderStatus.REFUNDED ||
+      paymentStatus.toUpperCase() == 'REFUNDED' ||
+      transactionStatus?.toUpperCase() == 'REFUNDED';
+  bool get isRefundFailed =>
+      paymentStatus.toUpperCase() == 'REFUND_FAILED' ||
+      transactionStatus?.toUpperCase() == 'REFUND_FAILED';
+  bool get hasRefundActivity => isRefundPending || isRefunded || isRefundFailed;
   bool get canCancel => status.canCustomerCancel;
   bool get isPollingActive => status.isActive;
   bool get isStoreAccepted =>
@@ -427,6 +448,10 @@ class OrderModel {
     int? pollIntervalSeconds,
     String? rejectionReason,
     String? cancellationReason,
+    String? merchantTransactionId,
+    String? transactionStatus,
+    String? merchantRefundId,
+    int? refundAmountPaise,
   }) {
     return OrderModel(
       id: id ?? this.id,
@@ -463,6 +488,10 @@ class OrderModel {
       pollIntervalSeconds: pollIntervalSeconds ?? this.pollIntervalSeconds,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       cancellationReason: cancellationReason ?? this.cancellationReason,
+      merchantTransactionId: merchantTransactionId ?? this.merchantTransactionId,
+      transactionStatus: transactionStatus ?? this.transactionStatus,
+      merchantRefundId: merchantRefundId ?? this.merchantRefundId,
+      refundAmountPaise: refundAmountPaise ?? this.refundAmountPaise,
     );
   }
 
@@ -478,7 +507,15 @@ class OrderModel {
     final orderCode = json['orderCode']?.toString() ?? json['orderId']?.toString() ?? id;
     final status = OrderStatus.fromString(json['status']?.toString());
     final paymentMethod = json['paymentMethod']?.toString() ?? 'ONLINE';
-    final paymentStatus = json['paymentStatus']?.toString() ?? 'PAID';
+    final rawPayStatus = json['paymentStatus']?.toString().trim();
+    final paymentStatus = (rawPayStatus != null && rawPayStatus.isNotEmpty)
+        ? rawPayStatus.toUpperCase()
+        : switch (status) {
+            OrderStatus.PAYMENT_PENDING => 'PENDING',
+            OrderStatus.REFUNDED => 'REFUNDED',
+            _ when paymentMethod.toUpperCase() == 'COD' && status != OrderStatus.DELIVERED => 'PENDING',
+            _ => 'PAID',
+          };
 
     final itemsTotalPaise = (json['itemsTotalPaise'] as num?)?.toInt() ?? 0;
     final deliveryFeePaise = (json['deliveryFeePaise'] as num?)?.toInt() ?? 0;
@@ -629,6 +666,14 @@ class OrderModel {
     final pollIntervalSeconds = (json['pollIntervalSeconds'] as num?)?.toInt();
     final rejectionReason = json['rejectionReason']?.toString();
     final cancellationReason = json['cancellationReason']?.toString();
+    final refundMap = json['refund'] is Map ? json['refund'] as Map : null;
+    final merchantTransactionId = json['merchantTransactionId']?.toString();
+    final transactionStatus = json['transactionStatus']?.toString().toUpperCase();
+    final merchantRefundId =
+        json['merchantRefundId']?.toString() ?? refundMap?['merchantRefundId']?.toString();
+    final refundAmountPaise =
+        (json['refundAmountPaise'] as num?)?.toInt() ??
+        (refundMap?['amountPaise'] as num?)?.toInt();
 
     return OrderModel(
       id: id,
@@ -665,6 +710,10 @@ class OrderModel {
       pollIntervalSeconds: pollIntervalSeconds,
       rejectionReason: rejectionReason,
       cancellationReason: cancellationReason,
+      merchantTransactionId: merchantTransactionId,
+      transactionStatus: transactionStatus,
+      merchantRefundId: merchantRefundId,
+      refundAmountPaise: refundAmountPaise,
     );
   }
 
@@ -711,6 +760,10 @@ class OrderModel {
         if (pollIntervalSeconds != null) 'pollIntervalSeconds': pollIntervalSeconds,
         if (rejectionReason != null) 'rejectionReason': rejectionReason,
         if (cancellationReason != null) 'cancellationReason': cancellationReason,
+        if (merchantTransactionId != null) 'merchantTransactionId': merchantTransactionId,
+        if (transactionStatus != null) 'transactionStatus': transactionStatus,
+        if (merchantRefundId != null) 'merchantRefundId': merchantRefundId,
+        if (refundAmountPaise != null) 'refundAmountPaise': refundAmountPaise,
       };
 }
 

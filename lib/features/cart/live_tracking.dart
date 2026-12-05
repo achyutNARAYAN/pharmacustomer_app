@@ -16,6 +16,7 @@ import '../orders/providers/orders_provider.dart';
 import '../profile/models/customer_address.dart';
 import '../profile/providers/customer_address_provider.dart';
 import 'models/delivery_tracking_model.dart';
+import 'payment_processing.dart';
 
 class LiveTracking extends StatefulWidget {
   final String? orderId;
@@ -239,6 +240,16 @@ class _LiveTrackingState extends State<LiveTracking> {
                   }
                 : unwrapped;
             fetchedOrder = OrderModel.fromJson(backendData);
+            if ((fetchedOrder.isPaymentPending || fetchedOrder.isRefundPending) &&
+                ordersProvider != null) {
+              await ordersProvider.refreshPaymentStatus(cid);
+              final refreshed = ordersProvider.orders
+                  .where((o) => o.id == fetchedOrder!.id || o.orderCode == fetchedOrder.orderCode)
+                  .firstOrNull;
+              if (refreshed != null) {
+                fetchedOrder = refreshed;
+              }
+            }
             break;
           }
         } catch (_) {}
@@ -759,6 +770,72 @@ class _LiveTrackingState extends State<LiveTracking> {
                             const Text(
                               'Share with rider',
                               style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // ── Payment Pending Callout (PhonePe v2) ──
+                    if (_orderModel?.isPaymentPending == true) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppTheme.warningBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.warningText),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.hourglass_top_rounded, color: Color(0xFFB45309), size: 20),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Online Payment Pending',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Complete or verify your PhonePe payment so the pharmacy can accept this order.',
+                              style: TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFD97706),
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () {
+                                  final order = _orderModel!;
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => PaymentProcessing(
+                                        amount: order.totalPayablePaise / 100.0,
+                                        method: order.paymentMethod,
+                                        existingOrder: order,
+                                      ),
+                                    ),
+                                  ).then((_) {
+                                    if (mounted) _fetchTracking(silent: true);
+                                  });
+                                },
+                                icon: const Icon(Icons.payment_rounded, size: 18),
+                                label: const Text('Complete / Verify Payment'),
+                              ),
                             ),
                           ],
                         ),

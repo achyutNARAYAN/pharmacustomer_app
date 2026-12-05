@@ -85,6 +85,23 @@ class _OrderReviewState extends State<OrderReview> {
           ? activeAddressId
           : 'addr_default';
 
+      final isCod = widget.method.toUpperCase().contains('COD') ||
+          widget.method.toUpperCase().contains('CASH');
+      if (!isCod && ApiService.token == null) {
+        if (!mounted) return;
+        AppToast.error(
+          context,
+          'Please sign in with your mobile number to pay online, or choose Cash on Delivery.',
+        );
+        return;
+      }
+
+      if (cart.items.isEmpty) {
+        if (!mounted) return;
+        AppToast.info(context, 'Your cart is empty. Check Your Orders for pending orders.');
+        return;
+      }
+
       if (ApiService.token != null) {
         await cart.performCheckout(
           addressId: addrId,

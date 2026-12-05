@@ -9,6 +9,9 @@ class OrderTimelineStepper extends StatelessWidget {
   final bool isCompact;
   final String? rejectionReason;
   final String? cancellationReason;
+  final String? paymentStatus;
+  final String? merchantRefundId;
+  final int? refundAmountPaise;
 
   const OrderTimelineStepper({
     super.key,
@@ -17,6 +20,9 @@ class OrderTimelineStepper extends StatelessWidget {
     this.isCompact = false,
     this.rejectionReason,
     this.cancellationReason,
+    this.paymentStatus,
+    this.merchantRefundId,
+    this.refundAmountPaise,
   });
 
   static const List<Map<String, dynamic>> _steps = [
@@ -158,6 +164,9 @@ class OrderTimelineStepper extends StatelessWidget {
       children: [
         if (isTerminal) ...[
           _buildTerminalBanner(),
+          const SizedBox(height: 16),
+        ] else if (status == OrderStatus.PAYMENT_PENDING) ...[
+          _buildPaymentPendingBanner(),
           const SizedBox(height: 16),
         ],
 
@@ -338,8 +347,83 @@ class OrderTimelineStepper extends StatelessWidget {
     );
   }
 
+  Widget _buildPaymentPendingBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.warningBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.warningText.withValues(alpha: 0.35)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.hourglass_top_rounded, color: AppTheme.warningText, size: 22),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Payment Pending',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Color(0xFFB45309),
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Complete or verify your online payment so the pharmacy can accept your order.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.3,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Terminal State Alert Banner (Cancelled, Rejected, Failed, Refunded)
   Widget _buildTerminalBanner() {
+    final normalizedPayStatus = paymentStatus?.toUpperCase().trim();
+    if (normalizedPayStatus == 'REFUND_PENDING') {
+      return _bannerCard(
+        color: AppTheme.warningText,
+        icon: Icons.currency_rupee_rounded,
+        title: 'Refund in Progress',
+        message: 'Your refund is being processed by PhonePe. Refresh status to track settlement.',
+      );
+    }
+    if (normalizedPayStatus == 'REFUND_FAILED') {
+      return _bannerCard(
+        color: Colors.red,
+        icon: Icons.support_agent_rounded,
+        title: 'Refund Issue — Contact Support',
+        message: 'We could not complete the refund automatically. Please contact support for help.',
+      );
+    }
+    if (normalizedPayStatus == 'REFUNDED' || status == OrderStatus.REFUNDED) {
+      final amountText = refundAmountPaise != null && refundAmountPaise! > 0
+          ? '₹${(refundAmountPaise! / 100).toStringAsFixed(refundAmountPaise! % 100 == 0 ? 0 : 2)} '
+          : 'Full order amount ';
+      final refText = (merchantRefundId != null && merchantRefundId!.isNotEmpty)
+          ? ' (Ref: $merchantRefundId)'
+          : '';
+      return _bannerCard(
+        color: const Color(0xFF16A34A),
+        icon: Icons.currency_rupee_rounded,
+        title: 'Refund Completed',
+        message: '${amountText}has been refunded to your original payment method$refText.',
+      );
+    }
+
     final (color, icon, title, message) = switch (status) {
       OrderStatus.CANCELLED => (
           Colors.red,
@@ -363,12 +447,6 @@ class OrderTimelineStepper extends StatelessWidget {
           'Delivery Failed',
           'Rider could not reach destination. Our support team will assist.',
         ),
-      OrderStatus.REFUNDED => (
-          const Color(0xFF16A34A),
-          Icons.currency_rupee_rounded,
-          'Payment Refunded',
-          'Full order amount has been refunded back to original source account.',
-        ),
       _ => (
           Colors.grey,
           Icons.info_outline_rounded,
@@ -377,6 +455,15 @@ class OrderTimelineStepper extends StatelessWidget {
         ),
     };
 
+    return _bannerCard(color: color, icon: icon, title: title, message: message);
+  }
+
+  Widget _bannerCard({
+    required Color color,
+    required IconData icon,
+    required String title,
+    required String message,
+  }) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),

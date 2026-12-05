@@ -11,6 +11,7 @@ import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import '../cart/cart.dart';
 import '../cart/live_tracking.dart';
+import '../cart/payment_processing.dart';
 import '../cart/tax_invoice.dart';
 import '../home/search.dart';
 import 'providers/orders_provider.dart';
@@ -314,311 +315,470 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
     );
   }
 
-  void _showOrderDetailsSheet(BuildContext context, OrderModel order) {
+  void _showOrderDetailsSheet(BuildContext context, OrderModel initialOrder) {
+    var refreshingStatus = false;
+    if (initialOrder.isPaymentPending || initialOrder.isRefundPending) {
+      context.read<OrdersProvider>().refreshPaymentStatus(
+            initialOrder.orderId,
+            syncOrderDetailsOnPaid: true,
+          );
+    }
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (sheetCtx) => DraggableScrollableSheet(
-        initialChildSize: 0.72,
-        minChildSize: 0.45,
-        maxChildSize: 0.92,
-        expand: false,
-        builder: (_, scrollController) => ListView(
-          controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (modalCtx, setSheetState) {
+          final ordersProvider = modalCtx.watch<OrdersProvider>();
+          final order = ordersProvider.orders
+                  .where(
+                    (o) =>
+                        (initialOrder.id.isNotEmpty && o.id == initialOrder.id) ||
+                        o.orderCode == initialOrder.orderCode,
+                  )
+                  .firstOrNull ??
+              initialOrder;
 
-            // Header: Store Name & Order Code
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          return DraggableScrollableSheet(
+            initialChildSize: 0.72,
+            minChildSize: 0.45,
+            maxChildSize: 0.92,
+            expand: false,
+            builder: (_, scrollController) => ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        order.storeName ?? 'Assigned pharmacy',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.text,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '#${order.orderId} • ${_formatDateTime(order.createdAt)}',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _statusBgColor(order.status),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: _statusTextColor(order.status).withValues(alpha: 0.3)),
-                  ),
-                  child: Text(
-                    order.status.displayTitle,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: _statusTextColor(order.status),
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-              ],
-            ),
+                const SizedBox(height: 16),
 
-            const SizedBox(height: 20),
-
-            // Detailed Timeline Stepper
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0F2F1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: AppTheme.subsidyTeal.withValues(alpha: 0.35),
-                ),
-              ),
-              child: OrderTimelineStepper(
-                status: order.status,
-                statusHistory: order.statusHistory,
-                rejectionReason: order.rejectionReason,
-                cancellationReason: order.cancellationReason,
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Itemized Bill Section
-            const Text(
-              'ITEMS ORDERED',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.6,
-                color: AppTheme.mutedText,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.outlineBorder),
-              ),
-              child: Column(
-                children: [
-                  ...order.items.map((item) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE0F2F1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(Icons.medication_outlined, size: 16, color: AppTheme.subsidyTeal),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.name,
-                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                                  ),
-                                  Text(
-                                    '${item.pack} • Qty: ${item.quantity}',
-                                    style: const TextStyle(fontSize: 11, color: AppTheme.mutedText),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Text(
-                              item.formattedTotal,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      )),
-                  const Divider(height: 20),
-                  // Bill breakdown
-                  _billRow('Items Total', '₹${(order.itemsTotalPaise / 100).toStringAsFixed(2)}'),
-                  if (order.deliveryFeePaise > 0)
-                    _billRow('Delivery Fee', '₹${(order.deliveryFeePaise / 100).toStringAsFixed(2)}')
-                  else
-                    _billRow('Delivery Fee', 'FREE', isSuccess: true),
-                  if (order.discountPaise > 0)
-                    _billRow('Discount', '-₹${(order.discountPaise / 100).toStringAsFixed(2)}', isSuccess: true),
-                  if (order.taxPaise > 0)
-                    _billRow('Taxes & Charges', '₹${(order.taxPaise / 100).toStringAsFixed(2)}'),
-                  const Divider(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Total Payable',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.text),
-                      ),
-                      Text(
-                        order.formattedTotal,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppTheme.primaryDark),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Delivery Address Snapshot
-            if (order.deliveryAddressText != null && order.deliveryAddressText!.isNotEmpty) ...[
-              const Text(
-                'DELIVERY ADDRESS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.6,
-                  color: AppTheme.mutedText,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.outlineBorder),
-                ),
-                child: Row(
+                // Header: Store Name & Order Code
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.location_on_outlined, color: AppTheme.primary, size: 20),
-                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (order.contactName != null && order.contactName!.isNotEmpty)
-                            Text(
-                              order.contactName!,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
                           Text(
-                            order.deliveryAddressText!,
-                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.3),
-                          ),
-                          if (order.contactMobile != null && order.contactMobile!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                'Mobile: ${order.contactMobile}',
-                                style: const TextStyle(fontSize: 11, color: AppTheme.mutedText),
-                              ),
+                            order.storeName ?? 'Assigned pharmacy',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.text,
                             ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '#${order.orderId} • ${_formatDateTime(order.createdAt)}',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                          ),
                         ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _statusBgColor(order.status),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _statusTextColor(order.status).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        order.status.displayTitle,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: _statusTextColor(order.status),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 24),
-            ],
 
-            // Action Buttons inside Modal
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      side: const BorderSide(color: AppTheme.outlineBorder),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                const SizedBox(height: 20),
+
+                // Detailed Timeline Stepper
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2F1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppTheme.subsidyTeal.withValues(alpha: 0.35),
                     ),
-                    onPressed: () {
-                      Navigator.pop(sheetCtx);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => TaxInvoice(
-                            orderId: order.orderId,
-                            totalPaid: order.totalPayablePaise / 100.0,
-                            orderDate: order.createdAt,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.description_outlined, size: 18),
-                    label: const Text('Invoice'),
+                  ),
+                  child: OrderTimelineStepper(
+                    status: order.status,
+                    statusHistory: order.statusHistory,
+                    rejectionReason: order.rejectionReason,
+                    cancellationReason: order.cancellationReason,
+                    paymentStatus: order.paymentStatus,
+                    merchantRefundId: order.merchantRefundId,
+                    refundAmountPaise: order.refundAmountPaise,
                   ),
                 ),
-                const SizedBox(width: 12),
-                if (order.isActive)
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () {
-                        Navigator.pop(sheetCtx);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => LiveTracking(orderId: order.orderId),
+
+                if (order.isRefundPending || order.isRefundFailed) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (order.isRefundPending)
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: refreshingStatus
+                                ? null
+                                : () async {
+                                    setSheetState(() => refreshingStatus = true);
+                                    await ordersProvider.refreshPaymentStatus(
+                                      order.orderId,
+                                    );
+                                    if (modalCtx.mounted) {
+                                      setSheetState(() => refreshingStatus = false);
+                                    }
+                                  },
+                            icon: refreshingStatus
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.refresh_rounded, size: 17),
+                            label: const Text('Refresh Refund Status'),
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.moped_rounded, size: 18),
-                      label: const Text('Live Track'),
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        )
+                      else
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red.shade700,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              Navigator.pop(sheetCtx);
+                              showCustomerSupportSheet(context, orderId: order.orderId);
+                            },
+                            icon: const Icon(Icons.support_agent_rounded, size: 17),
+                            label: const Text('Refund Issue — Contact Support'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: 20),
+
+                // Itemized Bill Section
+                const Text(
+                  'ITEMS ORDERED',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.6,
+                    color: AppTheme.mutedText,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.outlineBorder),
+                  ),
+                  child: Column(
+                    children: [
+                      ...order.items.map((item) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE0F2F1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Icon(
+                                    Icons.medication_outlined,
+                                    size: 16,
+                                    color: AppTheme.subsidyTeal,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.name,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${item.pack} • Qty: ${item.quantity}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppTheme.mutedText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  item.formattedTotal,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )),
+                      const Divider(height: 20),
+                      // Bill breakdown
+                      _billRow(
+                        'Items Total',
+                        '₹${(order.itemsTotalPaise / 100).toStringAsFixed(2)}',
                       ),
-                      onPressed: () {
-                        Navigator.pop(sheetCtx);
-                        _handleReorder(context, order);
-                      },
-                      icon: const Icon(Icons.replay_rounded, size: 18),
-                      label: const Text('Reorder'),
+                      if (order.deliveryFeePaise > 0)
+                        _billRow(
+                          'Delivery Fee',
+                          '₹${(order.deliveryFeePaise / 100).toStringAsFixed(2)}',
+                        )
+                      else
+                        _billRow('Delivery Fee', 'FREE', isSuccess: true),
+                      if (order.discountPaise > 0)
+                        _billRow(
+                          'Discount',
+                          '-₹${(order.discountPaise / 100).toStringAsFixed(2)}',
+                          isSuccess: true,
+                        ),
+                      if (order.taxPaise > 0)
+                        _billRow(
+                          'Taxes & Charges',
+                          '₹${(order.taxPaise / 100).toStringAsFixed(2)}',
+                        ),
+                      const Divider(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Total Payable',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.text,
+                            ),
+                          ),
+                          Text(
+                            order.formattedTotal,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.primaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Delivery Address Snapshot
+                if (order.deliveryAddressText != null &&
+                    order.deliveryAddressText!.isNotEmpty) ...[
+                  const Text(
+                    'DELIVERY ADDRESS',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.6,
+                      color: AppTheme.mutedText,
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.outlineBorder),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          color: AppTheme.primary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (order.contactName != null &&
+                                  order.contactName!.isNotEmpty)
+                                Text(
+                                  order.contactName!,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              Text(
+                                order.deliveryAddressText!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.textSecondary,
+                                  height: 1.3,
+                                ),
+                              ),
+                              if (order.contactMobile != null &&
+                                  order.contactMobile!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    'Mobile: ${order.contactMobile}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppTheme.mutedText,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+
+                // Action Buttons inside Modal
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          side: const BorderSide(color: AppTheme.outlineBorder),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(sheetCtx);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => TaxInvoice(
+                                orderId: order.orderId,
+                                totalPaid: order.totalPayablePaise / 100.0,
+                                orderDate: order.createdAt,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.description_outlined, size: 18),
+                        label: const Text('Invoice'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    if (order.isPaymentPending)
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFD97706),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => PaymentProcessing(
+                                  amount: order.totalPayablePaise / 100.0,
+                                  method: order.paymentMethod,
+                                  existingOrder: order,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.payment_rounded, size: 18),
+                          label: const Text('Pay / Verify'),
+                        ),
+                      )
+                    else if (order.isActive)
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => LiveTracking(orderId: order.orderId),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.moped_rounded, size: 18),
+                          label: const Text('Live Track'),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _handleReorder(context, order);
+                          },
+                          icon: const Icon(Icons.replay_rounded, size: 18),
+                          label: const Text('Reorder'),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -654,6 +814,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
   static Color _statusBgColor(OrderStatus status) {
     switch (status) {
       case OrderStatus.DELIVERED:
+      case OrderStatus.REFUNDED:
         return const Color(0xFFDCFCE7);
       case OrderStatus.CANCELLED:
       case OrderStatus.STORE_REJECTED:
@@ -670,6 +831,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
   static Color _statusTextColor(OrderStatus status) {
     switch (status) {
       case OrderStatus.DELIVERED:
+      case OrderStatus.REFUNDED:
         return const Color(0xFF16A34A);
       case OrderStatus.CANCELLED:
       case OrderStatus.STORE_REJECTED:
@@ -693,7 +855,10 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
       final matchesTab = switch (filter) {
         'Active' => o.isActive,
         'Delivered' => o.status == OrderStatus.DELIVERED,
-        'Cancelled' => o.status == OrderStatus.CANCELLED || o.status == OrderStatus.STORE_REJECTED,
+        'Cancelled' => o.status == OrderStatus.CANCELLED ||
+            o.status == OrderStatus.STORE_REJECTED ||
+            o.status == OrderStatus.DELIVERY_FAILED ||
+            o.status == OrderStatus.REFUNDED,
         _ => true,
       };
       if (!matchesTab) return false;
@@ -1123,7 +1288,9 @@ class _ActiveOrderCard extends StatelessWidget {
                   ],
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
+                      backgroundColor: order.isPaymentPending
+                          ? const Color(0xFFD97706)
+                          : AppTheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1134,12 +1301,26 @@ class _ActiveOrderCard extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                          builder: (_) => LiveTracking(orderId: order.orderId),
+                          builder: (_) => order.isPaymentPending
+                              ? PaymentProcessing(
+                                  amount: order.totalPayablePaise / 100.0,
+                                  method: order.paymentMethod,
+                                  existingOrder: order,
+                                )
+                              : LiveTracking(orderId: order.orderId),
                         ),
                       );
                     },
-                    icon: const Icon(Icons.moped_rounded, size: 16),
-                    label: const Text('Track Order', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    icon: Icon(
+                      order.isPaymentPending
+                          ? Icons.payment_rounded
+                          : Icons.moped_rounded,
+                      size: 16,
+                    ),
+                    label: Text(
+                      order.isPaymentPending ? 'Pay / Verify' : 'Track Order',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
@@ -1274,6 +1455,26 @@ class _PastOrderCard extends StatelessWidget {
                       child: Text(
                         'Reason: ${order.cancellationReason}',
                         style: TextStyle(fontSize: 11, color: Colors.red.shade700),
+                      ),
+                    ),
+                  if (order.hasRefundActivity)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        order.isRefunded
+                            ? 'Refund completed${order.merchantRefundId != null ? ' · Ref ${order.merchantRefundId}' : ''}'
+                            : (order.isRefundFailed
+                                ? 'Refund issue — contact support'
+                                : 'Refund in progress'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: order.isRefunded
+                              ? const Color(0xFF16A34A)
+                              : (order.isRefundFailed
+                                  ? Colors.red.shade700
+                                  : const Color(0xFFB45309)),
+                        ),
                       ),
                     ),
                 ],

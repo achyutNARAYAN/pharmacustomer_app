@@ -140,19 +140,27 @@ class _PaymentState extends State<Payment> {
           _panel(
             Column(
               children: [
-                const Align(alignment: Alignment.centerLeft, child: Text('Pay with UPI', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+                const Align(alignment: Alignment.centerLeft, child: Text('Pay Online via PhonePe', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+                const SizedBox(height: 4),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'UPI (PhonePe, GPay, Paytm, CRED) · Redirects to PhonePe Checkout',
+                    style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                  ),
+                ),
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: ['GPay', 'PhonePe', 'Paytm', 'CRED']
+                  children: ['PhonePe', 'GPay', 'Paytm', 'CRED']
                       .map(
                         (name) => ChoiceChip(
                           label: Text(name),
                           selected: upiApp == name,
                           onSelected: (_) => setState(() {
                             upiApp = name;
-                            method = 'UPI';
+                            method = 'UPI ($name)';
                           }),
                           backgroundColor: AppTheme.mutedBg,
                           selectedColor: AppTheme.primaryContainer,
@@ -172,15 +180,6 @@ class _PaymentState extends State<Payment> {
                       )
                       .toList(),
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  onTap: () => setState(() => method = 'UPI'),
-                  decoration: const InputDecoration(
-                    hintText: 'Enter direct UPI ID / VPA',
-                    suffixIcon: Icon(Icons.alternate_email),
-                  ),
-                  onChanged: (_) => setState(() => method = 'UPI'),
-                ),
                 const SizedBox(height: 18),
                 const Divider(),
                 const Align(alignment: Alignment.centerLeft, child: Padding(
@@ -189,19 +188,22 @@ class _PaymentState extends State<Payment> {
                 )),
                 RadioGroup<String>(
                   groupValue: method,
-                  onChanged: (value) => setState(() => method = value!),
+                  onChanged: (value) => setState(() {
+                    method = value!;
+                    upiApp = null;
+                  }),
                   child: Column(
                     children: [
                       _methodTile(
                         'Credit / Debit Card',
                         Icons.credit_card,
-                        'Saved securely for quick checkout',
+                        'Pay securely via PhonePe Checkout',
                         'Card',
                       ),
                       _methodTile(
                         'Net Banking',
                         Icons.account_balance,
-                        'Choose from major Indian banks',
+                        'Major Indian banks via PhonePe Checkout',
                         'Net Banking',
                       ),
                       _methodTile(

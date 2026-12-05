@@ -33,6 +33,7 @@ class OrderPlaced extends StatefulWidget {
   final String? allocatedStore;
   final String? paymentMethod;
   final String? deliveryOtp;
+  final String? transactionRef;
 
   const OrderPlaced({
     super.key,
@@ -47,6 +48,7 @@ class OrderPlaced extends StatefulWidget {
     this.allocatedStore,
     this.paymentMethod,
     this.deliveryOtp,
+    this.transactionRef,
   });
 
   @override
@@ -745,7 +747,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                             Text(
                               isCod
                                   ? 'Pay on Delivery via Cash or UPI'
-                                  : 'Paid ₹${paid.toStringAsFixed(0)} via $effectiveMethod',
+                                  : 'Paid ₹${paid.toStringAsFixed(0)} via $effectiveMethod${widget.transactionRef != null && widget.transactionRef!.isNotEmpty ? ' · ${widget.transactionRef}' : ''}',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: isCod ? FontWeight.w600 : FontWeight.normal,

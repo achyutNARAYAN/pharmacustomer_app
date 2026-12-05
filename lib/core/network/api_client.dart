@@ -53,16 +53,21 @@ class ApiClient {
     );
   }
 
-  Future<dynamic> post(String endpoint, {dynamic body}) {
+  Future<dynamic> post(
+    String endpoint, {
+    dynamic body,
+    Map<String, String>? headers,
+  }) {
     return _send(
       'POST',
       _uri(endpoint),
-      (uri, headers) => _client.post(
+      (uri, mergedHeaders) => _client.post(
         uri,
-        headers: headers,
+        headers: mergedHeaders,
         body: body != null ? jsonEncode(body) : null,
       ),
       body: body,
+      extraHeaders: headers,
     );
   }
 
@@ -92,8 +97,9 @@ class ApiClient {
     Uri uri,
     Future<http.Response> Function(Uri uri, Map<String, String> headers) request, {
     dynamic body,
+    Map<String, String>? extraHeaders,
   }) async {
-    final headers = _headers();
+    final headers = _headers(extraHeaders);
     _logRequest(method, uri, headers: headers, body: body);
     final sw = Stopwatch()..start();
     try {
@@ -156,12 +162,18 @@ class ApiClient {
       } else if (baseMsg != null && baseMsg.isNotEmpty) {
         message = baseMsg;
       }
+    } else if (decoded is Map<String, dynamic> &&
+        decoded['message'] != null &&
+        decoded['message'].toString().trim().isNotEmpty) {
+      message = decoded['message'].toString().trim();
     }
 
     if (statusCode == 400) {
       throw ValidationFailure(message);
     } else if (statusCode == 401 || statusCode == 403) {
-      throw AuthFailure(message);
+      throw AuthFailure(message, null, statusCode);
+    } else if (statusCode == 409) {
+      throw ConflictFailure(message);
     } else if (statusCode == 429) {
       throw NetworkFailure(
         message != 'HTTP Request failed with status 429'
