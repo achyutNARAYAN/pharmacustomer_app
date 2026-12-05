@@ -78,6 +78,27 @@ class AuthProvider extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// Temporary local guest login (no backend token)
+  Future<void> loginAsGuest() async {
+    final oldUserId = _session?.userId;
+    if (oldUserId != null && oldUserId != 'u_guest') {
+      await onWipeUser?.call(oldUserId);
+    }
+    ApiService.setToken(null);
+    ApiService.setCustomerId(null);
+    ApiService.setCachedCustomerProfile(null);
+    final guestSession = AuthSession(
+      accessToken: '',
+      refreshToken: '',
+      accessExpiresAt: DateTime.now().toUtc().add(const Duration(days: 7)),
+      userId: 'u_guest',
+    );
+    await _repo.saveSession(guestSession);
+    _session = guestSession;
+    _status = AuthStatus.authenticated;
+    _safeNotify();
+  }
+
   Future<void> logout() async {
     final uid = _session?.userId;
     ApiService.setToken(null);

@@ -36,7 +36,7 @@ class ApiService {
   }
 
   static void setCustomerId(String? id) {
-    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer') {
+    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer' && id != 'u_guest') {
       final bizId = _extractBusinessCustomerId();
       // If we already have a business customer ID (e.g. CUST-2026-0003), do not overwrite it with a 24-hex Mongo ID
       if (bizId != null && RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(id)) {
@@ -72,7 +72,7 @@ class ApiService {
     final cacheBizId = _cachedCustomerProfile?['customerId'] as String?;
     final canonicalBizId = tokenBizId ?? cacheBizId;
 
-    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer') {
+    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer' && id != 'u_guest') {
       // If a 24-character MongoDB hex ID is passed, but we know the business customerId (CUST-...),
       // use the canonical business customer ID!
       if (canonicalBizId != null && RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(id)) {
@@ -86,21 +86,22 @@ class ApiService {
     }
 
     final cur = _currentCustomerId;
-    if (cur != null && cur.isNotEmpty && cur != 'me' && cur != 'u_customer') {
+    if (cur != null && cur.isNotEmpty && cur != 'me' && cur != 'u_customer' && cur != 'u_guest') {
       return cur;
     }
     return '';
   }
 
   static void setToken(String? token) {
-    _api.setToken(token);
-    if (token != null && token.isNotEmpty) {
-      final bizId = _extractBusinessCustomerId(token);
+    final effectiveToken = (token != null && token.isNotEmpty) ? token : null;
+    _api.setToken(effectiveToken);
+    if (effectiveToken != null) {
+      final bizId = _extractBusinessCustomerId(effectiveToken);
       if (bizId != null && bizId.isNotEmpty) {
         _currentCustomerId = bizId;
       } else {
         try {
-          final parts = token.split('.');
+          final parts = effectiveToken.split('.');
           if (parts.length == 3) {
             final payload = parts[1];
             final normalized = base64Url.normalize(payload);

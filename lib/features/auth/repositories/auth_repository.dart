@@ -77,11 +77,17 @@ class AuthRepository {
 
       // 4. Access token still valid (60s skew) -> authenticated
       if (!session.isExpired) {
+        if (session.userId == 'u_guest' && session.accessToken.isEmpty) {
+          ApiService.setToken(null);
+          return RestoreResult(RestoreResultStatus.authenticated, session);
+        }
         ApiService.setToken(session.accessToken);
         final tokenBizId = ApiService.currentCustomerId;
         if (tokenBizId != null && tokenBizId.isNotEmpty) {
           ApiService.setCustomerId(tokenBizId);
-        } else if (session.userId.isNotEmpty && session.userId != 'u_customer') {
+        } else if (session.userId.isNotEmpty &&
+            session.userId != 'u_customer' &&
+            session.userId != 'u_guest') {
           ApiService.setCustomerId(session.userId);
         }
         return RestoreResult(RestoreResultStatus.authenticated, session);
@@ -110,11 +116,12 @@ class AuthRepository {
 
   /// Refreshes session token
   Future<AuthSession> refreshToken(String refreshToken) async {
+    final isGuest = refreshToken.isEmpty;
     final newSession = AuthSession(
       accessToken: refreshToken,
       refreshToken: refreshToken,
       accessExpiresAt: DateTime.now().toUtc().add(const Duration(days: 30)),
-      userId: 'u_customer',
+      userId: isGuest ? 'u_guest' : 'u_customer',
     );
     ApiService.setToken(newSession.accessToken);
     await saveSession(newSession);

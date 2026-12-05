@@ -15,7 +15,13 @@ import '../onboarding/profile_setup.dart';
 class Otp extends StatefulWidget {
   final String? phoneNumber;
   final int initialCooldown;
-  const Otp({super.key, this.phoneNumber, this.initialCooldown = 60});
+  final bool isGuestMode;
+  const Otp({
+    super.key,
+    this.phoneNumber,
+    this.initialCooldown = 60,
+    this.isGuestMode = false,
+  });
 
   @override
   State<Otp> createState() => _OtpState();
@@ -53,6 +59,12 @@ class _OtpState extends State<Otp> {
 
   Future<void> _resendOtp() async {
     if (_secondsLeft == 0) {
+      if (widget.isGuestMode) {
+        _startTimer(widget.initialCooldown);
+        if (!mounted) return;
+        AppToast.success(context, 'Temporary Guest OTP is 000000');
+        return;
+      }
       final phone = widget.phoneNumber ?? '';
       if (phone.isNotEmpty) {
         try {
@@ -72,6 +84,39 @@ class _OtpState extends State<Otp> {
   Future<void> _verifyOtp() async {
     final code = _otpController.text.trim();
     if (code.length != 6) return;
+
+    if (widget.isGuestMode) {
+      setState(() {
+        _isVerifying = true;
+        hasError = false;
+      });
+      try {
+        if (code != '000000') {
+          setState(() => hasError = true);
+          AppToast.error(context, 'Invalid guest OTP. Please enter 000000');
+          return;
+        }
+        await context.read<AuthProvider>().loginAsGuest();
+        if (!mounted) return;
+        final profile = context.read<ProfileNotifier>();
+        profile.setName('Guest User');
+        profile.setPhone('');
+        profile.setEmail('');
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const MainNavWrapper(
+              name: 'Guest User',
+              phoneNumber: '',
+            ),
+          ),
+          (route) => false,
+        );
+      } finally {
+        if (mounted) setState(() => _isVerifying = false);
+      }
+      return;
+    }
 
     final phone = widget.phoneNumber ?? '';
     setState(() {
@@ -210,20 +255,29 @@ class _OtpState extends State<Otp> {
                 ),
                 const SizedBox(height: 24),
               ],
-              const Text('Verify Mobile Number', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.text)),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Code sent to ', style: TextStyle(color: Colors.grey)),
-                  Text(phoneDisplay, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 4),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Icon(Icons.edit, size: 16, color: AppTheme.primary),
-                  ),
-                ],
+              Text(
+                widget.isGuestMode ? 'Guest Login' : 'Verify Mobile Number',
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.text),
               ),
+              const SizedBox(height: 8),
+              if (widget.isGuestMode)
+                const Text(
+                  'Temporary access • Enter OTP 000000',
+                  style: TextStyle(color: Colors.grey),
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Code sent to ', style: TextStyle(color: Colors.grey)),
+                    Text(phoneDisplay, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: const Icon(Icons.edit, size: 16, color: AppTheme.primary),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 32),
               Stack(
                 alignment: Alignment.center,
@@ -275,9 +329,11 @@ class _OtpState extends State<Otp> {
                               color: AppTheme.error.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Text(
-                              'Invalid OTP. The code entered does not match.',
-                              style: TextStyle(color: AppTheme.error, fontSize: 12),
+                            child: Text(
+                              widget.isGuestMode
+                                  ? 'Invalid OTP. Please enter 000000 for Guest login.'
+                                  : 'Invalid OTP. The code entered does not match.',
+                              style: const TextStyle(color: AppTheme.error, fontSize: 12),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -289,12 +345,17 @@ class _OtpState extends State<Otp> {
                               color: Colors.teal.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.chat, size: 14, color: AppTheme.primary),
-                                SizedBox(width: 8),
-                                Text('Auto-reading OTP from SMS...', style: TextStyle(fontSize: 12, color: AppTheme.primary)),
+                                const Icon(Icons.chat, size: 14, color: AppTheme.primary),
+                                const SizedBox(width: 8),
+                                Text(
+                                  widget.isGuestMode
+                                      ? 'Use temporary Guest OTP: 000000'
+                                      : 'Auto-reading OTP from SMS...',
+                                  style: const TextStyle(fontSize: 12, color: AppTheme.primary),
+                                ),
                               ],
                             ),
                           ),
@@ -351,7 +412,7 @@ class _OtpState extends State<Otp> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (hasError)
+              if (hasError && !widget.isGuestMode)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
