@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/cart_item.dart';
+import '../../../core/widgets/medicine_image.dart';
 import '../../cart/providers/cart_notifier.dart';
 import '../../../core/theme.dart';
 
@@ -16,6 +17,7 @@ class MedicineListCard extends StatelessWidget {
   final bool requiresPrescription;
   final String? tag;
   final String? deliveryNote;
+  final String? imageUrl;
   final VoidCallback? onTap;
 
   const MedicineListCard({
@@ -30,6 +32,7 @@ class MedicineListCard extends StatelessWidget {
     required this.requiresPrescription,
     this.tag,
     this.deliveryNote,
+    this.imageUrl,
     this.onTap,
   });
 
@@ -57,7 +60,7 @@ class MedicineListCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-            const _MedicineIcon(),
+            _MedicineIcon(id: id, name: name, imageUrl: imageUrl),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -179,15 +182,32 @@ class _CartControl extends StatelessWidget {
 // ── Private sub-widgets ───────────────────────────────────────────────────────
 
 class _MedicineIcon extends StatelessWidget {
-  const _MedicineIcon();
+  final String? id;
+  final String name;
+  final String? imageUrl;
+
+  const _MedicineIcon({this.id, required this.name, this.imageUrl});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 82,
+      width: 96,
       alignment: Alignment.center,
-      color: AppTheme.primaryContainer,
-      child: const Icon(Icons.medication_outlined, color: AppTheme.primary, size: 31),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          right: BorderSide(color: AppTheme.outlineBorder.withValues(alpha: 0.45)),
+        ),
+      ),
+      child: MedicineImage(
+        id: id,
+        name: name,
+        imageUrl: imageUrl,
+        fit: BoxFit.contain,
+        fallbackIcon: Icons.medication_outlined,
+        fallbackIconSize: 31,
+        fallbackBackgroundColor: AppTheme.primaryContainer,
+      ),
     );
   }
 }

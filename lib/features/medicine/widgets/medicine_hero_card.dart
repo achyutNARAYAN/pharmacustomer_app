@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/models/medicine_model.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/medicine_image.dart';
 
 /// Hero card shown on MedicineDetail (prescription-upload variant).
 /// Displays image placeholder, pack tag, name, composition, and price.
@@ -58,21 +59,26 @@ class MedicineHeroCard extends StatelessWidget {
   }
 
   Widget _imagePlaceholder() => Container(
-    height: 150,
+    height: 200,
     width: double.infinity,
-    decoration: const BoxDecoration(
-      color: AppTheme.primaryContainer,
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      border: Border(
+        bottom: BorderSide(color: AppTheme.outlineBorder.withValues(alpha: 0.6)),
+      ),
     ),
-    child: Center(
-      child: Container(
-        width: 104,
-        height: 104,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: const Icon(Icons.medication, size: 54, color: AppTheme.primary),
+    child: SizedBox.expand(
+      child: MedicineImage(
+        imageUrl: medicine.imageUrl,
+        medicineCode: medicine.medicineCode,
+        id: medicine.id,
+        name: medicine.name,
+        fit: BoxFit.contain,
+        fallbackIcon: Icons.medication,
+        fallbackIconSize: 54,
+        fallbackBackgroundColor: AppTheme.primaryContainer,
       ),
     ),
   );

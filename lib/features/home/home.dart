@@ -480,6 +480,7 @@ class _HomeState extends State<Home> {
                 title: med.name,
                 subtitle: med.tag ?? med.description,
                 price: '₹${med.price}',
+                imageUrl: med.imageUrl,
                 tag: med.requiresPrescription ? 'Rx' : 'OTC',
                 tagColor: med.requiresPrescription
                     ? Colors.amber.shade50

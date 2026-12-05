@@ -7,6 +7,7 @@ import '../../core/models/medicine_model.dart';
 import '../../core/models/cart_item.dart';
 import '../cart/cart.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/medicine_image.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../../core/services/api_service.dart';
 import '../category/category_detail.dart';
@@ -733,14 +734,22 @@ class _SearchState extends State<Search> {
                 Container(
                   width: 70,
                   height: 70,
+                  padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: Colors.teal.shade50,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
-                    Icons.medication,
-                    color: AppTheme.primary,
-                    size: 36,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: MedicineImage(
+                      imageUrl: medicine.imageUrl,
+                      medicineCode: medicine.medicineCode,
+                      id: medicine.id,
+                      name: medicine.name,
+                      fit: BoxFit.contain,
+                      fallbackIcon: Icons.medication,
+                      fallbackIconSize: 36,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

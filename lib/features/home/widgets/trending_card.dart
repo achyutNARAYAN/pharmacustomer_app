@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/cart_item.dart';
+import '../../../core/widgets/medicine_image.dart';
 import '../../cart/providers/cart_notifier.dart';
 import '../../../core/theme.dart';
 
@@ -13,6 +14,7 @@ class TrendingCard extends StatelessWidget {
   final String tag;
   final Color tagColor;
   final Color tagTextColor;
+  final String? imageUrl;
 
   const TrendingCard({
     super.key,
@@ -23,6 +25,7 @@ class TrendingCard extends StatelessWidget {
     required this.tag,
     required this.tagColor,
     required this.tagTextColor,
+    this.imageUrl,
   });
 
   double get _parsedPrice {
@@ -47,7 +50,14 @@ class TrendingCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ImagePlaceholder(tag: tag, tagColor: tagColor, tagTextColor: tagTextColor),
+          _ImagePlaceholder(
+            id: id,
+            name: title,
+            imageUrl: imageUrl,
+            tag: tag,
+            tagColor: tagColor,
+            tagTextColor: tagTextColor,
+          ),
           const SizedBox(height: 10),
           Text(title,
               maxLines: 1,
@@ -129,20 +139,45 @@ class TrendingCard extends StatelessWidget {
 }
 
 class _ImagePlaceholder extends StatelessWidget {
+  final String? id;
+  final String name;
+  final String? imageUrl;
   final String tag;
   final Color tagColor;
   final Color tagTextColor;
-  const _ImagePlaceholder({required this.tag, required this.tagColor, required this.tagTextColor});
+  const _ImagePlaceholder({
+    this.id,
+    required this.name,
+    this.imageUrl,
+    required this.tag,
+    required this.tagColor,
+    required this.tagTextColor,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 112,
       width: double.infinity,
-      decoration: BoxDecoration(color: const Color(0xFFF5F8F9), borderRadius: BorderRadius.circular(14)),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Stack(
         children: [
-          Center(child: Icon(Icons.medication, size: 48, color: Colors.grey.shade400)),
+          Positioned.fill(
+            child: MedicineImage(
+              id: id,
+              name: name,
+              imageUrl: imageUrl,
+              fit: BoxFit.contain,
+              fallbackIcon: Icons.medication,
+              fallbackIconSize: 48,
+              fallbackIconColor: Colors.grey.shade400,
+              fallbackBackgroundColor: const Color(0xFFF5F8F9),
+            ),
+          ),
           Positioned(
             top: 6, left: 6,
             child: Container(

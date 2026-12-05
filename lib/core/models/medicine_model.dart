@@ -1,3 +1,5 @@
+import '../constants/medicine_images.dart';
+
 class Medicine {
   final String? id;
   final String? medicineCode;
@@ -19,6 +21,7 @@ class Medicine {
   final String? manufacturer;
   final int? mrpPaise;
   final String? schedule;
+  final String? imageUrl;
 
   const Medicine({
     this.id,
@@ -41,6 +44,7 @@ class Medicine {
     this.manufacturer,
     this.mrpPaise,
     this.schedule,
+    this.imageUrl,
   });
 
   factory Medicine.fromJson(Map<String, dynamic> json) {
@@ -65,10 +69,17 @@ class Medicine {
         ? (rawId[r'$oid'] ?? rawId['_id'] ?? rawId['id'])
         : rawId;
 
+    final parsedCode = json['medicineCode']?.toString();
+    final parsedName = json['name']?.toString() ?? '';
+    final parsedIdStr = parsedId?.toString();
+    final backendImg = json['imageUrl']?.toString() ??
+        json['image']?.toString() ??
+        json['thumbnail']?.toString();
+
     return Medicine(
-      id: parsedId?.toString(),
-      medicineCode: json['medicineCode']?.toString(),
-      name: json['name']?.toString() ?? '',
+      id: parsedIdStr,
+      medicineCode: parsedCode,
+      name: parsedName,
       description: desc,
       price: priceRupees,
       mrp: priceRupees,
@@ -85,6 +96,12 @@ class Medicine {
       manufacturer: json['manufacturer']?.toString(),
       mrpPaise: mrpPaiseVal,
       schedule: scheduleVal,
+      imageUrl: MedicineImages.resolve(
+        backendUrl: backendImg,
+        medicineCode: parsedCode,
+        id: parsedIdStr,
+        name: parsedName,
+      ),
     );
   }
 }

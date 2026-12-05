@@ -215,6 +215,7 @@ class _CategoryDetailState extends State<CategoryDetail>
             badge: med.badge,
             requiresPrescription: med.requiresPrescription,
             tag: med.tag ?? '1 Unit',
+            imageUrl: med.imageUrl,
             onTap: () => _openMedicineDetail(med),
           );
         },
