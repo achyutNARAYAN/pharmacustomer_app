@@ -48,7 +48,7 @@ class ProfileNotifier extends ChangeNotifier {
 
   UserProfile _toProfile() {
     return UserProfile(
-      id: _userId.isNotEmpty ? _userId : 'u_guest',
+      id: _userId,
       name: name,
       phoneNumber: phoneNumber,
       email: email,

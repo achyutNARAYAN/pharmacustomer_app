@@ -737,6 +737,8 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
       mime: isPdf ? 'application/pdf' : 'image/jpeg',
       sizeBytes: primaryFile.size,
       remoteUrl: primaryFile.path,
+      patientName: patientName,
+      patientId: widget.patientId,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );

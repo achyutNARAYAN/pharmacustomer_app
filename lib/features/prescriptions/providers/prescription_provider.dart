@@ -70,7 +70,7 @@ class PrescriptionProvider extends ChangeNotifier {
           _repository.schedulePersist(_userId!, _prescriptions);
         }
         _safeNotify();
-        debugPrint('[PrescriptionProvider] deletePrescription API error: $e');
+        debugPrint('[PrescriptionProvider] deletePrescription API error: ${e.runtimeType}');
         final String errorMsg = e is Failure ? e.message : e.toString();
         return (success: false, message: errorMsg);
       }
@@ -93,6 +93,8 @@ class PrescriptionProvider extends ChangeNotifier {
         remoteUrl: old.remoteUrl,
         rejectionReason: old.rejectionReason,
         doctorName: old.doctorName,
+        patientName: old.patientName,
+        patientId: old.patientId,
         createdAt: old.createdAt,
         updatedAt: DateTime.now(),
       );
@@ -215,6 +217,8 @@ class PrescriptionProvider extends ChangeNotifier {
             rejectionReason:
                 item['rejectionReason'] as String? ?? existing?.rejectionReason,
             doctorName: item['doctorName'] as String? ?? existing?.doctorName,
+            patientName: item['patientName'] as String? ?? existing?.patientName,
+            patientId: item['patientId'] as String? ?? existing?.patientId,
             createdAt: createdAt,
             updatedAt:
                 DateTime.tryParse(item['updatedAt'] as String? ?? '') ?? now,

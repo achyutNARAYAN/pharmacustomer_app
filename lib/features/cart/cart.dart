@@ -13,7 +13,10 @@ import '../prescriptions/prescription_vault.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../prescriptions/prescription_review.dart';
 import '../profile/providers/profile_notifier.dart';
+import '../profile/providers/patient_profiles_provider.dart';
+import '../profile/models/patient_profile.dart';
 import 'address.dart';
+import 'payment.dart';
 import 'coupon_offers.dart';
 
 class Cart extends StatelessWidget {
@@ -40,28 +43,6 @@ class Cart extends StatelessWidget {
     final requiresRx = cart.hasRxLines;
     final hasRxAttached = cart.hasPrescriptionAttached;
 
-    final approvedPrescriptions = rxProvider?.prescriptions
-            .where((p) => p.status == PrescriptionStatus.approved && !cart.isPrescriptionAttachFailed(p.id))
-            .toList() ??
-        [];
-
-    // Auto-attach latest approved prescription if cart requires Rx, none is attached yet,
-    // and customer has not explicitly detached it in this session.
-    if (requiresRx &&
-        !hasRxAttached &&
-        !cart.userExplicitlyDetachedRx &&
-        approvedPrescriptions.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!cart.hasPrescriptionAttached && !cart.userExplicitlyDetachedRx && context.mounted) {
-          final first = approvedPrescriptions.first;
-          final name = (first.doctorName != null && first.doctorName!.trim().isNotEmpty)
-              ? first.doctorName!.trim()
-              : first.fileName;
-          cart.attachPrescriptionId(first.id, prescriptionName: name);
-        }
-      });
-    }
-
     String? attachedRxName = cart.attachedPrescriptionName;
     if (attachedRxName == null && cart.prescriptionId != null && rxProvider != null) {
       final targetId = cart.prescriptionId!;
@@ -87,7 +68,7 @@ class Cart extends StatelessWidget {
           if (cart.items.isNotEmpty)
             IconButton(
               tooltip: 'Clear Cart',
-              onPressed: () => _confirmClearCart(context, cart),
+              onPressed: cart.isLocked ? null : () => _confirmClearCart(context, cart),
               icon: const Icon(Icons.delete_outline),
             ),
         ],
@@ -105,6 +86,23 @@ class Cart extends StatelessWidget {
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      if (cart.isLocked) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF8E1),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.amber.shade300),
+                          ),
+                          child: Text(
+                            cart.remainingHoldSeconds > 0
+                                ? 'Your items are reserved for ${cart.remainingHoldFormatted}. Continue checkout to finish this order; cart items are temporarily locked.'
+                                : 'The inventory hold expired. Continue checkout to recheck availability.',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          ),
+                        ),
+                      ],
                       // 1. Delivery Address Bar
                       Card(
                         child: ListTile(
@@ -162,13 +160,14 @@ class Cart extends StatelessWidget {
                       const SizedBox(height: 8),
 
                       // 5. Line Items List
-                      ...cart.items.map((item) => _CartItemTile(item: item)),
+                      ...cart.items.map((item) => _CartItemTile(item: item, isLocked: cart.isLocked)),
                       const SizedBox(height: 14),
 
                       // 6. Schedule H Prescription Compliance Card
                       _PrescriptionComplianceCard(
                         requiresPrescription: requiresRx,
                         hasPrescriptionAttached: hasRxAttached,
+                        isLocked: cart.isLocked,
                         rxStatus: rxStatus,
                         attachedPrescriptionId: cart.prescriptionId,
                         attachedPrescriptionName: attachedRxName,
@@ -279,6 +278,13 @@ class Cart extends StatelessWidget {
                   minimumSize: const Size(double.infinity, 56),
                 ),
                 onPressed: () {
+                  if (cart.isLocked) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(builder: (_) => const Payment()),
+                    );
+                    return;
+                  }
                   if (requiresRx && !hasRxAttached) {
                     AppToast.info(
                       context,
@@ -333,19 +339,19 @@ class Cart extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Row(
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Proceed to Checkout',
+                          cart.isLocked ? 'Continue Checkout' : 'Proceed to Checkout',
                           maxLines: 1,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        SizedBox(width: 4),
-                        Icon(Icons.arrow_forward_rounded, size: 18),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.arrow_forward_rounded, size: 18),
                       ],
                     ),
                   ],
@@ -383,14 +389,50 @@ class Cart extends StatelessWidget {
     final file = await showPrescriptionUploadSheet(context);
     if (file == null || !context.mounted) return;
 
+    final patientsProvider = context.read<PatientProfilesProvider?>();
+    if (patientsProvider != null && patientsProvider.profiles.isEmpty) {
+      await patientsProvider.refresh();
+    }
+    if (!context.mounted) return;
+    final patients = patientsProvider?.profiles ?? const <PatientProfile>[];
+    PatientProfile? selectedPatient;
+    if (patients.length == 1) {
+      selectedPatient = patients.first;
+    } else if (patients.length > 1) {
+      selectedPatient = await showModalBottomSheet<PatientProfile>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('Who is this prescription for?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              ...patients.map((patient) => ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(patient.name),
+                    subtitle: Text(patient.relationName),
+                    trailing: patient.isDefault ? const Icon(Icons.check_circle, color: AppTheme.primary) : null,
+                    onTap: () => Navigator.pop(ctx, patient),
+                  )),
+            ],
+          ),
+        ),
+      );
+      if (selectedPatient == null || !context.mounted) return;
+    }
+
     final profile = context.read<ProfileNotifier?>();
-    final pName = (profile?.name.isNotEmpty ?? false) ? profile!.name : 'Customer';
+    final pName = selectedPatient?.name ??
+        ((profile?.name.isNotEmpty ?? false) ? profile!.name : 'Customer');
 
     final uploadedRx = await Navigator.of(context).push<Prescription?>(
       MaterialPageRoute<Prescription?>(
         builder: (_) => PrescriptionReview(
           file: file,
           patientName: pName,
+          patientId: selectedPatient?.id,
         ),
       ),
     );
@@ -589,6 +631,13 @@ class Cart extends StatelessWidget {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
+                                          if (p.patientName?.trim().isNotEmpty == true)
+                                            Text(
+                                              'For ${p.patientName}',
+                                              style: const TextStyle(color: AppTheme.mutedText, fontSize: 11),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
                                         ],
                                       ),
                                     ),
@@ -879,7 +928,8 @@ class _WarningBanner extends StatelessWidget {
 
 class _CartItemTile extends StatelessWidget {
   final CartItem item;
-  const _CartItemTile({required this.item});
+  final bool isLocked;
+  const _CartItemTile({required this.item, required this.isLocked});
 
   @override
   Widget build(BuildContext context) {
@@ -949,7 +999,7 @@ class _CartItemTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    onPressed: () => cart.remove(item.id),
+                    onPressed: isLocked ? null : () => cart.remove(item.id),
                     icon: const Icon(Icons.remove, size: 18),
                     visualDensity: VisualDensity.compact,
                   ),
@@ -958,7 +1008,7 @@ class _CartItemTile extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   IconButton(
-                    onPressed: item.quantity < 50 ? () => cart.add(item) : null,
+                    onPressed: !isLocked && item.quantity < 50 ? () => cart.add(item) : null,
                     icon: const Icon(Icons.add, size: 18),
                     visualDensity: VisualDensity.compact,
                   ),
@@ -975,6 +1025,7 @@ class _CartItemTile extends StatelessWidget {
 class _PrescriptionComplianceCard extends StatelessWidget {
   final bool requiresPrescription;
   final bool hasPrescriptionAttached;
+  final bool isLocked;
   final PrescriptionStatus rxStatus;
   final String? attachedPrescriptionId;
   final String? attachedPrescriptionName;
@@ -985,6 +1036,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
   const _PrescriptionComplianceCard({
     required this.requiresPrescription,
     required this.hasPrescriptionAttached,
+    required this.isLocked,
     required this.rxStatus,
     this.attachedPrescriptionId,
     this.attachedPrescriptionName,
@@ -1188,7 +1240,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     // Elegant "Change" pill
                     InkWell(
-                      onTap: onChangePressed,
+                      onTap: isLocked ? null : onChangePressed,
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -1234,7 +1286,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                     ],
                   ),
                   InkWell(
-                    onTap: onRemovePressed,
+                    onTap: isLocked ? null : onRemovePressed,
                     borderRadius: BorderRadius.circular(4),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -1335,7 +1387,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: onAttachPressed,
+                onPressed: isLocked ? null : onAttachPressed,
                 icon: const Icon(Icons.attachment_rounded, size: 18),
                 label: const Text(
                   'Attach Prescription',

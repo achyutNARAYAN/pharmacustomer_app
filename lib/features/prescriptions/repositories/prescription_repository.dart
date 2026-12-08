@@ -46,6 +46,8 @@ class Prescription {
   final String? remoteUrl;
   final String? rejectionReason;
   final String? doctorName;
+  final String? patientName;
+  final String? patientId;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -60,6 +62,8 @@ class Prescription {
     this.remoteUrl,
     this.rejectionReason,
     this.doctorName,
+    this.patientName,
+    this.patientId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -75,6 +79,8 @@ class Prescription {
     String? remoteUrl,
     String? rejectionReason,
     String? doctorName,
+    String? patientName,
+    String? patientId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -89,6 +95,8 @@ class Prescription {
       remoteUrl: remoteUrl ?? this.remoteUrl,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       doctorName: doctorName ?? this.doctorName,
+      patientName: patientName ?? this.patientName,
+      patientId: patientId ?? this.patientId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -105,6 +113,8 @@ class Prescription {
         'remoteUrl': remoteUrl,
         'rejectionReason': rejectionReason,
         'doctorName': doctorName,
+        'patientName': patientName,
+        'patientId': patientId,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
       };
@@ -148,6 +158,8 @@ class Prescription {
       remoteUrl: json['remoteUrl'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
       doctorName: json['doctorName'] as String?,
+      patientName: json['patientName'] as String?,
+      patientId: json['patientId'] as String?,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

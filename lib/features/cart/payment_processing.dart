@@ -32,6 +32,117 @@ enum _PaymentPhase {
   authRequired,
 }
 
+/// Web return destination for PhonePe. The redirect itself is never treated as
+/// proof of payment; this page confirms against the authenticated backend.
+class PaymentReturnConfirmation extends StatefulWidget {
+  const PaymentReturnConfirmation({super.key, required this.orderId});
+
+  final String orderId;
+
+  @override
+  State<PaymentReturnConfirmation> createState() =>
+      _PaymentReturnConfirmationState();
+}
+
+class _PaymentReturnConfirmationState extends State<PaymentReturnConfirmation> {
+  PaymentStatusResult? _status;
+  bool _checking = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkStatus();
+  }
+
+  Future<void> _checkStatus() async {
+    if (!mounted) return;
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    try {
+      for (var i = 0; i < 10; i++) {
+        final status = await context
+            .read<OrdersProvider>()
+            .refreshPaymentStatus(widget.orderId, rethrowAuthFailure: true);
+        if (!mounted) return;
+        if (status != null) {
+          _status = status;
+          if (status.isCompleted || status.isFailed || status.isRefunded ||
+              status.isRefundFailed) {
+            break;
+          }
+        }
+        if (i < 9) await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    } on AuthFailure catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not verify payment. Please check again.';
+    }
+    if (mounted) setState(() => _checking = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    final completed = status?.isCompleted == true;
+    final failed = status?.isFailed == true;
+    final title = completed
+        ? 'Order confirmed'
+        : failed
+        ? 'Payment failed'
+        : status?.isRefunded == true
+        ? 'Refund completed'
+        : status?.isRefundPending == true
+        ? 'Refund in progress'
+        : 'Confirming your payment';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Order confirmation')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(completed ? Icons.check_circle : Icons.receipt_long,
+                  size: 64, color: completed ? Colors.green : null),
+              const SizedBox(height: 16),
+              Text(title, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text('Order ${status?.orderCode.isNotEmpty == true ? status!.orderCode : widget.orderId}'),
+              if (status?.amountPaise != null && status!.amountPaise > 0)
+                Text('₹${(status.amountPaise / 100).toStringAsFixed(2)}'),
+              if (_checking) ...[
+                const SizedBox(height: 20),
+                const CircularProgressIndicator(),
+                const SizedBox(height: 12),
+                const Text('Verifying with PhonePe…'),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, textAlign: TextAlign.center),
+              ],
+              if (!_checking) ...[
+                const SizedBox(height: 20),
+                if (!completed && !failed)
+                  FilledButton(onPressed: _checkStatus, child: const Text('Check payment status')),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(builder: (_) => const OrderHistory()),
+                  ),
+                  child: const Text('View my orders'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PaymentProcessing extends StatefulWidget {
   const PaymentProcessing({
     super.key,
@@ -66,14 +177,17 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   PaymentStatusResult? _latestStatus;
   String? _errorMessage;
   bool _maxAttemptsReached = false;
+  bool _orderCreationOutcomeUnknown = false;
   bool _isActionInFlight = false;
   bool _isPolling = false;
+  bool _isAwaitingPollInFlight = false;
   bool _sawAppPause = false;
   DateTime? _launchedAt;
   int _pollAttempt = 0;
   int _pollGeneration = 0;
   Timer? _awaitingPollTimer;
   bool _disposed = false;
+  bool _didNavigateToOrderPlaced = false;
 
   // Snapshot captured before cart is cleared so OrderPlaced renders full receipt.
   late List<CartItem> _snapshotItems;
@@ -90,6 +204,8 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     return m.contains('COD') || m.contains('CASH');
   }
 
+  Duration get _effectivePollInterval => widget.pollInterval;
+
   String get _orderKey {
     final o = _placedOrder;
     if (o == null) return '';
@@ -97,9 +213,9 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   }
 
   List<String> get _allOrderKeys => [
-        if (_placedOrder?.id.isNotEmpty == true) _placedOrder!.id,
-        if (_placedOrder?.orderCode.isNotEmpty == true) _placedOrder!.orderCode,
-      ];
+    if (_placedOrder?.id.isNotEmpty == true) _placedOrder!.id,
+    if (_placedOrder?.orderCode.isNotEmpty == true) _placedOrder!.orderCode,
+  ];
 
   @override
   void initState() {
@@ -147,13 +263,15 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     final cart = context.read<CartNotifier>();
     _snapshotItems = List<CartItem>.from(cart.items);
     _snapshotTotalPaid = widget.amount;
-    _snapshotTotalCount =
-        cart.totalCount > 0 ? cart.totalCount : _snapshotItems.length;
+    _snapshotTotalCount = cart.totalCount > 0
+        ? cart.totalCount
+        : _snapshotItems.length;
     _snapshotItemsTotal = cart.itemsTotalPaise > 0
         ? cart.itemsTotalPaise / 100.0
         : _snapshotItems.fold<double>(0.0, (sum, i) => sum + i.total);
-    _snapshotDiscount =
-        cart.discountPaise > 0 ? cart.discountPaise / 100.0 : 0.0;
+    _snapshotDiscount = cart.discountPaise > 0
+        ? cart.discountPaise / 100.0
+        : 0.0;
     _snapshotDeliveryFee = cart.deliveryFeePaise / 100.0;
     _snapshotCouponCode = cart.couponCode;
     _snapshotAllocatedStore = cart.allocatedStore;
@@ -171,13 +289,13 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_disposed) return;
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused) {
       if (_phase == _PaymentPhase.awaitingCheckout) {
         _sawAppPause = true;
       }
       return;
     }
+    if (state == AppLifecycleState.inactive) return;
     if (state == AppLifecycleState.resumed &&
         _phase == _PaymentPhase.awaitingCheckout &&
         !_isPolling &&
@@ -191,11 +309,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     }
   }
 
-  void _setPhase(
-    _PaymentPhase phase, {
-    String? error,
-    int? pollAttempt,
-  }) {
+  void _setPhase(_PaymentPhase phase, {String? error, int? pollAttempt}) {
     if (_disposed || !mounted) return;
     if (phase != _PaymentPhase.awaitingCheckout) {
       _awaitingPollTimer?.cancel();
@@ -211,16 +325,16 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   Future<void> _startOrResumeFlow() async {
     if (_isActionInFlight || _disposed) return;
 
-    if (_isCod) {
-      await _placeCodOrder();
-      return;
-    }
-
     if (ApiService.token == null || ApiService.token!.isEmpty) {
       _setPhase(
         _PaymentPhase.authRequired,
-        error: 'Please sign in with your mobile number to pay online via PhonePe.',
+        error: 'Please sign in with your mobile number to place your order.',
       );
+      return;
+    }
+
+    if (_isCod) {
+      await _placeCodOrder();
       return;
     }
 
@@ -238,6 +352,13 @@ class _PaymentProcessingState extends State<PaymentProcessing>
       _navigateToOrderPlaced(placed: _placedOrder);
       return;
     }
+    if (ApiService.token == null || ApiService.token!.isEmpty) {
+      _setPhase(
+        _PaymentPhase.authRequired,
+        error: 'Please sign in with your mobile number to place your order.',
+      );
+      return;
+    }
     _isActionInFlight = true;
     _setPhase(_PaymentPhase.creatingOrder);
     final cart = context.read<CartNotifier>();
@@ -250,14 +371,17 @@ class _PaymentProcessingState extends State<PaymentProcessing>
         _placedOrder = placed;
       }
       if (!mounted || _disposed) return;
-      await cart.clearAll();
+      await cart.clearAll(clearRemote: false);
       if (!mounted || _disposed) return;
       _navigateToOrderPlaced(placed: placed);
     } catch (e) {
       _isActionInFlight = false;
+      _orderCreationOutcomeUnknown = e is NetworkFailure;
       _setPhase(
         _PaymentPhase.failed,
-        error: e is Failure
+        error: _orderCreationOutcomeUnknown
+            ? 'We could not confirm whether your order was created. Check Your Orders before trying again.'
+            : e is Failure
             ? e.message
             : 'We could not confirm your order. Please check Orders before retrying.',
       );
@@ -275,12 +399,15 @@ class _PaymentProcessingState extends State<PaymentProcessing>
       if (!mounted || _disposed) return;
       _placedOrder = order;
       // Server cart is now converted into this Order; clear local cart safely.
-      await cart.clearAll();
+      await cart.clearAll(clearRemote: false);
     } catch (e) {
       _isActionInFlight = false;
+      _orderCreationOutcomeUnknown = e is NetworkFailure;
       _setPhase(
         _PaymentPhase.failed,
-        error: e is Failure
+        error: _orderCreationOutcomeUnknown
+            ? 'We could not confirm whether your order was created. Check Your Orders before trying again.'
+            : e is Failure
             ? e.message
             : 'We could not create your order. Please check Orders before retrying.',
       );
@@ -298,14 +425,16 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     final ordersProvider = context.read<OrdersProvider>();
 
     try {
-      final savedKey = await ordersProvider.getSavedPaymentAttemptKey(_orderKey);
+      final savedKey = await ordersProvider.getSavedPaymentAttemptKey(
+        _orderKey,
+      );
       if (savedKey != null && savedKey.isNotEmpty) {
         _currentIdempotencyKey ??= savedKey;
       }
 
       final status = await ordersProvider.refreshPaymentStatus(
         _orderKey,
-        syncOrderDetailsOnPaid: true,
+        syncOrderDetailsOnPaid: false,
         rethrowAuthFailure: true,
       );
       if (!mounted || _disposed) return;
@@ -370,7 +499,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
       final session = await ordersProvider.initiatePayment(
         orderIdOrCode: _orderKey,
         idempotencyKey: idempotencyKey,
-        redirectUrl: ApiService.resolvePaymentRedirectUrl(),
+        redirectUrl: ApiService.resolvePaymentRedirectUrl(orderId: _orderKey),
       );
       if (!mounted || _disposed) return;
 
@@ -397,7 +526,9 @@ class _PaymentProcessingState extends State<PaymentProcessing>
           lower.contains('cod')) {
         await ordersProvider.clearPaymentAttemptKey(_allOrderKeys);
         _maxAttemptsReached =
-            lower.contains('5') || lower.contains('maximum') || lower.contains('attempt');
+            lower.contains('5') ||
+            lower.contains('maximum') ||
+            lower.contains('attempt');
       }
       _setPhase(_PaymentPhase.failed, error: e.message);
     } on NetworkFailure catch (e) {
@@ -419,7 +550,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     try {
       final status = await ordersProvider.refreshPaymentStatus(
         _orderKey,
-        syncOrderDetailsOnPaid: true,
+        syncOrderDetailsOnPaid: false,
         rethrowAuthFailure: true,
       );
       if (!mounted || _disposed) return;
@@ -485,13 +616,14 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     _startAwaitingCheckoutPoll();
 
     try {
-      final launcher = widget.urlLauncher ??
+      final launcher =
+          widget.urlLauncher ??
           (u) => launchUrl(
-                u,
-                mode: kIsWeb
-                    ? LaunchMode.externalApplication
-                    : LaunchMode.inAppBrowserView,
-              );
+            u,
+            mode: kIsWeb
+                ? LaunchMode.externalApplication
+                : LaunchMode.inAppBrowserView,
+          );
       final launched = await launcher(uri);
       if (!mounted || _disposed) return;
       if (!launched) {
@@ -514,41 +646,62 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   void _startAwaitingCheckoutPoll() {
     _awaitingPollTimer?.cancel();
     var checks = 0;
-    _awaitingPollTimer = Timer.periodic(widget.pollInterval, (timer) async {
+    const maxAwaitingChecks = 100;
+    _awaitingPollTimer = Timer.periodic(_effectivePollInterval, (timer) async {
       checks++;
       if (_disposed ||
           !mounted ||
           _phase != _PaymentPhase.awaitingCheckout ||
           _isPolling ||
-          checks > 60) {
+          checks > maxAwaitingChecks) {
         timer.cancel();
+        if (identical(_awaitingPollTimer, timer)) {
+          _awaitingPollTimer = null;
+        }
         return;
       }
-      final ordersProvider = context.read<OrdersProvider>();
-      final status = await ordersProvider.refreshPaymentStatus(
+      await _checkAwaitingCheckoutStatus(timer);
+    });
+  }
+
+  Future<void> _checkAwaitingCheckoutStatus([Timer? timer]) async {
+    if (_disposed ||
+        !mounted ||
+        _phase != _PaymentPhase.awaitingCheckout ||
+        _isPolling ||
+        _isAwaitingPollInFlight) {
+      return;
+    }
+    _isAwaitingPollInFlight = true;
+    try {
+      final status = await context.read<OrdersProvider>().refreshPaymentStatus(
         _orderKey,
-        syncOrderDetailsOnPaid: true,
       );
       if (!mounted || _disposed || _phase != _PaymentPhase.awaitingCheckout) {
-        timer.cancel();
+        timer?.cancel();
         return;
       }
       if (status != null && (status.isCompleted || status.isFailed)) {
-        timer.cancel();
+        _awaitingPollTimer?.cancel();
+        _awaitingPollTimer = null;
+        _latestStatus = status;
+        await _handleSettledStatus(status);
         if (!kIsWeb && widget.urlLauncher == null) {
           try {
             await closeInAppWebView();
           } catch (_) {}
         }
-        _latestStatus = status;
-        await _handleSettledStatus(status);
       }
-    });
+    } finally {
+      _isAwaitingPollInFlight = false;
+    }
   }
 
   Future<void> _verifyPaymentStatus() async {
     if (_isPolling || _disposed || _placedOrder == null) return;
     _isPolling = true;
+    _awaitingPollTimer?.cancel();
+    _awaitingPollTimer = null;
     final gen = ++_pollGeneration;
     final ordersProvider = context.read<OrdersProvider>();
 
@@ -561,7 +714,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
         try {
           status = await ordersProvider.refreshPaymentStatus(
             _orderKey,
-            syncOrderDetailsOnPaid: true,
+            syncOrderDetailsOnPaid: false,
             rethrowAuthFailure: true,
           );
         } on AuthFailure catch (e) {
@@ -580,7 +733,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
         }
 
         if (i < widget.maxPollAttempts - 1) {
-          await Future<void>.delayed(widget.pollInterval);
+          await Future<void>.delayed(_effectivePollInterval);
         }
       }
 
@@ -598,12 +751,18 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   Future<bool> _handleSettledStatus(PaymentStatusResult status) async {
     final ordersProvider = context.read<OrdersProvider>();
     if (status.isCompleted) {
-      await ordersProvider.clearPaymentAttemptKey(_allOrderKeys);
       if (!mounted || _disposed) return true;
+      // Local idempotency-key cleanup must never hold up a confirmed order.
+      unawaited(
+        ordersProvider.clearPaymentAttemptKey(_allOrderKeys).catchError((_) {}),
+      );
       final latestOrder = ordersProvider.orders
-          .where((o) =>
-              o.id == _placedOrder?.id ||
-              (o.orderCode.isNotEmpty && o.orderCode == _placedOrder?.orderCode))
+          .where(
+            (o) =>
+                o.id == _placedOrder?.id ||
+                (o.orderCode.isNotEmpty &&
+                    o.orderCode == _placedOrder?.orderCode),
+          )
           .firstOrNull;
       _navigateToOrderPlaced(
         placed: latestOrder ?? _placedOrder,
@@ -619,7 +778,8 @@ class _PaymentProcessingState extends State<PaymentProcessing>
       _activeSession = null;
       _setPhase(
         _PaymentPhase.failed,
-        error: 'Payment failed or was cancelled. Tap Retry Payment to try again.',
+        error:
+            'Payment failed or was cancelled. Tap Retry Payment to try again.',
       );
       return true;
     }
@@ -637,17 +797,18 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     OrderModel? placed,
     PaymentStatusResult? paymentStatus,
   }) {
-    if (!mounted || _disposed) return;
+    if (!mounted || _disposed || _didNavigateToOrderPlaced) return;
+    _didNavigateToOrderPlaced = true;
     final resolvedOrderId = placed?.orderCode.isNotEmpty == true
         ? placed!.orderCode
         : (paymentStatus?.orderCode.isNotEmpty == true
-            ? paymentStatus!.orderCode
-            : placed?.id);
+              ? paymentStatus!.orderCode
+              : placed?.id);
     final totalPaid = placed != null && placed.totalPayablePaise > 0
         ? placed.totalPayablePaise / 100.0
         : (paymentStatus != null && paymentStatus.amountPaise > 0
-            ? paymentStatus.amountPaise / 100.0
-            : _snapshotTotalPaid);
+              ? paymentStatus.amountPaise / 100.0
+              : _snapshotTotalPaid);
 
     Navigator.pushReplacement(
       context,
@@ -664,7 +825,8 @@ class _PaymentProcessingState extends State<PaymentProcessing>
           allocatedStore: placed?.storeName ?? _snapshotAllocatedStore,
           paymentMethod: widget.method,
           deliveryOtp: placed?.deliveryOtp,
-          transactionRef: paymentStatus?.instrument?.displayLabel ??
+          transactionRef:
+              paymentStatus?.instrument?.displayLabel ??
               paymentStatus?.merchantTransactionId,
         ),
       ),
@@ -682,6 +844,10 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   }
 
   Future<void> _onRetryPressed() async {
+    if (_orderCreationOutcomeUnknown) {
+      _goToOrders();
+      return;
+    }
     if (_placedOrder == null) {
       await _startOrResumeFlow();
       return;
@@ -888,7 +1054,11 @@ class _PaymentProcessingState extends State<PaymentProcessing>
       case _PaymentPhase.launchFailed:
         return Column(
           children: [
-            _statusBadge(Icons.launch_rounded, Colors.amber.shade800, Colors.amber.shade50),
+            _statusBadge(
+              Icons.launch_rounded,
+              Colors.amber.shade800,
+              Colors.amber.shade50,
+            ),
             const SizedBox(height: 18),
             const Text(
               'Could Not Open Checkout',
@@ -899,7 +1069,10 @@ class _PaymentProcessingState extends State<PaymentProcessing>
             Text(
               _errorMessage ?? 'Unable to open PhonePe checkout automatically.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textSecondary, height: 1.4),
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 22),
             SizedBox(
@@ -913,20 +1086,25 @@ class _PaymentProcessingState extends State<PaymentProcessing>
             const SizedBox(height: 10),
             Row(
               children: [
-                if (_activeSession != null && _activeSession!.paymentUrl.isNotEmpty)
+                if (_activeSession != null &&
+                    _activeSession!.paymentUrl.isNotEmpty)
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () {
                         Clipboard.setData(
                           ClipboardData(text: _activeSession!.paymentUrl),
                         );
-                        AppToast.info(context, 'Payment link copied to clipboard');
+                        AppToast.info(
+                          context,
+                          'Payment link copied to clipboard',
+                        );
                       },
                       icon: const Icon(Icons.copy_rounded, size: 18),
                       label: const Text('Copy Link'),
                     ),
                   ),
-                if (_activeSession != null && _activeSession!.paymentUrl.isNotEmpty)
+                if (_activeSession != null &&
+                    _activeSession!.paymentUrl.isNotEmpty)
                   const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
@@ -1020,10 +1198,13 @@ class _PaymentProcessingState extends State<PaymentProcessing>
               _errorMessage ??
                   'Your payment was not completed. Please retry to continue.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textSecondary, height: 1.4),
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 22),
-            if (!_maxAttemptsReached) ...[
+            if (!_maxAttemptsReached && !_orderCreationOutcomeUnknown) ...[
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -1039,7 +1220,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (_placedOrder == null)
+                if (_placedOrder == null && !_orderCreationOutcomeUnknown)
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Back to Review'),
@@ -1078,14 +1259,14 @@ class _PaymentProcessingState extends State<PaymentProcessing>
         final title = isRefunded
             ? 'Refund Completed'
             : (isRefundFailed
-                ? 'Refund Issue — Contact Support'
-                : 'Refund in Progress');
+                  ? 'Refund Issue — Contact Support'
+                  : 'Refund in Progress');
         final detail = isRefunded
             ? 'Amount ${status!.formattedRefundAmount} refunded'
-                '${status.refund?.merchantRefundId != null ? ' (Ref: ${status.refund!.merchantRefundId})' : ''}.'
+                  '${status.refund?.merchantRefundId != null ? ' (Ref: ${status.refund!.merchantRefundId})' : ''}.'
             : (isRefundFailed
-                ? 'We hit an issue processing this refund. Please contact support with Order #$_orderKey.'
-                : 'Your refund is being processed by PhonePe. Check again shortly.');
+                  ? 'We hit an issue processing this refund. Please contact support with Order #$_orderKey.'
+                  : 'Your refund is being processed by PhonePe. Check again shortly.');
 
         return Column(
           children: [
@@ -1093,8 +1274,8 @@ class _PaymentProcessingState extends State<PaymentProcessing>
               isRefunded
                   ? Icons.check_circle_rounded
                   : (isRefundFailed
-                      ? Icons.support_agent_rounded
-                      : Icons.currency_rupee_rounded),
+                        ? Icons.support_agent_rounded
+                        : Icons.currency_rupee_rounded),
               badgeColor,
               badgeBg,
             ),
@@ -1112,7 +1293,10 @@ class _PaymentProcessingState extends State<PaymentProcessing>
             Text(
               detail,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textSecondary, height: 1.4),
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 22),
             if (status?.isRefundPending == true)
@@ -1162,9 +1346,12 @@ class _PaymentProcessingState extends State<PaymentProcessing>
             const SizedBox(height: 10),
             Text(
               _errorMessage ??
-                  'Please sign in with your mobile number to pay online.',
+                  'Please sign in with your mobile number to place your order.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textSecondary, height: 1.4),
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 22),
             SizedBox(

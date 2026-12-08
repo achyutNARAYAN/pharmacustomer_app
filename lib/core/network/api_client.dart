@@ -45,7 +45,10 @@ class ApiClient {
     );
   }
 
-  Future<dynamic> get(String endpoint, {Map<String, dynamic>? queryParameters}) {
+  Future<dynamic> get(
+    String endpoint, {
+    Map<String, dynamic>? queryParameters,
+  }) {
     return _send(
       'GET',
       _uri(endpoint, queryParameters),
@@ -95,7 +98,8 @@ class ApiClient {
   Future<dynamic> _send(
     String method,
     Uri uri,
-    Future<http.Response> Function(Uri uri, Map<String, String> headers) request, {
+    Future<http.Response> Function(Uri uri, Map<String, String> headers)
+    request, {
     dynamic body,
     Map<String, String>? extraHeaders,
   }) async {
@@ -103,7 +107,10 @@ class ApiClient {
     _logRequest(method, uri, headers: headers, body: body);
     final sw = Stopwatch()..start();
     try {
-      final response = await request(uri, headers).timeout(const Duration(seconds: 60));
+      final response = await request(
+        uri,
+        headers,
+      ).timeout(const Duration(seconds: 60));
       sw.stop();
       _logResponse(method, uri, response, durationMs: sw.elapsedMilliseconds);
       return _processResponse(response);
@@ -150,7 +157,9 @@ class ApiClient {
             if (fieldMsg != null) {
               detailMsgs.add(field != null ? '$field: $fieldMsg' : fieldMsg);
             }
-          } else if (item is String && item != 'string' && item.trim().isNotEmpty) {
+          } else if (item is String &&
+              item != 'string' &&
+              item.trim().isNotEmpty) {
             detailMsgs.add(item.trim());
           }
         }
@@ -186,38 +195,30 @@ class ApiClient {
     }
   }
 
-  void _logRequest(String method, Uri uri, {Map<String, String>? headers, dynamic body}) {
+  void _logRequest(
+    String method,
+    Uri uri, {
+    Map<String, String>? headers,
+    dynamic body,
+  }) {
     if (kReleaseMode) return;
     final buffer = StringBuffer();
     buffer.writeln('\n============= [API REQUEST] 🚀 ==============');
-    buffer.writeln('Endpoint: $method ${uri.toString()}');
+    buffer.writeln('Endpoint: $method ${uri.replace(query: '').toString()}');
     if (headers != null && headers.isNotEmpty) {
-      final safeHeaders = Map<String, String>.from(headers);
-      if (safeHeaders.containsKey('Authorization')) {
-        final auth = safeHeaders['Authorization']!;
-        if (auth.length > 25) {
-          safeHeaders['Authorization'] =
-              '${auth.substring(0, 18)}...${auth.substring(auth.length - 4)}';
-        }
-      }
-      buffer.writeln('Headers : $safeHeaders');
+      buffer.writeln('Headers : ${headers.keys.join(', ')}');
     }
-    if (body != null) {
-      try {
-        final formatted = const JsonEncoder.withIndent('  ')
-            .convert(body is String ? jsonDecode(body) : body);
-        buffer.writeln('Payload :\n$formatted');
-      } catch (_) {
-        buffer.writeln('Payload : $body');
-      }
-    } else {
-      buffer.writeln('Payload : <none>');
-    }
+    buffer.writeln('Payload : <redacted>');
     buffer.write('========================');
     debugPrint(buffer.toString());
   }
 
-  void _logResponse(String method, Uri uri, http.Response response, {int? durationMs}) {
+  void _logResponse(
+    String method,
+    Uri uri,
+    http.Response response, {
+    int? durationMs,
+  }) {
     if (kReleaseMode) return;
     final buffer = StringBuffer();
     final status = response.statusCode;
@@ -226,20 +227,53 @@ class ApiClient {
     final dur = durationMs != null ? ' (${durationMs}ms)' : '';
     buffer.writeln('\n-------------------- $icon --------------------');
     buffer.writeln('Status  : $status$dur');
-    buffer.writeln('Endpoint: $method ${uri.toString()}');
-    if (response.body.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(response.body);
-        final formatted = const JsonEncoder.withIndent('  ').convert(decoded);
-        buffer.writeln('Response:\n$formatted');
-      } catch (_) {
-        buffer.writeln('Response: ${response.body}');
-      }
-    } else {
-      buffer.writeln('Response: <empty body>');
-    }
+    buffer.writeln('Endpoint: $method ${uri.replace(query: '').toString()}');
+    buffer.writeln('Response: ${_responseForLog(response.body)}');
     buffer.write('------------------------------------------');
     debugPrint(buffer.toString());
+  }
+
+  String _responseForLog(String body) {
+    if (body.isEmpty) return '<empty>';
+    try {
+      final decoded = jsonDecode(body);
+      return const JsonEncoder.withIndent(
+        '  ',
+      ).convert(_redactSensitiveFields(decoded));
+    } catch (_) {
+      return body;
+    }
+  }
+
+  dynamic _redactSensitiveFields(dynamic value) {
+    const sensitiveKeys = {
+      'otp',
+      'token',
+      'accesstoken',
+      'refreshtoken',
+      'authorization',
+      'password',
+      'secret',
+      'phone',
+      'mobilenumber',
+      'phonenumber',
+    };
+    if (value is Map) {
+      return value.map((key, item) {
+        final normalizedKey = key.toString().toLowerCase().replaceAll(
+          RegExp(r'[^a-z0-9]'),
+          '',
+        );
+        return MapEntry(
+          key,
+          sensitiveKeys.contains(normalizedKey)
+              ? '<redacted>'
+              : _redactSensitiveFields(item),
+        );
+      });
+    }
+    if (value is List) return value.map(_redactSensitiveFields).toList();
+    return value;
   }
 
   void _logError(String method, Uri uri, Object error, {int? durationMs}) {
@@ -248,8 +282,8 @@ class ApiClient {
     debugPrint(
       '\n------------ ❌ [API NETWORK ERROR] ----------\n'
       'Status  : FAILED$dur\n'
-      'Endpoint: $method ${uri.toString()}\n'
-      'Error   : $error\n'
+      'Endpoint: $method ${uri.replace(query: '').toString()}\n'
+      'Error   : ${error.runtimeType}\n'
       '----------------------------------------',
     );
   }

@@ -49,20 +49,6 @@ class _LoginState extends State<Login> {
     }
   }
 
-  void _continueAsGuest() {
-    if (_isLoading) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const Otp(
-          phoneNumber: '0000000000',
-          initialCooldown: 60,
-          isGuestMode: true,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -198,27 +184,7 @@ class _LoginState extends State<Login> {
                         ),
                 ),
               ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _continueAsGuest,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.primary,
-                    side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.45)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const Icon(Icons.person_outline, size: 18),
-                  label: const Text(
-                    'Login as Guest (Temp)',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 32),
               const Center(
                 child: Text(
                   'By continuing, you agree to our Terms & Conditions and Privacy Policy.',

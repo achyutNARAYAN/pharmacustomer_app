@@ -16,6 +16,7 @@ class Payment extends StatefulWidget {
 class _PaymentState extends State<Payment> {
   String method = 'UPI';
   String? upiApp;
+  bool _openingReview = false;
 
   @override
   Widget build(BuildContext context) {
@@ -224,12 +225,21 @@ class _PaymentState extends State<Payment> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
           child: ElevatedButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => OrderReview(amount: payable, method: method),
-              ),
-            ),
+            onPressed: _openingReview
+                ? null
+                : () async {
+                    setState(() => _openingReview = true);
+                    try {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => OrderReview(amount: payable, method: method),
+                        ),
+                      );
+                    } finally {
+                      if (mounted) setState(() => _openingReview = false);
+                    }
+                  },
             icon: const Icon(Icons.lock_outline),
             label: Text('Continue · ₹${payable.toStringAsFixed(0)}'),
           ),

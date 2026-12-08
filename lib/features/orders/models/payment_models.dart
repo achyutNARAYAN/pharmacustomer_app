@@ -175,7 +175,13 @@ class PaymentStatusResult {
   bool get isCompleted =>
       transactionStatus == 'COMPLETED' && paymentStatus == 'PAID';
 
-  bool get isFailed => transactionStatus == 'FAILED';
+  bool get isFailed => const {
+        'FAILED',
+        'CANCELLED',
+        'CANCELED',
+        'EXPIRED',
+        'DECLINED',
+      }.contains(transactionStatus);
 
   bool get isRefundPending =>
       transactionStatus == 'REFUND_PENDING' || paymentStatus == 'REFUND_PENDING';

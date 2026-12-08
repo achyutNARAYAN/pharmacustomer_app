@@ -114,7 +114,7 @@ class ProfileRepository {
 
       return UserProfile.fromJson(data);
     } catch (e, st) {
-      logger?.error('Error hydrating profile for $userId', e, st);
+      logger?.error('Error hydrating profile', e, st);
       return null;
     }
   }

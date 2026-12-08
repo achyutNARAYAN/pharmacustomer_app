@@ -75,19 +75,18 @@ class AuthRepository {
         return const RestoreResult(RestoreResultStatus.unauthenticated);
       }
 
+      if (session.userId == 'u_guest' || session.accessToken.isEmpty) {
+        await clearSession();
+        return const RestoreResult(RestoreResultStatus.unauthenticated);
+      }
+
       // 4. Access token still valid (60s skew) -> authenticated
       if (!session.isExpired) {
-        if (session.userId == 'u_guest' && session.accessToken.isEmpty) {
-          ApiService.setToken(null);
-          return RestoreResult(RestoreResultStatus.authenticated, session);
-        }
         ApiService.setToken(session.accessToken);
         final tokenBizId = ApiService.currentCustomerId;
         if (tokenBizId != null && tokenBizId.isNotEmpty) {
           ApiService.setCustomerId(tokenBizId);
-        } else if (session.userId.isNotEmpty &&
-            session.userId != 'u_customer' &&
-            session.userId != 'u_guest') {
+        } else if (session.userId.isNotEmpty && session.userId != 'u_customer') {
           ApiService.setCustomerId(session.userId);
         }
         return RestoreResult(RestoreResultStatus.authenticated, session);
@@ -105,7 +104,7 @@ class AuthRepository {
         logger?.warning('Token refresh rejected. Session expired.');
         return const RestoreResult(RestoreResultStatus.sessionExpired);
       } catch (e) {
-        logger?.warning('Token refresh failed ($e). Staying authenticated on stale token.');
+        logger?.warning('Token refresh failed. Staying authenticated on stale token.', e);
         return RestoreResult(RestoreResultStatus.authenticated, session);
       }
     } catch (e, st) {
@@ -116,12 +115,14 @@ class AuthRepository {
 
   /// Refreshes session token
   Future<AuthSession> refreshToken(String refreshToken) async {
-    final isGuest = refreshToken.isEmpty;
+    if (refreshToken.isEmpty) {
+      throw const AuthFailure('Session expired. Please sign in again.');
+    }
     final newSession = AuthSession(
       accessToken: refreshToken,
       refreshToken: refreshToken,
       accessExpiresAt: DateTime.now().toUtc().add(const Duration(days: 30)),
-      userId: isGuest ? 'u_guest' : 'u_customer',
+      userId: 'u_customer',
     );
     ApiService.setToken(newSession.accessToken);
     await saveSession(newSession);

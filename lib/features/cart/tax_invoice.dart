@@ -10,7 +10,6 @@ import 'package:provider/provider.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
-import '../orders/models/order_model.dart';
 import '../orders/providers/orders_provider.dart';
 import '../profile/providers/profile_notifier.dart';
 import 'providers/cart_notifier.dart';
@@ -87,6 +86,7 @@ Future<File> generateAndSaveInvoicePdf({
         pw.Text('Invoice Date & Time: ${_formatInvoiceDate(orderDate)}'),
         pw.Text('Payment Mode: $paymentMethod'),
         pw.SizedBox(height: 14),
+        // ignore: deprecated_member_use
         pw.Table.fromTextArray(
           headers: [
             'S.No',

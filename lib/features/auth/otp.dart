@@ -15,12 +15,10 @@ import '../onboarding/profile_setup.dart';
 class Otp extends StatefulWidget {
   final String? phoneNumber;
   final int initialCooldown;
-  final bool isGuestMode;
   const Otp({
     super.key,
     this.phoneNumber,
     this.initialCooldown = 60,
-    this.isGuestMode = false,
   });
 
   @override
@@ -59,12 +57,6 @@ class _OtpState extends State<Otp> {
 
   Future<void> _resendOtp() async {
     if (_secondsLeft == 0) {
-      if (widget.isGuestMode) {
-        _startTimer(widget.initialCooldown);
-        if (!mounted) return;
-        AppToast.success(context, 'Temporary Guest OTP is 000000');
-        return;
-      }
       final phone = widget.phoneNumber ?? '';
       if (phone.isNotEmpty) {
         try {
@@ -85,39 +77,6 @@ class _OtpState extends State<Otp> {
     final code = _otpController.text.trim();
     if (code.length != 6) return;
 
-    if (widget.isGuestMode) {
-      setState(() {
-        _isVerifying = true;
-        hasError = false;
-      });
-      try {
-        if (code != '000000') {
-          setState(() => hasError = true);
-          AppToast.error(context, 'Invalid guest OTP. Please enter 000000');
-          return;
-        }
-        await context.read<AuthProvider>().loginAsGuest();
-        if (!mounted) return;
-        final profile = context.read<ProfileNotifier>();
-        profile.setName('Guest User');
-        profile.setPhone('');
-        profile.setEmail('');
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const MainNavWrapper(
-              name: 'Guest User',
-              phoneNumber: '',
-            ),
-          ),
-          (route) => false,
-        );
-      } finally {
-        if (mounted) setState(() => _isVerifying = false);
-      }
-      return;
-    }
-
     final phone = widget.phoneNumber ?? '';
     setState(() {
       _isVerifying = true;
@@ -131,6 +90,11 @@ class _OtpState extends State<Otp> {
       final isNewUser = res['isNewUser'] as bool?;
       final isRegisteredFlag = res['isRegistered'] as bool?;
       final token = res['token'] as String? ?? '';
+      if (token.isEmpty) {
+        setState(() => hasError = true);
+        AppToast.error(context, 'Sign-in could not be completed. Please request a new OTP.');
+        return;
+      }
       final cust = res['customer'] as Map<String, dynamic>?;
       final rawCustId = cust?['customerId'] as String? ?? cust?['_id'] as String? ?? cust?['id'] as String? ?? 'u_customer';
       final customerId = rawCustId;
@@ -149,16 +113,13 @@ class _OtpState extends State<Otp> {
           (isNewUser == false) ||
           hasCompletedName;
 
-      // Persist auth session if token is provided
-      if (token.isNotEmpty) {
-        final session = AuthSession(
-          accessToken: token,
-          refreshToken: token,
-          accessExpiresAt: DateTime.now().toUtc().add(const Duration(days: 30)),
-          userId: customerId,
-        );
-        await context.read<AuthProvider>().onOtpSuccess(session);
-      }
+      final session = AuthSession(
+        accessToken: token,
+        refreshToken: token,
+        accessExpiresAt: DateTime.now().toUtc().add(const Duration(days: 30)),
+        userId: customerId,
+      );
+      await context.read<AuthProvider>().onOtpSuccess(session);
 
       // Update ProfileNotifier with verified customer data
       if (mounted) {
@@ -256,17 +217,11 @@ class _OtpState extends State<Otp> {
                 const SizedBox(height: 24),
               ],
               Text(
-                widget.isGuestMode ? 'Guest Login' : 'Verify Mobile Number',
+                'Verify Mobile Number',
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.text),
               ),
               const SizedBox(height: 8),
-              if (widget.isGuestMode)
-                const Text(
-                  'Temporary access • Enter OTP 000000',
-                  style: TextStyle(color: Colors.grey),
-                )
-              else
-                Row(
+              Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Text('Code sent to ', style: TextStyle(color: Colors.grey)),
@@ -330,9 +285,7 @@ class _OtpState extends State<Otp> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              widget.isGuestMode
-                                  ? 'Invalid OTP. Please enter 000000 for Guest login.'
-                                  : 'Invalid OTP. The code entered does not match.',
+                              'Invalid OTP. The code entered does not match.',
                               style: const TextStyle(color: AppTheme.error, fontSize: 12),
                               textAlign: TextAlign.center,
                             ),
@@ -350,11 +303,9 @@ class _OtpState extends State<Otp> {
                               children: [
                                 const Icon(Icons.chat, size: 14, color: AppTheme.primary),
                                 const SizedBox(width: 8),
-                                Text(
-                                  widget.isGuestMode
-                                      ? 'Use temporary Guest OTP: 000000'
-                                      : 'Auto-reading OTP from SMS...',
-                                  style: const TextStyle(fontSize: 12, color: AppTheme.primary),
+                                const Text(
+                                  'Auto-reading OTP from SMS...',
+                                  style: TextStyle(fontSize: 12, color: AppTheme.primary),
                                 ),
                               ],
                             ),
@@ -412,7 +363,7 @@ class _OtpState extends State<Otp> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (hasError && !widget.isGuestMode)
+              if (hasError)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

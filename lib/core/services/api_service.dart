@@ -38,7 +38,7 @@ class ApiService {
   }
 
   static void setCustomerId(String? id) {
-    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer' && id != 'u_guest') {
+    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer') {
       final bizId = _extractBusinessCustomerId();
       // If we already have a business customer ID (e.g. CUST-2026-0003), do not overwrite it with a 24-hex Mongo ID
       if (bizId != null && RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(id)) {
@@ -74,7 +74,7 @@ class ApiService {
     final cacheBizId = _cachedCustomerProfile?['customerId'] as String?;
     final canonicalBizId = tokenBizId ?? cacheBizId;
 
-    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer' && id != 'u_guest') {
+    if (id != null && id.isNotEmpty && id != 'me' && id != 'u_customer') {
       // If a 24-character MongoDB hex ID is passed, but we know the business customerId (CUST-...),
       // use the canonical business customer ID!
       if (canonicalBizId != null && RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(id)) {
@@ -88,7 +88,7 @@ class ApiService {
     }
 
     final cur = _currentCustomerId;
-    if (cur != null && cur.isNotEmpty && cur != 'me' && cur != 'u_customer' && cur != 'u_guest') {
+    if (cur != null && cur.isNotEmpty && cur != 'me' && cur != 'u_customer') {
       return cur;
     }
     return '';
@@ -771,12 +771,21 @@ class ApiService {
   }
 
   /// Resolves a whitelisted PhonePe redirect URL for web local/prod or mobile builds.
-  static String resolvePaymentRedirectUrl() {
+  static String resolvePaymentRedirectUrl({String? orderId}) {
     if (kIsWeb) {
       final base = Uri.base;
       if ((base.scheme == 'http' || base.scheme == 'https') &&
           isTrustedPaymentRedirectUrl(base.origin)) {
-        return '${base.origin}/payment-status';
+        return Uri(
+          scheme: base.scheme,
+          host: base.host,
+          port: base.hasPort ? base.port : null,
+          path: '/order-confirmation',
+          queryParameters: {
+            if (orderId != null && orderId.trim().isNotEmpty)
+              'orderId': orderId.trim(),
+          },
+        ).toString();
       }
     }
     return defaultPaymentRedirectUrl;

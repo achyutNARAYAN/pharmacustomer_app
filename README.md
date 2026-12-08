@@ -52,8 +52,8 @@ flowchart TD
 
 ### Core Design Principles
 1. **Feature-First Organization**: Each business domain (`cart`, `auth`, `prescriptions`, `orders`, `profile`, `medicine`) owns its models, screens, providers, and repositories.
-2. **Predictable Hydration Lifecycle**: App bootstrap (`AppDependencies.bootstrap()`) restores authenticated sessions, pre-loads user/guest carts, and hydrates cached profiles with bounded timeouts before rendering the main dashboard.
-3. **Guest-to-User State Promotion**: Users can browse catalogues and build a cart as guests. Upon OTP verification, the local guest cart automatically synchronizes and merges with the server cart.
+2. **Predictable Hydration Lifecycle**: App bootstrap (`AppDependencies.bootstrap()`) restores authenticated sessions, pre-loads the signed-in user's cart, and hydrates cached profiles with bounded timeouts before rendering the main dashboard.
+3. **Account-Scoped Shopping**: Customers verify their mobile number before browsing and ordering; cart and profile data stay scoped to their account.
 4. **Lean Implementation (YAGNI)**: Code complexity is kept minimal. No speculative multi-layer interfaces where concrete implementations suffice, no unused dependencies, and zero analyzer warnings.
 
 ---
@@ -67,7 +67,7 @@ flowchart TD
 | **State Management** | **Provider (`provider: ^6.1.2`)** | Lightweight, predictable dependency injection and state distribution without the boilerplate of bloated state machines. |
 | **Networking** | **`http: ^1.6.0` via `ApiService`** | Centralized REST client with automatic JWT token attachment, structured JSON parsing, and domain error handling (`Failures`). |
 | **Secure Storage** | **`flutter_secure_storage: ^10.3.4`** | Hardware-backed session storage: iOS Keychain and Android Keystore for JWT tokens and sensitive session credentials. |
-| **Local Cache** | **`shared_preferences: ^2.5.6`** | Asynchronous key-value store for app settings, customer preferences, and guest cart state. |
+| **Local Cache** | **`shared_preferences: ^2.5.6`** | Asynchronous key-value store for app settings, customer preferences, and signed-in cart state. |
 | **Geo & Location** | **`google_maps_flutter`, `geolocator`, `geocoding`** | Interactive courier route tracking and pin-accurate delivery address resolution. |
 | **Document Ingestion** | **`image_picker`, `file_picker`, `pdf`, `printing`** | Seamless multi-page prescription handling from camera, photo gallery, or PDF files. |
 
@@ -109,7 +109,7 @@ lib/
 
 ### 4.1. Authentication & Session Lifecycle
 - **Flow**: Phone number input -> 6-digit OTP dispatch (`/customers/auth/send-otp`) -> OTP verification (`/customers/auth/verify-otp`) -> Secure session token storage.
-- **Bootstrap Hydration**: On application launch, `AppDependencies.bootstrap()` retrieves the active token from `SecureTokenStore`. If valid, it hydrates the user profile and loads the active remote cart. If expired or absent, the app falls back to guest mode.
+- **Bootstrap Hydration**: On application launch, `AppDependencies.bootstrap()` retrieves the active token from `SecureTokenStore`. If valid, it hydrates the user profile and loads the active remote cart. If expired or absent, the customer is sent to mobile verification.
 
 ### 4.2. Hyperlocal Cart & 4km Store Allocation
 - **Store Allocation Engine**: To guarantee 10-20 minute express deliveries, the backend assigns a fulfillment pharmacy store within a 4km geofenced radius.
@@ -166,7 +166,7 @@ test/
 ├── api_integration_test.dart       # Contract tests for backend OpenAPI endpoints
 ├── auth_test.dart                  # Session storage, OTP payload validation, token decoding
 ├── cart_api_integration_test.dart  # Cart pricing, tax calculation, remote sync
-├── cart_persistence_test.dart      # Local guest cart caching and merge policies
+├── cart_persistence_test.dart      # Signed-in cart persistence policies
 ├── customer_address_test.dart      # Address model serialization, GeoJSON conversion
 └── prescription_test.dart          # Prescription validation and payload construction
 ```

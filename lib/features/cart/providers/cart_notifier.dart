@@ -20,7 +20,7 @@ class CartNotifier extends ChangeNotifier {
 
   final CartRepository? _repository;
 
-  // Local fallback items & prescriptions (offline/guest)
+  // Local fallback items & prescriptions while signed in offline.
   final Map<String, CartItem> _localItems = {};
   final List<String> _localPrescriptionIds = [];
   String? _attachedPrescriptionName;
@@ -57,6 +57,7 @@ class CartNotifier extends ChangeNotifier {
   final Map<String, int> _pendingQuantities = {};
   final Map<String, CartItem> _pendingFallbackItems = {};
   final Set<String> _inFlightSyncs = {};
+  final Set<String> _failedSyncs = {};
 
   CartNotifier([this._repository, CartSnapshot? initial]) {
     if (initial != null) {
@@ -397,7 +398,6 @@ class CartNotifier extends ChangeNotifier {
         prescriptionId: preservedRxId,
         prescriptionDoctorName: _attachedPrescriptionName ?? _remoteCart?.prescriptionDoctorName,
       );
-      debugPrint('[CartNotifier] Preserved prescriptionId=$preservedRxId (backend returned null on partial update)');
     }
 
     _remoteCart = effectiveCart;
@@ -574,10 +574,8 @@ class CartNotifier extends ChangeNotifier {
 
     if (!_pendingQuantities.containsKey(key)) return;
     final targetQty = _pendingQuantities[key]!;
-    debugPrint('[CartNotifier._executeSync] key=$key, targetQty=$targetQty');
 
     if (_repository == null || ApiService.token == null) {
-      debugPrint('[CartNotifier._executeSync] SKIP: repo=${_repository != null}, token=${ApiService.token != null}');
       _pendingQuantities.remove(key);
       return;
     }
@@ -587,7 +585,6 @@ class CartNotifier extends ChangeNotifier {
     final cleanKey = key.startsWith('temp_') ? key.substring(5) : key;
 
     if (_remoteCart != null) {
-      debugPrint('[CartNotifier._executeSync] Searching ${_remoteCart!.items.length} remote items for key=$key, cleanKey=$cleanKey, mapped=$mapped');
       for (final r in _remoteCart!.items) {
         final rClean = r.id.startsWith('temp_') ? r.id.substring(5) : r.id;
         if (r.id == key ||
@@ -598,22 +595,14 @@ class CartNotifier extends ChangeNotifier {
             r.medicineId == cleanKey ||
             (mapped != null && (r.id == mapped || rClean == mapped || r.medicineId == mapped))) {
           remoteItem = r;
-          debugPrint('[CartNotifier._executeSync] FOUND remoteItem: id=${r.id}, medicineId=${r.medicineId}, qty=${r.quantity}');
           break;
         }
       }
-      if (remoteItem == null) {
-        debugPrint('[CartNotifier._executeSync] NO MATCH found. Remote items:');
-        for (final r in _remoteCart!.items) {
-          debugPrint('  - id=${r.id}, medicineId=${r.medicineId}, name=${r.name}');
-        }
-      }
-    } else {
-      debugPrint('[CartNotifier._executeSync] _remoteCart is null');
     }
 
     bool syncSucceeded = false;
     _inFlightSyncs.add(key);
+    _failedSyncs.remove(key);
     _actionError = null;
 
     try {
@@ -626,7 +615,6 @@ class CartNotifier extends ChangeNotifier {
           // Always PATCH when we have a pending quantity — the optimistic update
           // already set remoteItem.quantity to targetQty locally, so comparing
           // against it would always skip the network call.
-          debugPrint('[CartNotifier._executeSync] PATCH updateRemoteQuantity(apiId=$apiId, qty=$targetQty)');
           try {
             final updatedCart = await _repository.updateRemoteQuantity(apiId, targetQty);
             if (updatedCart != null && epoch == _clearEpoch) {
@@ -637,7 +625,6 @@ class CartNotifier extends ChangeNotifier {
             // Self-healing: If server returns 404 (item not found in cart), attempt to add it
             final errorStr = e.toString().toLowerCase();
             if (errorStr.contains('not found') || errorStr.contains('404')) {
-              debugPrint('[CartNotifier._executeSync] Item $apiId not found in cart on server. Falling back to addRemoteItem.');
               final medId = (remoteItem.medicineId.isNotEmpty && _objectIdRegExp.hasMatch(remoteItem.medicineId))
                   ? remoteItem.medicineId
                   : cleanKey;
@@ -651,7 +638,6 @@ class CartNotifier extends ChangeNotifier {
             }
           }
         } else {
-          debugPrint('[CartNotifier._executeSync] DELETE removeRemoteItem(apiId=$apiId)');
           final updatedCart = await _repository.removeRemoteItem(apiId);
           if (updatedCart != null && epoch == _clearEpoch) {
             syncSucceeded = true;
@@ -705,7 +691,6 @@ class CartNotifier extends ChangeNotifier {
           }
 
           if (_objectIdRegExp.hasMatch(resolvedId) || (!resolvedId.contains('-') && !resolvedId.contains(' ') && !resolvedId.contains('_forte'))) {
-            debugPrint('[CartNotifier._executeSync] POST addRemoteItem(resolvedId=$resolvedId, qty=$targetQty)');
             final updatedCart = await _repository.addRemoteItem(resolvedId, targetQty);
             if (updatedCart != null && epoch == _clearEpoch) {
               syncSucceeded = true;
@@ -722,7 +707,7 @@ class CartNotifier extends ChangeNotifier {
         }
       }
     } catch (e) {
-      debugPrint('[CartNotifier] Debounced sync error for $key: $e');
+      _failedSyncs.add(key);
       _actionError = e.toString();
       _safeNotify();
     } finally {
@@ -731,14 +716,36 @@ class CartNotifier extends ChangeNotifier {
       if (_pendingQuantities.containsKey(key)) {
         final latestTarget = _pendingQuantities[key]!;
         if (latestTarget != targetQty) {
-          debugPrint('[CartNotifier._executeSync] Target changed during sync ($targetQty -> $latestTarget). Scheduling sync for new target.');
           _scheduleDebouncedSync(key);
         } else if (syncSucceeded) {
+          _failedSyncs.remove(key);
           _pendingQuantities.remove(key);
           _pendingFallbackItems.remove(key);
         } else {
-          _pendingQuantities.remove(key);
+          _failedSyncs.add(key);
         }
+      }
+    }
+  }
+
+  Future<void> flushPendingSyncs() async {
+    for (final timer in _debounceTimers.values) {
+      timer.cancel();
+    }
+    _debounceTimers.clear();
+
+    for (final key in List<String>.from(_pendingQuantities.keys)) {
+      while (_inFlightSyncs.contains(key) && !_disposed) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      if (_disposed) return;
+
+      if (_pendingQuantities.containsKey(key)) {
+        _debounceTimers.remove(key)?.cancel();
+        await _executeSync(key);
+      }
+      if (_failedSyncs.contains(key) || _pendingQuantities.containsKey(key)) {
+        throw NetworkFailure('Could not sync your cart. Please try again.');
       }
     }
   }
@@ -837,7 +844,7 @@ class CartNotifier extends ChangeNotifier {
   }
 
   /// 5. Clear entire cart
-  Future<void> clearAll() async {
+  Future<void> clearAll({bool clearRemote = true}) async {
     _clearEpoch++;
     _actionError = null;
     _allocatedStoreId = null;
@@ -852,8 +859,9 @@ class CartNotifier extends ChangeNotifier {
     _pendingQuantities.clear();
     _pendingFallbackItems.clear();
     _inFlightSyncs.clear();
+    _failedSyncs.clear();
 
-    if (ApiService.token != null && _repository != null) {
+    if (clearRemote && ApiService.token != null && _repository != null) {
       try {
         final cleared = await _repository.clearRemoteCart();
         if (cleared != null) {
@@ -885,9 +893,18 @@ class CartNotifier extends ChangeNotifier {
       if (ApiService.token != null && _repository != null) {
         final res = await _repository.allocateStoreRemote(addressId);
         if (res != null) {
-          _storeAllocationMessage = res['message'] as String? ?? 'Store allocated successfully within 4km';
-          if (res['cart'] is Map<String, dynamic>) {
-            final cart = CartModel.fromJson(res['cart'] as Map<String, dynamic>);
+          final data = res['data'] is Map<String, dynamic>
+              ? res['data'] as Map<String, dynamic>
+              : res;
+          if (res['success'] == false || data['success'] == false) {
+            throw ValidationFailure(
+              data['message'] as String? ?? res['message'] as String? ?? 'No pharmacy can serve this address.',
+            );
+          }
+          _storeAllocationMessage = data['message'] as String? ?? 'Store allocated successfully within 4km';
+          final rawCart = data['cart'] ?? res['cart'];
+          if (rawCart is Map<String, dynamic>) {
+            final cart = CartModel.fromJson(rawCart);
             _applyRemoteCart(cart);
             _allocatedStoreId = cart.allocatedStore;
           }
@@ -895,10 +912,9 @@ class CartNotifier extends ChangeNotifier {
           _safeNotify();
           return true;
         }
+        throw const NetworkFailure('We could not check delivery availability. Please try again.');
       }
-      _isStoreAllocating = false;
-      _safeNotify();
-      return true;
+      throw const AuthFailure('Please sign in to check delivery availability.');
     } catch (e) {
       _isStoreAllocating = false;
       _actionError = e.toString();
@@ -973,7 +989,6 @@ class CartNotifier extends ChangeNotifier {
         return false;
       } catch (e) {
         _actionError = e.toString();
-        debugPrint('[CartNotifier] attachPrescriptionRemote error: $e');
         // Rollback optimistic state so UI doesn't falsely show prescription as attached
         _localPrescriptionIds
           ..clear()
@@ -1015,7 +1030,6 @@ class CartNotifier extends ChangeNotifier {
         }
       } catch (e) {
         _actionError = e.toString();
-        debugPrint('[CartNotifier] removePrescriptionRemote error: $e');
         _safeNotify();
       }
     }
@@ -1090,6 +1104,14 @@ class CartNotifier extends ChangeNotifier {
     _safeNotify();
 
     try {
+      await flushPendingSyncs();
+      if (isLocked &&
+          _remainingHoldSeconds > 0 &&
+          _remoteCart?.deliveryAddress?.addressId == addressId) {
+        _isCheckingOut = false;
+        _safeNotify();
+        return _remoteCart;
+      }
       if (ApiService.token != null && _repository != null) {
         final lockedCart = await _repository.checkoutRemote(
           addressId: addressId,
@@ -1103,9 +1125,7 @@ class CartNotifier extends ChangeNotifier {
           return lockedCart;
         }
       }
-      _isCheckingOut = false;
-      _safeNotify();
-      return null;
+      throw NetworkFailure('We could not confirm your cart. Please try again.');
     } catch (e) {
       _isCheckingOut = false;
       _actionError = e.toString();
@@ -1118,7 +1138,6 @@ class CartNotifier extends ChangeNotifier {
 
   void add(CartItem item) {
     final key = item.id;
-    debugPrint('[CartNotifier.add] key=$key, item.name=${item.name}, item.medicineId=${item is CartLineItem ? item.medicineId : "N/A"}');
     if (item.name.isNotEmpty && _objectIdRegExp.hasMatch(key)) {
       _nameToObjectIdCache[item.name] = key;
     }
@@ -1129,7 +1148,6 @@ class CartNotifier extends ChangeNotifier {
     final newQty = (currentQty == 0 && item.quantity > 1)
         ? item.quantity.clamp(1, 50)
         : (currentQty + 1).clamp(1, 50);
-    debugPrint('[CartNotifier.add] currentQty=$currentQty, newQty=$newQty');
     _pendingQuantities[key] = newQty;
     _pendingFallbackItems[key] = item;
 

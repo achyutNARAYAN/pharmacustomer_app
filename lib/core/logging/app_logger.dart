@@ -13,11 +13,11 @@ class AppLogger {
   }
 
   void warning(String message, [Object? error, StackTrace? stackTrace]) {
-    debugPrint('[WARN] $message${error != null ? ' - Error: $error' : ''}');
+    debugPrint('[WARN] $message${error != null ? ' - ${error.runtimeType}' : ''}');
   }
 
   void error(String message, [Object? error, StackTrace? stackTrace]) {
-    debugPrint('[ERROR] $message${error != null ? ' - Error: $error' : ''}');
+    debugPrint('[ERROR] $message${error != null ? ' - ${error.runtimeType}' : ''}');
   }
 }
 

@@ -1,8 +1,6 @@
 import 'dart:convert';
-import 'dart:math';
 import '../../../core/errors/failures.dart';
 import '../../../core/logging/app_logger.dart';
-import '../../../core/models/cart_item.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../models/cart_snapshot.dart';
 
@@ -10,8 +8,6 @@ import '../../../core/services/api_service.dart';
 import '../models/cart_models.dart';
 
 class CartRepository {
-  static const String guestKey = 'cart.guest';
-
   final KeyValueStore store;
   final AppLogger? logger;
 
@@ -211,13 +207,10 @@ class CartRepository {
     }
   }
 
-  String keyFor(String? userId) {
-    if (userId == null || userId.isEmpty) return guestKey;
-    return 'cart.$userId';
-  }
+  String keyFor(String userId) => 'cart.$userId';
 
-  /// Hydrate cart for a user (or guest).
   Future<CartSnapshot> hydrate(String? userId) async {
+    if (userId == null || userId.isEmpty) return CartSnapshot.empty;
     final key = keyFor(userId);
     try {
       final raw = await store.read(key);
@@ -232,13 +225,14 @@ class CartRepository {
 
       return CartSnapshot.fromJson(data) ?? CartSnapshot.empty;
     } catch (e, st) {
-      logger?.error('Error hydrating cart for $key', e, st);
+      logger?.error('Error hydrating cart', e, st);
       return CartSnapshot.empty;
     }
   }
 
   /// Persist snapshot to storage.
   void schedulePersist(String? userId, CartSnapshot snapshot) {
+    if (userId == null || userId.isEmpty) return;
     final key = keyFor(userId);
     store.write(key, jsonEncode(snapshot.toJson()));
   }
@@ -247,59 +241,4 @@ class CartRepository {
     await store.remove(keyFor(userId));
   }
 
-  /// Merges guest cart into user cart on login and removes guest key.
-  Future<CartSnapshot> mergeGuestCart(String userId) async {
-    final guestSnapshot = await hydrate(null);
-    final userSnapshot = await hydrate(userId);
-
-    if (guestSnapshot.lines.isEmpty) {
-      await store.remove(guestKey);
-      return userSnapshot;
-    }
-
-    final mergedLines = _mergeMaxQuantity(
-      guestSnapshot.lines,
-      userSnapshot.lines,
-    );
-
-    final mergedRx = {...guestSnapshot.prescriptionIds, ...userSnapshot.prescriptionIds}.toList();
-
-    final mergedSnapshot = CartSnapshot(
-      lines: mergedLines,
-      prescriptionIds: mergedRx,
-      revision: userSnapshot.revision,
-      lastSyncedAt: userSnapshot.lastSyncedAt,
-    );
-
-    schedulePersist(userId, mergedSnapshot);
-    await store.remove(guestKey);
-    return mergedSnapshot;
-  }
-
-  static List<CartItem> _mergeMaxQuantity(
-    List<CartItem> localLines,
-    List<CartItem> serverLines, {
-    int maxQuantity = 10,
-  }) {
-    final Map<String, CartItem> merged = {};
-    for (final item in localLines) {
-      merged[item.id] = item;
-    }
-    for (final item in serverLines) {
-      if (merged.containsKey(item.id)) {
-        final existing = merged[item.id]!;
-        final newQty = min(max(existing.quantity, item.quantity), maxQuantity);
-        merged[item.id] = existing.copyWith(
-          quantity: newQty,
-          price: item.price,
-          requiresPrescription: item.requiresPrescription,
-        );
-      } else {
-        merged[item.id] = item.copyWith(
-          quantity: min(item.quantity, maxQuantity),
-        );
-      }
-    }
-    return merged.values.toList();
-  }
 }

@@ -23,7 +23,6 @@ class _PrescriptionUploadSheet extends StatefulWidget {
 
 class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
   static const int _maxFileSizeBytes = 10 * 1024 * 1024; // 10 MB
-  bool _consent = false;
   bool _picking = false;
 
   Future<void> _pick({bool pdf = false, bool camera = false}) async {
@@ -35,7 +34,11 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
         if (image != null) {
           final size = await image.length();
           if (!mounted) return;
-          final file = PlatformFile(name: image.name, path: image.path, size: size);
+          final file = PlatformFile(
+            name: image.name,
+            path: image.path,
+            size: size,
+          );
           if (file.size > _maxFileSizeBytes) {
             AppToast.error(context, 'Choose a file smaller than 10 MB.');
           } else {
@@ -161,25 +164,11 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
           ),
           const SizedBox(height: 20),
           _guidelines(),
-          const SizedBox(height: 16),
-          Material(
-            color: Colors.transparent,
-            child: CheckboxListTile(
-              value: _consent,
-              onChanged: (value) => setState(() => _consent = value ?? false),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text(
-                'I have a valid prescription for myself or a family member',
-                style: TextStyle(fontSize: 13, color: AppTheme.text),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: _consent && !_picking ? () => _pick() : null,
+              onPressed: _picking ? null : () => _pick(),
               icon: _picking
                   ? const SizedBox(
                       width: 18,

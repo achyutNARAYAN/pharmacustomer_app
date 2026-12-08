@@ -180,8 +180,7 @@ class OrdersRepository {
 
   // ── PhonePe v2 Payments & Idempotency Persistence ─────────────────────────
 
-  String _paymentAttemptsKeyFor(String? userId) =>
-      'payment_attempts.${(userId == null || userId.isEmpty) ? 'guest' : userId}';
+  String _paymentAttemptsKeyFor(String userId) => 'payment_attempts.$userId';
 
   Future<PaymentInitiateResult> initiatePayment({
     required String orderIdOrCode,
@@ -202,6 +201,7 @@ class OrdersRepository {
   }
 
   Future<Map<String, String>> _readPaymentAttempts(String? userId) async {
+    if (userId == null || userId.isEmpty) return {};
     try {
       final raw = await store.read(_paymentAttemptsKeyFor(userId));
       if (raw == null || raw.isEmpty) return {};
@@ -214,7 +214,7 @@ class OrdersRepository {
   }
 
   Future<String?> getSavedPaymentAttemptKey(String? userId, String orderKey) async {
-    if (orderKey.trim().isEmpty) return null;
+    if (userId == null || userId.isEmpty || orderKey.trim().isEmpty) return null;
     final map = await _readPaymentAttempts(userId);
     return map[orderKey.trim()];
   }
@@ -224,13 +224,14 @@ class OrdersRepository {
     String orderKey,
     String idempotencyKey,
   ) async {
-    if (orderKey.trim().isEmpty || idempotencyKey.trim().isEmpty) return;
+    if (userId == null || userId.isEmpty || orderKey.trim().isEmpty || idempotencyKey.trim().isEmpty) return;
     final map = await _readPaymentAttempts(userId);
     map[orderKey.trim()] = idempotencyKey.trim();
     await store.write(_paymentAttemptsKeyFor(userId), jsonEncode(map));
   }
 
   Future<void> clearPaymentAttemptKey(String? userId, List<String> orderKeys) async {
+    if (userId == null || userId.isEmpty) return;
     final cleanKeys = orderKeys.map((k) => k.trim()).where((k) => k.isNotEmpty).toList();
     if (cleanKeys.isEmpty) return;
     final map = await _readPaymentAttempts(userId);

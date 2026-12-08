@@ -28,10 +28,19 @@ class _AddressState extends State<Address> {
   void initState() {
     super.initState();
     _populateInitialAddresses();
-    _loadRemoteAddresses();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadRemoteAddresses();
+    });
   }
 
   void _populateInitialAddresses() {
+    try {
+      final provider = context.read<CustomerAddressProvider>();
+      if (provider.addresses.isNotEmpty) {
+        _setAddresses(provider.addresses, selectedId: provider.selectedAddress?.id);
+        return;
+      }
+    } catch (_) {}
     final cached = ApiService.cachedCustomerProfile;
     if (cached != null) {
       final cust = (cached['customer'] is Map ? cached['customer'] : cached) as Map<String, dynamic>;
@@ -55,20 +64,28 @@ class _AddressState extends State<Address> {
     }
   }
 
+  void _setAddresses(List<CustomerAddress> addresses, {String? selectedId}) {
+    if (addresses.isEmpty) return;
+    _addresses
+      ..clear()
+      ..addAll(addresses);
+    final selectedIdx = selectedId == null
+        ? -1
+        : _addresses.indexWhere((address) => address.id == selectedId);
+    final defaultIdx = _addresses.indexWhere((address) => address.isDefault);
+    _selected = selectedIdx != -1 ? selectedIdx : (defaultIdx == -1 ? 0 : defaultIdx);
+  }
+
   Future<void> _loadRemoteAddresses() async {
     try {
       if (ApiService.token != null) {
-        final profile = await ApiService.getCustomerProfile(ApiService.currentCustomerId);
-        if (profile != null) {
-          final cust = (profile['customer'] is Map ? profile['customer'] : profile) as Map<String, dynamic>;
-          if (cust['addresses'] is List) {
-            final remoteAddrs = cust['addresses'] as List;
-            if (remoteAddrs.isNotEmpty && mounted) {
-              setState(() {
-                _parseAndSetAddresses(remoteAddrs);
-              });
-            }
-          }
+        final provider = context.read<CustomerAddressProvider>();
+        await provider.ensureLoaded();
+        if (provider.addresses.isNotEmpty && mounted) {
+          setState(() => _setAddresses(
+                provider.addresses,
+                selectedId: provider.selectedAddress?.id,
+              ));
         }
       }
     } catch (_) {}
