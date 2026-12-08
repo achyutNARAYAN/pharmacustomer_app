@@ -22,6 +22,9 @@ class Medicine {
   final int? mrpPaise;
   final String? schedule;
   final String? imageUrl;
+  final bool isAvailable;
+  final int? stockQuantity;
+  final bool isActive;
 
   const Medicine({
     this.id,
@@ -45,7 +48,19 @@ class Medicine {
     this.mrpPaise,
     this.schedule,
     this.imageUrl,
+    this.isAvailable = true,
+    this.stockQuantity,
+    this.isActive = true,
   });
+
+  /// Canonical price in integer paise for exact filtering and sorting.
+  int get effectivePricePaise {
+    if (mrpPaise != null && mrpPaise! > 0) return mrpPaise!;
+    final cleaned = price.replaceAll('₹', '').replaceAll(',', '').trim();
+    final parsed = double.tryParse(cleaned);
+    if (parsed == null || parsed <= 0) return 0;
+    return (parsed * 100).round();
+  }
 
   factory Medicine.fromJson(Map<String, dynamic> json) {
     final mrpPaiseVal = (json['mrpPaise'] as num?)?.toInt() ?? 0;
@@ -76,6 +91,19 @@ class Medicine {
         json['image']?.toString() ??
         json['thumbnail']?.toString();
 
+    final parsedIsActive =
+        json['isActive'] is bool ? json['isActive'] as bool : true;
+    final parsedStockQty = (json['stockQuantity'] as num?)?.toInt() ??
+        (json['stock'] as num?)?.toInt();
+    final parsedInStock =
+        json['inStock'] is bool ? json['inStock'] as bool : null;
+    final parsedIsAvailable =
+        json['isAvailable'] is bool ? json['isAvailable'] as bool : null;
+    final effectiveAvailable = parsedIsActive &&
+        (parsedIsAvailable ?? true) &&
+        (parsedInStock ?? true) &&
+        (parsedStockQty == null || parsedStockQty > 0);
+
     return Medicine(
       id: parsedIdStr,
       medicineCode: parsedCode,
@@ -102,6 +130,9 @@ class Medicine {
         id: parsedIdStr,
         name: parsedName,
       ),
+      isAvailable: effectiveAvailable,
+      stockQuantity: parsedStockQty,
+      isActive: parsedIsActive,
     );
   }
 }

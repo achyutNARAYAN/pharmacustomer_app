@@ -14,6 +14,8 @@ import '../category/category_detail.dart';
 import '../medicine/medicine_detail.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../prescriptions/prescription_review.dart';
+import 'models/search_filter_state.dart';
+import 'widgets/search_filter_sheet.dart';
 
 class _HealthCategoryItem {
   final String label;
@@ -42,11 +44,11 @@ class _SearchState extends State<Search> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounceTimer;
   int _searchRequestId = 0;
-  bool _filterColdChain = false;
+  SearchFilterState _filterState = const SearchFilterState();
   List<Medicine> _liveMedicines = [];
   bool _isSearching = false;
   bool _searchFailed = false;
-  String _lastCompletedQuery = '';
+  String? _lastCompletedQuery;
 
   @override
   void initState() {
@@ -60,12 +62,22 @@ class _SearchState extends State<Search> {
     final trimmed = val.trim();
     if (trimmed.isEmpty) {
       _searchRequestId++;
-      setState(() {
-        _liveMedicines = [];
-        _isSearching = false;
-        _searchFailed = false;
-        _lastCompletedQuery = '';
-      });
+      if (_filterState.hasActiveFiltersOrSort) {
+        setState(() {
+          _liveMedicines = [];
+          _isSearching = true;
+          _searchFailed = false;
+          _lastCompletedQuery = null;
+        });
+        _fetchLiveMedicines('');
+      } else {
+        setState(() {
+          _liveMedicines = [];
+          _isSearching = false;
+          _searchFailed = false;
+          _lastCompletedQuery = null;
+        });
+      }
       return;
     }
     setState(() => _isSearching = true);
@@ -74,18 +86,13 @@ class _SearchState extends State<Search> {
     });
   }
 
-  void _selectTrendingQuery(String text) {
-    _debounceTimer?.cancel();
-    _searchController.text = text;
-    _fetchLiveMedicines(text.trim());
-  }
-
   Future<void> _fetchLiveMedicines(String query) async {
     final currentRequestId = ++_searchRequestId;
     setState(() => _isSearching = true);
     try {
       final items = await ApiService.searchMedicines(
         search: query.isNotEmpty ? query : null,
+        limit: 100,
       );
       if (mounted && currentRequestId == _searchRequestId) {
         setState(() {
@@ -105,6 +112,43 @@ class _SearchState extends State<Search> {
       if (mounted && currentRequestId == _searchRequestId) {
         setState(() => _isSearching = false);
       }
+    }
+  }
+
+  void _updateFilterState(SearchFilterState nextState) {
+    final query = _searchController.text.trim();
+    setState(() => _filterState = nextState);
+    if (query.isEmpty &&
+        nextState.hasActiveFiltersOrSort &&
+        _lastCompletedQuery != '' &&
+        !_isSearching) {
+      _fetchLiveMedicines('');
+    }
+  }
+
+  Future<void> _openFilterSheet() async {
+    final fallbackCategories = _healthCategories
+        .map((c) => c.categoryQuery)
+        .where((c) => c.toLowerCase() != 'all')
+        .toList();
+    final updated = await showSearchFilterSheet(
+      context,
+      initialState: _filterState,
+      medicines: _liveMedicines,
+      fallbackCategories: fallbackCategories,
+    );
+    if (updated != null && mounted) {
+      _updateFilterState(updated);
+    }
+  }
+
+  Future<void> _openSortSheet() async {
+    final selectedSort = await showSearchSortSheet(
+      context,
+      currentSort: _filterState.sortBy,
+    );
+    if (selectedSort != null && mounted) {
+      _updateFilterState(_filterState.copyWith(sortBy: selectedSort));
     }
   }
 
@@ -151,11 +195,13 @@ class _SearchState extends State<Search> {
               final trimmed = val.trim();
               if (trimmed.isNotEmpty) {
                 _fetchLiveMedicines(trimmed);
+              } else if (_filterState.hasActiveFiltersOrSort) {
+                _fetchLiveMedicines('');
               } else {
                 setState(() {
                   _liveMedicines = [];
                   _isSearching = false;
-                  _lastCompletedQuery = '';
+                  _lastCompletedQuery = null;
                   _searchFailed = false;
                 });
               }
@@ -180,13 +226,23 @@ class _SearchState extends State<Search> {
                       ),
                       onPressed: () {
                         _debounceTimer?.cancel();
-                        setState(() {
-                          _searchController.clear();
-                          _liveMedicines = [];
-                          _isSearching = false;
-                          _lastCompletedQuery = '';
-                          _searchFailed = false;
-                        });
+                        _searchController.clear();
+                        if (_filterState.hasActiveFiltersOrSort) {
+                          setState(() {
+                            _liveMedicines = [];
+                            _isSearching = true;
+                            _lastCompletedQuery = null;
+                            _searchFailed = false;
+                          });
+                          _fetchLiveMedicines('');
+                        } else {
+                          setState(() {
+                            _liveMedicines = [];
+                            _isSearching = false;
+                            _lastCompletedQuery = null;
+                            _searchFailed = false;
+                          });
+                        }
                       },
                     ),
                 ],
@@ -241,7 +297,7 @@ class _SearchState extends State<Search> {
   }
 
   Widget _buildBody(String query) {
-    if (query.isEmpty) {
+    if (query.isEmpty && !_filterState.hasActiveFiltersOrSort) {
       return _buildBrowseCategoriesView();
     }
     if (_isSearching || _lastCompletedQuery != query) {
@@ -251,9 +307,6 @@ class _SearchState extends State<Search> {
           child: CircularProgressIndicator(),
         ),
       );
-    }
-    if (_filterColdChain) {
-      return _buildNoFilterMatchView();
     }
     if (_searchFailed) {
       return Center(
@@ -279,7 +332,14 @@ class _SearchState extends State<Search> {
     if (_liveMedicines.isEmpty) {
       return _buildNotFoundView(query);
     }
-    return _buildSearchResultsView(query);
+    final filteredMedicines = applySearchFiltersAndSort(
+      _liveMedicines,
+      _filterState,
+    );
+    if (filteredMedicines.isEmpty) {
+      return _buildNoFilterMatchView(query);
+    }
+    return _buildSearchResultsView(query, filteredMedicines);
   }
 
   // ── Browse categories ─────────────────────────────────────────────────────
@@ -294,9 +354,14 @@ class _SearchState extends State<Search> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── 1. Blinkit Trending Searches Strip ─────────────────────────────
-            _buildTrendingSearchesStrip(),
-            const SizedBox(height: 22),
+            // ── 1. Quick Filter & Sort Strip ───────────────────────────────────
+            SearchFilterQuickBar(
+              state: _filterState,
+              onOpenFilterSheet: _openFilterSheet,
+              onOpenSortSheet: _openSortSheet,
+              onStateChanged: _updateFilterState,
+            ),
+            const SizedBox(height: 20),
 
             // ── 2. Shop by Health Concern Header ───────────────────────────────
             Row(
@@ -354,86 +419,6 @@ class _SearchState extends State<Search> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildTrendingSearchesStrip() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Row(
-          children: [
-            Icon(
-              Icons.local_fire_department_rounded,
-              color: Color(0xFFEA580C),
-              size: 16,
-            ),
-            SizedBox(width: 5),
-            Text(
-              'TRENDING SEARCHES',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF9A3412),
-                letterSpacing: 0.6,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            children: _trendingSearches.map((pill) {
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: InkWell(
-                  onTap: () => _selectTrendingQuery(pill),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.02),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.search_rounded,
-                          size: 13,
-                          color: AppTheme.mutedText,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          pill,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.text,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
     );
   }
 
@@ -532,19 +517,6 @@ class _SearchState extends State<Search> {
     );
   }
 
-  static const List<String> _trendingSearches = [
-    'Dolo 650',
-    'Pan D',
-    'Paracetamol',
-    'Volini Spray',
-    'Band-Aid',
-    'ORS Electral',
-    'Azithral 500',
-    'Strepsils',
-    'Cetirizine',
-    'Vicks Inhaler',
-  ];
-
   static const List<_HealthCategoryItem> _healthCategories = [
     _HealthCategoryItem(
       label: 'Fever & Pain Relief',
@@ -620,76 +592,63 @@ class _SearchState extends State<Search> {
     ),
   ];
 
-  Widget _buildSearchResultsView(String query) {
+  Widget _buildSearchResultsView(
+    String query,
+    List<Medicine> filteredMedicines,
+  ) {
+    final isFiltered =
+        _filterState.hasFilters &&
+        filteredMedicines.length != _liveMedicines.length;
+    final headerCountText = query.isEmpty
+        ? 'Showing ${filteredMedicines.length} medicines'
+        : (isFiltered
+              ? 'Showing ${filteredMedicines.length} of ${_liveMedicines.length} medicines for'
+              : 'Showing ${filteredMedicines.length} medicines for');
+
     return RefreshIndicator(
       onRefresh: () => _fetchLiveMedicines(query),
       color: AppTheme.primary,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Showing ${_liveMedicines.length} medicines for',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: AppTheme.text,
-                        ),
-                      ),
-                      Text(
-                        query,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          color: AppTheme.text,
-                        ),
-                      ),
-                      const Text(
-                        'Availability depends on your delivery location',
-                        style: TextStyle(color: Colors.grey, fontSize: 11),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                Text(
+                  headerCountText,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: AppTheme.text,
                   ),
                 ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      setState(() => _filterColdChain = !_filterColdChain),
-                  icon: const Icon(
-                    Icons.filter_list,
-                    size: 16,
-                    color: AppTheme.primary,
+                Text(
+                  query.isEmpty ? 'Filtered Catalogue' : query,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: AppTheme.text,
                   ),
-                  label: const Text(
-                    'Filters',
-                    style: TextStyle(color: AppTheme.primary, fontSize: 12),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    side: BorderSide(color: Colors.teal.shade200),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+                ),
+                const Text(
+                  'Availability depends on your delivery location',
+                  style: TextStyle(color: Colors.grey, fontSize: 11),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            SearchFilterQuickBar(
+              state: _filterState,
+              onOpenFilterSheet: _openFilterSheet,
+              onOpenSortSheet: _openSortSheet,
+              onStateChanged: _updateFilterState,
+            ),
             const SizedBox(height: 16),
-            ..._liveMedicines.map(
+            ...filteredMedicines.map(
               (med) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _buildMedicineCard(
@@ -757,31 +716,59 @@ class _SearchState extends State<Search> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: medicine.requiresPrescription
-                              ? Colors.red.shade50
-                              : Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          medicine.badge.isNotEmpty
-                              ? medicine.badge
-                              : (medicine.requiresPrescription
-                                    ? 'Rx Required'
-                                    : 'OTC'),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: medicine.requiresPrescription
-                                ? Colors.red.shade700
-                                : Colors.green.shade700,
-                            fontWeight: FontWeight.bold,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: medicine.requiresPrescription
+                                  ? Colors.red.shade50
+                                  : Colors.green.shade50,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              medicine.badge.isNotEmpty
+                                  ? medicine.badge
+                                  : (medicine.requiresPrescription
+                                        ? 'Rx Required'
+                                        : 'OTC'),
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: medicine.requiresPrescription
+                                    ? Colors.red.shade700
+                                    : Colors.green.shade700,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
-                        ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: medicine.isAvailable
+                                  ? AppTheme.successBg
+                                  : AppTheme.mutedBg,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              medicine.isAvailable ? 'In Stock' : 'Out of Stock',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: medicine.isAvailable
+                                    ? AppTheme.successText
+                                    : AppTheme.mutedText,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -847,29 +834,38 @@ class _SearchState extends State<Search> {
                   ],
                 ),
                 ElevatedButton(
-                  onPressed: () => context.read<CartNotifier>().add(
-                    CartItem(
-                      id:
-                          medicine.id ??
-                          medicine.medicineCode ??
-                          'search_${medicine.name}',
-                      name: medicine.name,
-                      pack: medicine.tag ?? '1 Unit',
-                      price: parsedPrice,
-                    ),
-                  ),
+                  onPressed: medicine.isAvailable
+                      ? () => context.read<CartNotifier>().add(
+                          CartItem(
+                            id:
+                                medicine.id ??
+                                medicine.medicineCode ??
+                                'search_${medicine.name}',
+                            name: medicine.name,
+                            pack: medicine.tag ?? '1 Unit',
+                            price: parsedPrice,
+                            requiresPrescription: medicine.requiresPrescription,
+                          ),
+                        )
+                      : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal.shade50,
-                    foregroundColor: AppTheme.primary,
+                    backgroundColor: medicine.isAvailable
+                        ? Colors.teal.shade50
+                        : AppTheme.mutedBg,
+                    foregroundColor: medicine.isAvailable
+                        ? AppTheme.primary
+                        : AppTheme.mutedText,
+                    disabledBackgroundColor: AppTheme.mutedBg,
+                    disabledForegroundColor: AppTheme.mutedText,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
                     minimumSize: const Size(80, 36),
                   ),
-                  child: const Text(
-                    '+ Add',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  child: Text(
+                    medicine.isAvailable ? '+ Add' : 'Out of Stock',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -1023,72 +1019,66 @@ class _SearchState extends State<Search> {
 
   // ── No filter match ───────────────────────────────────────────────────────
 
-  Widget _buildNoFilterMatchView() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              FilterChip(
-                label: const Text('Filters 3'),
-                selected: true,
-                onSelected: (_) {},
-                backgroundColor: Colors.teal.shade50,
-              ),
-              const SizedBox(width: 8),
-              FilterChip(
-                label: const Text('Cold-Chain (2°C-8°C) ✕'),
-                selected: true,
-                onSelected: (_) => setState(() => _filterColdChain = false),
-                backgroundColor: AppTheme.primary,
-                labelStyle: const TextStyle(color: Colors.white),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
+  Widget _buildNoFilterMatchView(String query) {
+    return RefreshIndicator(
+      onRefresh: () => _fetchLiveMedicines(query),
+      color: AppTheme.primary,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SearchFilterQuickBar(
+              state: _filterState,
+              onOpenFilterSheet: _openFilterSheet,
+              onOpenSortSheet: _openSortSheet,
+              onStateChanged: _updateFilterState,
             ),
-            child: const Column(
-              children: [
-                Icon(Icons.filter_alt_off, size: 48, color: AppTheme.primary),
-                SizedBox(height: 12),
-                Text(
-                  'No Medicines Match These Exact Filters',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AppTheme.text,
+            const SizedBox(height: 24),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Column(
+                children: [
+                  Icon(Icons.filter_alt_off, size: 48, color: AppTheme.primary),
+                  SizedBox(height: 12),
+                  Text(
+                    'No Medicines Match These Exact Filters',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AppTheme.text,
+                    ),
                   ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Try clearing the filters or searching by a different generic molecule.',
-                  style: TextStyle(color: Colors.grey, fontSize: 12),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => setState(() => _filterColdChain = false),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Reset All Filters'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 46),
+                  SizedBox(height: 6),
+                  Text(
+                    'Try clearing one or more filters or searching by a different generic molecule.',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _updateFilterState(_filterState.resetAll()),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reset All Filters'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 46),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
