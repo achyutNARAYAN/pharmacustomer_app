@@ -6,7 +6,6 @@ import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
-import '../../core/utils/pincode_validator.dart';
 import '../../core/widgets/app_toast.dart';
 import '../profile/providers/customer_address_provider.dart';
 import '../prescriptions/providers/prescription_provider.dart';
@@ -46,7 +45,6 @@ class _OrderReviewState extends State<OrderReview> {
   Future<void> _handlePay({
     required CartNotifier cart,
     required bool isServiceable,
-    required String? pinCode,
     required String? activeAddressId,
   }) async {
     if (_isSubmitting) return;
@@ -76,8 +74,8 @@ class _OrderReviewState extends State<OrderReview> {
             ],
           ),
           content: Text(
-            'Delivery is not available for PIN code ${pinCode ?? "selected"}. '
-            'Choose another saved address or add a different delivery address.',
+            'Delivery availability has not been confirmed for this address. '
+            'Select it again to check nearby pharmacy availability.',
           ),
           actions: [
             TextButton(
@@ -263,17 +261,13 @@ class _OrderReviewState extends State<OrderReview> {
                     ? profile.address
                     : 'Primary Delivery Location'));
 
-    final pinCode =
-        activeAddress?.pinCode ??
-        (cart.isLocked ? cart.remoteCart?.deliveryAddress?.pincode : null) ??
-        RegExp(r'\b[1-9][0-9]{5}\b').firstMatch(deliveryAddress)?.group(0);
     final activeAddressId = lockedAddressId ?? activeAddress?.id;
     final hasAddress = activeAddressId?.trim().isNotEmpty == true;
-    final isServiceable = cart.isLocked && cart.remainingHoldSeconds > 0
-        ? hasAddress
-        : hasAddress &&
-              pinCode != null &&
-              PincodeValidator.isServiceable(pinCode);
+    final isServiceable = hasAddress &&
+        ((cart.isLocked && cart.remainingHoldSeconds > 0 &&
+                lockedAddressId == activeAddressId) ||
+            (activeAddressId != null &&
+                cart.isStoreAllocatedFor(activeAddressId)));
     final displayedAmount = cart.remoteCart != null
         ? cart.totalPayablePaise / 100.0
         : widget.amount;
@@ -485,7 +479,7 @@ class _OrderReviewState extends State<OrderReview> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'PIN code ${pinCode ?? ""} is currently unserviceable for delivery. Order placement is restricted.',
+                      'Delivery availability has not been confirmed for this address. Select it again to check nearby pharmacy availability.',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -659,7 +653,6 @@ class _OrderReviewState extends State<OrderReview> {
                 : () => _handlePay(
                     cart: cart,
                     isServiceable: isServiceable,
-                    pinCode: pinCode,
                     activeAddressId: activeAddressId,
                   ),
             icon: _isSubmitting
@@ -683,7 +676,7 @@ class _OrderReviewState extends State<OrderReview> {
                   ? 'Pay  $displayedAmountLabel'
                   : (activeAddress == null
                         ? 'Choose Delivery Address'
-                        : 'Address Unserviceable'),
+                        : 'Check Delivery Availability'),
             ),
             style: _isSubmitting
                 ? ElevatedButton.styleFrom(

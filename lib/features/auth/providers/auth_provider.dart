@@ -82,6 +82,7 @@ class AuthProvider extends ChangeNotifier {
     final uid = _session?.userId;
     ApiService.setToken(null);
     ApiService.setCustomerId(null);
+    ApiService.clearCachedCustomerProfile();
     if (uid != null) {
       await onWipeUser?.call(uid);
     }

@@ -91,6 +91,8 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
       if (!mounted) return;
       if (saved != null) {
         AppToast.success(context, '${saved.typeKey} address added successfully!');
+      } else {
+        AppToast.error(context, provider.error ?? 'Failed to save address. Please try again.');
       }
     }
   }
@@ -109,6 +111,8 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
       if (!mounted) return;
       if (success) {
         AppToast.success(context, '${updated.typeKey} address updated successfully!');
+      } else {
+        AppToast.error(context, provider.error ?? 'Failed to update address. Please try again.');
       }
     }
   }
@@ -140,8 +144,18 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
       final provider = context.read<CustomerAddressProvider>();
       await provider.deleteAddress(address.id);
       if (!mounted) return;
-      AppToast.info(context, '${address.typeKey} address removed.');
+      if (provider.error != null) {
+        AppToast.error(context, provider.error!);
+      } else {
+        AppToast.info(context, '${address.typeKey} address removed.');
+      }
     }
+  }
+
+  Future<void> _setDefaultAddress(CustomerAddressProvider provider, String addressId) async {
+    await provider.setDefault(addressId);
+    if (!mounted || provider.error == null) return;
+    AppToast.error(context, provider.error!);
   }
 
   @override
@@ -255,7 +269,7 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
                         onTap: () => provider.selectAddress(address),
                         onEdit: () => _openEditAddress(address),
                         onDelete: () => _confirmDelete(address),
-                        onSetDefault: () => provider.setDefault(address.id),
+                        onSetDefault: () => _setDefaultAddress(provider, address.id),
                       ),
                     );
                   }),

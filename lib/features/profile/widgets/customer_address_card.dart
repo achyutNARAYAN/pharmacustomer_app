@@ -109,7 +109,7 @@ class CustomerAddressCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                isServiceable ? 'Serviceable' : 'Unserviceable',
+                                isServiceable ? 'PIN zone match' : 'PIN zone not listed',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,

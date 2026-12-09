@@ -41,6 +41,7 @@ class CartNotifier extends ChangeNotifier {
   String? _actionError;
   String? _storeAllocationMessage;
   String? _allocatedStoreId;
+  String? _allocatedAddressId;
 
   // 15-minute stock hold countdown timer
   Timer? _stockHoldTimer;
@@ -205,6 +206,8 @@ class CartNotifier extends ChangeNotifier {
 
   String? get couponCode => _remoteCart?.couponCode;
   String? get allocatedStore => _allocatedStoreId ?? _remoteCart?.allocatedStore;
+  bool isStoreAllocatedFor(String addressId) =>
+      addressId.isNotEmpty && _allocatedAddressId == addressId;
   String? get storeAllocationMessage => _storeAllocationMessage;
 
   bool get isStoreAllocating => _isStoreAllocating;
@@ -406,6 +409,13 @@ class CartNotifier extends ChangeNotifier {
 
     if (effectiveCart.allocatedStore != null && effectiveCart.allocatedStore!.isNotEmpty) {
       _allocatedStoreId = effectiveCart.allocatedStore;
+      final addressId = effectiveCart.deliveryAddress?.addressId;
+      if (addressId != null && addressId.isNotEmpty) {
+        _allocatedAddressId = addressId;
+      }
+    } else {
+      _allocatedStoreId = null;
+      _allocatedAddressId = null;
     }
 
     // Mirror to local cache for offline persistence
@@ -848,6 +858,7 @@ class CartNotifier extends ChangeNotifier {
     _clearEpoch++;
     _actionError = null;
     _allocatedStoreId = null;
+    _allocatedAddressId = null;
     _storeAllocationMessage = null;
     _stockHoldTimer?.cancel();
     _remainingHoldSeconds = 0;
@@ -887,6 +898,8 @@ class CartNotifier extends ChangeNotifier {
   Future<bool> allocateStore(String addressId) async {
     _isStoreAllocating = true;
     _actionError = null;
+    _allocatedStoreId = null;
+    _allocatedAddressId = null;
     _safeNotify();
 
     try {
@@ -902,11 +915,13 @@ class CartNotifier extends ChangeNotifier {
             );
           }
           _storeAllocationMessage = data['message'] as String? ?? 'Store allocated successfully within 4km';
+          _allocatedAddressId = addressId;
           final rawCart = data['cart'] ?? res['cart'];
           if (rawCart is Map<String, dynamic>) {
             final cart = CartModel.fromJson(rawCart);
             _applyRemoteCart(cart);
             _allocatedStoreId = cart.allocatedStore;
+            _allocatedAddressId = addressId;
           }
           _isStoreAllocating = false;
           _safeNotify();
@@ -917,6 +932,7 @@ class CartNotifier extends ChangeNotifier {
       throw const AuthFailure('Please sign in to check delivery availability.');
     } catch (e) {
       _isStoreAllocating = false;
+      _allocatedAddressId = null;
       _actionError = e.toString();
       _storeAllocationMessage = null;
       if (_actionError!.toLowerCase().contains('prescription')) {
@@ -1245,6 +1261,8 @@ class CartNotifier extends ChangeNotifier {
     _localItems.clear();
     _localPrescriptionIds.clear();
     _remoteCart = null;
+    _allocatedStoreId = null;
+    _allocatedAddressId = null;
     _summary = const CartSummary();
     _warnings = const [];
     _status = LoadStatus.ready;

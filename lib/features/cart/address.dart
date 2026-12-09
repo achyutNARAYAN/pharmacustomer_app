@@ -5,7 +5,6 @@ import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
-import '../../core/utils/pincode_validator.dart';
 import '../profile/models/customer_address.dart';
 import '../profile/widgets/add_edit_address_sheet.dart';
 import '../profile/providers/customer_address_provider.dart';
@@ -96,6 +95,8 @@ class _AddressState extends State<Address> {
 
   Future<void> _deleteAddress(int index) async {
     if (index >= _addresses.length) return;
+    final previousAddresses = List<AddressModel>.from(_addresses);
+    final previousSelected = _selected;
     final target = _addresses[index];
     final addrId = target.id;
 
@@ -107,9 +108,17 @@ class _AddressState extends State<Address> {
     });
 
     if (addrId.isNotEmpty && ApiService.token != null) {
-      try {
-        await ApiService.deleteAddress(ApiService.currentCustomerId, addrId);
-      } catch (_) {}
+      final provider = context.read<CustomerAddressProvider>();
+      await provider.deleteAddress(addrId);
+      if (provider.error != null && mounted) {
+        setState(() {
+          _addresses
+            ..clear()
+            ..addAll(previousAddresses);
+          _selected = previousSelected;
+        });
+        AppToast.error(context, provider.error!);
+      }
     }
   }
 
@@ -128,6 +137,8 @@ class _AddressState extends State<Address> {
     }
 
     final result = picked;
+    final oldAddresses = List<AddressModel>.from(_addresses);
+    final oldSelected = _selected;
 
     setState(() {
       if (index == null) {
@@ -139,73 +150,32 @@ class _AddressState extends State<Address> {
       }
     });
 
-    context.read<ProfileNotifier>().updateAddress(result.label, result.displayDetails);
-
-    // If adding a brand new address (index == null or no ID), persist via backend addAddress API
-    if (index == null || result.id.isEmpty) {
-      try {
-        if (ApiService.token != null) {
-          final res = await ApiService.addAddress(
-            ApiService.currentCustomerId,
-            label: result.label,
-            addressLine1: result.addressLine1,
-            addressLine2: result.addressLine2.isNotEmpty ? result.addressLine2 : null,
-            landmark: result.landmark.isNotEmpty ? result.landmark : null,
-            city: result.city,
-            state: result.state,
-            pincode: result.pincode,
-            contactName: result.contactName,
-            contactMobile: result.contactMobile,
-            latitude: result.latitude,
-            longitude: result.longitude,
-            isDefault: result.isDefault,
-          );
-          if (res is Map && res['_id'] != null && mounted) {
-            final newId = res['_id'] as String;
-            final idx = _addresses.indexOf(result);
-            if (idx >= 0) {
-              setState(() {
-                _addresses[idx] = result.copyWith(id: newId);
-              });
-            }
-          }
+    final provider = context.read<CustomerAddressProvider>();
+    try {
+      if (index == null || result.id.isEmpty) {
+        final saved = await provider.addAddress(result);
+        if (saved == null) throw Exception(provider.error ?? 'Failed to save address.');
+        final idx = _addresses.indexOf(result);
+        if (mounted && idx >= 0) {
+          setState(() => _addresses[idx] = saved);
         }
-      } catch (e) {
-        if (mounted) {
-          final err = e.toString().replaceAll('ValidationFailure: ', '').replaceAll('NetworkFailure: ', '');
-          AppToast.error(context, err);
-        }
+      } else {
+        final saved = await provider.updateAddress(result);
+        if (!saved) throw Exception(provider.error ?? 'Failed to update address.');
       }
-    } else {
-      // Editing existing address: call PATCH /customers/{customerId}/addresses/{addressId}
-      final addressId = result.id;
-      if (ApiService.token != null) {
-        try {
-          await ApiService.updateAddress(
-            ApiService.currentCustomerId,
-            addressId,
-            label: result.label,
-            addressLine1: result.addressLine1,
-            addressLine2: result.addressLine2.isNotEmpty ? result.addressLine2 : null,
-            landmark: result.landmark.isNotEmpty ? result.landmark : null,
-            city: result.city,
-            state: result.state,
-            pincode: result.pincode,
-            contactName: result.contactName,
-            contactMobile: result.contactMobile,
-            latitude: result.latitude,
-            longitude: result.longitude,
-            isDefault: result.isDefault,
-          );
-          if (mounted) {
-            AppToast.success(context, 'Address updated successfully.');
-          }
-        } catch (e) {
-          if (mounted) {
-            final err = e.toString().replaceAll('ValidationFailure: ', '').replaceAll('NetworkFailure: ', '');
-            AppToast.error(context, err);
-          }
-        }
+      if (!mounted) return;
+      context.read<ProfileNotifier>().updateAddress(result.label, result.displayDetails);
+      if (index != null) AppToast.success(context, 'Address updated successfully.');
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _addresses
+            ..clear()
+            ..addAll(oldAddresses);
+          _selected = oldSelected;
+        });
+        final err = e.toString().replaceAll('ValidationFailure: ', '').replaceAll('NetworkFailure: ', '').replaceAll('Exception: ', '');
+        AppToast.error(context, err);
       }
     }
   }
@@ -324,14 +294,6 @@ class _AddressState extends State<Address> {
                   : () async {
                       if (_addresses.isNotEmpty && _selected < _addresses.length) {
                         final sel = _addresses[_selected];
-                        if (sel.pincode.isNotEmpty && !PincodeValidator.isServiceable(sel.pincode)) {
-                          AppToast.error(
-                            context,
-                            'PIN code ${sel.pincode} is not serviceable for delivery. Please select or add a serviceable address.',
-                          );
-                          return;
-                        }
-
                         // 1. Update ProfileNotifier with chosen delivery address
                         context.read<ProfileNotifier>().setAddress(sel.displayDetails);
 
@@ -380,6 +342,9 @@ class _AddressState extends State<Address> {
                             AppToast.error(context, cart.actionError!);
                             return;
                           }
+                        } else if (ApiService.token != null) {
+                          AppToast.error(context, 'Save this address before checking delivery availability.');
+                          return;
                         }
                       }
                       if (!context.mounted) return;

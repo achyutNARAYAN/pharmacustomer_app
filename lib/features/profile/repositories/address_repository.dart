@@ -8,6 +8,7 @@ abstract interface class AddressRepository {
   Future<CustomerAddress> updateAddress(CustomerAddress address);
   Future<void> deleteAddress(String addressId);
   Future<void> setDefaultAddress(String addressId);
+  void resetForUser();
 }
 
 class ApiServiceAddressRepository implements AddressRepository {
@@ -35,6 +36,12 @@ class ApiServiceAddressRepository implements AddressRepository {
     }
   }
 
+  @override
+  void resetForUser() {
+    _cachedAddresses.clear();
+    _initFromCache();
+  }
+
   void _parseAndAppend(List<dynamic> remoteList) {
     for (final item in remoteList) {
       if (item is Map<String, dynamic>) {
@@ -54,18 +61,17 @@ class ApiServiceAddressRepository implements AddressRepository {
 
   @override
   Future<List<CustomerAddress>> getAddresses() async {
-    try {
-      final remoteList = await ApiService.getAddresses();
-      if (remoteList.isNotEmpty) {
-        _cachedAddresses.clear();
-        _parseAndAppend(remoteList);
-      }
-    } catch (_) {}
+    final remoteList = await ApiService.getAddresses();
+    if (remoteList.isNotEmpty) {
+      _cachedAddresses.clear();
+      _parseAndAppend(remoteList);
+    }
     return cachedAddresses;
   }
 
   @override
   Future<CustomerAddress> addAddress(CustomerAddress address) async {
+    final previousAddresses = List<CustomerAddress>.from(_cachedAddresses);
     var toAdd = address;
     if (toAdd.id.isEmpty) {
       toAdd = toAdd.copyWith(id: 'addr_${DateTime.now().millisecondsSinceEpoch}');
@@ -115,7 +121,10 @@ class ApiServiceAddressRepository implements AddressRepository {
         }
       }
     } catch (_) {
-      // Logged or handled without breaking local UX
+      _cachedAddresses
+        ..clear()
+        ..addAll(previousAddresses);
+      rethrow;
     }
 
     return toAdd;
@@ -124,6 +133,7 @@ class ApiServiceAddressRepository implements AddressRepository {
   @override
   Future<CustomerAddress> updateAddress(CustomerAddress address) async {
     final idx = _cachedAddresses.indexWhere((a) => a.id == address.id);
+    final previousAddresses = List<CustomerAddress>.from(_cachedAddresses);
     if (idx >= 0) {
       if (address.isDefault) {
         for (int i = 0; i < _cachedAddresses.length; i++) {
@@ -155,13 +165,19 @@ class ApiServiceAddressRepository implements AddressRepository {
           isDefault: address.isDefault,
         );
       }
-    } catch (_) {}
+    } catch (_) {
+      _cachedAddresses
+        ..clear()
+        ..addAll(previousAddresses);
+      rethrow;
+    }
 
     return address;
   }
 
   @override
   Future<void> deleteAddress(String addressId) async {
+    final previousAddresses = List<CustomerAddress>.from(_cachedAddresses);
     final wasDefault = _cachedAddresses.any((a) => a.id == addressId && a.isDefault);
     _cachedAddresses.removeWhere((a) => a.id == addressId);
 
@@ -173,11 +189,17 @@ class ApiServiceAddressRepository implements AddressRepository {
       if (ApiService.token != null && addressId.isNotEmpty && !addressId.startsWith('addr_')) {
         await ApiService.deleteAddress(ApiService.currentCustomerId, addressId);
       }
-    } catch (_) {}
+    } catch (_) {
+      _cachedAddresses
+        ..clear()
+        ..addAll(previousAddresses);
+      rethrow;
+    }
   }
 
   @override
   Future<void> setDefaultAddress(String addressId) async {
+    final previousAddresses = List<CustomerAddress>.from(_cachedAddresses);
     CustomerAddress? target;
     for (int i = 0; i < _cachedAddresses.length; i++) {
       final isMatch = _cachedAddresses[i].id == addressId;
@@ -194,7 +216,12 @@ class ApiServiceAddressRepository implements AddressRepository {
             isDefault: true,
           );
         }
-      } catch (_) {}
+      } catch (_) {
+        _cachedAddresses
+          ..clear()
+          ..addAll(previousAddresses);
+        rethrow;
+      }
     }
   }
 }

@@ -376,7 +376,7 @@ class _HomeState extends State<Home> {
             icon: Icons.healing,
             label: 'Fever & Pain',
             iconColor: Colors.red,
-            categoryName: 'Fever & Pain',
+            categoryName: 'Pain & Fever',
           ),
         ),
         SizedBox(width: 8),

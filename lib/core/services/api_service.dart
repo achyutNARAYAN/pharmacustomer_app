@@ -69,6 +69,11 @@ class ApiService {
     }
   }
 
+  static void clearCachedCustomerProfile() {
+    _cachedCustomerProfile = null;
+    _currentCustomerId = null;
+  }
+
   static String _resolveCustomerId(String? id) {
     final tokenBizId = _extractBusinessCustomerId();
     final cacheBizId = _cachedCustomerProfile?['customerId'] as String?;
@@ -156,6 +161,8 @@ class ApiService {
   static Future<Map<String, dynamic>> verifyOtp(String mobileNumber, String otp) async {
     final res = await post(ApiConstants.verifyOtp, body: {'mobileNumber': mobileNumber, 'otp': otp});
     if (res is Map<String, dynamic>) {
+      // Do not carry a previous account's profile into a successful OTP session.
+      clearCachedCustomerProfile();
       final tokenStr = res['token'] as String?;
       if (tokenStr != null && tokenStr.isNotEmpty) {
         setToken(tokenStr);
@@ -370,7 +377,9 @@ class ApiService {
   /// Delete saved delivery address
   static Future<dynamic> deleteAddress(String? customerId, String addressId) async {
     final targetId = _resolveCustomerId(customerId);
-    if (targetId.isEmpty) return null;
+    if (targetId.isEmpty) {
+      throw const ValidationFailure('Customer ID is required. Please ensure you are logged in.');
+    }
     return await delete(ApiConstants.customerAddressDetail(targetId, addressId));
   }
 

@@ -230,6 +230,14 @@ class ProfileNotifier extends ChangeNotifier {
     final nextId = userId ?? '';
     if (_userId == nextId) return;
     _userId = nextId;
+    name = '';
+    phoneNumber = '';
+    email = '';
+    address = '';
+    workAddress = '';
+    parentsAddress = '';
+    profileImagePath = null;
+    _status = LoadStatus.uninitialized;
 
     scheduleMicrotask(() async {
       if (_disposed) return;
@@ -249,6 +257,7 @@ class ProfileNotifier extends ChangeNotifier {
     workAddress = '';
     parentsAddress = '';
     profileImagePath = null;
+    _userId = '';
     _status = LoadStatus.ready;
     _safeNotify();
   }

@@ -396,8 +396,8 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
           Expanded(
             child: Text(
               serviceable
-                  ? 'Delivery available for this PIN code.'
-                  : 'Delivery is not available for this PIN code yet.',
+                  ? 'This PIN is in a listed delivery zone. Store availability is checked at checkout.'
+                  : 'This PIN is outside the listed zones. Store availability is checked at checkout.',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,

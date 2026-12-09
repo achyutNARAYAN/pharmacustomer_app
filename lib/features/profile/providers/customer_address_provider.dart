@@ -67,6 +67,10 @@ class CustomerAddressProvider extends ChangeNotifier {
     if (_userId == userId) return;
     _userId = userId;
     _lastFetchedAt = null;
+    repository.resetForUser();
+    _addresses = const [];
+    _selectedAddress = null;
+    _error = null;
     if (userId == null || userId.isEmpty) {
       _addresses = const [];
       _selectedAddress = null;
