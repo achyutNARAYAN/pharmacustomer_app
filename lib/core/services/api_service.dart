@@ -297,14 +297,19 @@ class ApiService {
     required String pincode,
     String? contactName,
     String? contactMobile,
-    required double longitude,
-    required double latitude,
+    double? longitude,
+    double? latitude,
     bool isDefault = false,
   }) async {
     final targetId = _resolveCustomerId(customerId);
     if (targetId.isEmpty) {
       throw const ValidationFailure('Customer ID is required. Please ensure you are logged in.');
     }
+    final hasCoords = latitude != null &&
+        longitude != null &&
+        latitude.isFinite &&
+        longitude.isFinite &&
+        !(latitude == 0 && longitude == 0);
     final body = {
       'label': label,
       'addressLine1': addressLine1,
@@ -316,11 +321,13 @@ class ApiService {
       'pincode': pincode,
       'contactName': contactName ?? 'Customer',
       'contactMobile': contactMobile ?? '',
-      'latitude': latitude,
-      'longitude': longitude,
-      'location': {
-        'type': 'Point',
-        'coordinates': [longitude, latitude],
+      if (hasCoords) ...{
+        'latitude': latitude,
+        'longitude': longitude,
+        'location': {
+          'type': 'Point',
+          'coordinates': [longitude, latitude],
+        },
       },
       'isDefault': isDefault,
     };

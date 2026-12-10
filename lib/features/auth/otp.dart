@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../core/errors/failures.dart';
 import '../../core/services/api_service.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/widgets/app_toast.dart';
@@ -29,6 +30,7 @@ class _OtpState extends State<Otp> {
   final TextEditingController _otpController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool hasError = false;
+  String? _errorMessage;
   bool _isVerifying = false;
   int _secondsLeft = 60;
   Timer? _timer;
@@ -67,13 +69,16 @@ class _OtpState extends State<Otp> {
           AppToast.success(context, 'New OTP sent to your number');
         } catch (e) {
           if (!mounted) return;
-          AppToast.error(context, e.toString().replaceAll('ValidationFailure: ', '').replaceAll('NetworkFailure: ', ''));
+          AppToast.error(context, _formatError(e));
         }
       }
     }
   }
 
+  String _formatError(Object e) => e is Failure ? e.message : e.toString();
+
   Future<void> _verifyOtp() async {
+    if (_isVerifying) return;
     final code = _otpController.text.trim();
     if (code.length != 6) return;
 
@@ -81,20 +86,16 @@ class _OtpState extends State<Otp> {
     setState(() {
       _isVerifying = true;
       hasError = false;
+      _errorMessage = null;
     });
 
     try {
       final res = await ApiService.verifyOtp(phone, code);
       if (!mounted) return;
-      
+
       final isNewUser = res['isNewUser'] as bool?;
       final isRegisteredFlag = res['isRegistered'] as bool?;
       final token = res['token'] as String? ?? '';
-      if (token.isEmpty) {
-        setState(() => hasError = true);
-        AppToast.error(context, 'Sign-in could not be completed. Please request a new OTP.');
-        return;
-      }
       final cust = res['customer'] as Map<String, dynamic>?;
       final rawCustId = cust?['customerId'] as String? ?? cust?['_id'] as String? ?? cust?['id'] as String? ?? 'u_customer';
       final customerId = rawCustId;
@@ -112,14 +113,29 @@ class _OtpState extends State<Otp> {
       final isRegistered = (isRegisteredFlag == true) ||
           (isNewUser == false) ||
           hasCompletedName;
+      final isConfirmedNewUser = (isNewUser == true) || (isRegisteredFlag == false);
 
-      final session = AuthSession(
-        accessToken: token,
-        refreshToken: token,
-        accessExpiresAt: DateTime.now().toUtc().add(const Duration(days: 30)),
-        userId: customerId,
-      );
-      await context.read<AuthProvider>().onOtpSuccess(session);
+      // Existing users must receive a session token; verified new users receive
+      // theirs after completing registration in ProfileSetup.
+      if (token.isEmpty && (isRegistered || !isConfirmedNewUser)) {
+        const msg = 'Sign-in could not be completed. Please request a new OTP.';
+        setState(() {
+          hasError = true;
+          _errorMessage = msg;
+        });
+        AppToast.error(context, msg);
+        return;
+      }
+
+      if (token.isNotEmpty) {
+        final session = AuthSession(
+          accessToken: token,
+          refreshToken: token,
+          accessExpiresAt: DateTime.now().toUtc().add(const Duration(days: 30)),
+          userId: customerId,
+        );
+        await context.read<AuthProvider>().onOtpSuccess(session);
+      }
 
       // Update ProfileNotifier with verified customer data
       if (mounted) {
@@ -144,7 +160,10 @@ class _OtpState extends State<Otp> {
         } else {
           profile.setPhone(phone);
         }
-        setState(() => hasError = false);
+        setState(() {
+          hasError = false;
+          _errorMessage = null;
+        });
 
         if (isRegistered) {
           Navigator.pushAndRemoveUntil(
@@ -158,7 +177,7 @@ class _OtpState extends State<Otp> {
             (route) => false,
           );
         } else {
-          Navigator.push(
+          Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (context) => ProfileSetup(phoneNumber: phone)),
           );
@@ -166,8 +185,12 @@ class _OtpState extends State<Otp> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => hasError = true);
-      AppToast.error(context, e.toString().replaceAll('ValidationFailure: ', '').replaceAll('NetworkFailure: ', ''));
+      final msg = _formatError(e);
+      setState(() {
+        hasError = true;
+        _errorMessage = msg;
+      });
+      AppToast.error(context, msg);
     } finally {
       if (mounted) setState(() => _isVerifying = false);
     }
@@ -285,7 +308,7 @@ class _OtpState extends State<Otp> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              'Invalid OTP. The code entered does not match.',
+                              _errorMessage ?? 'Invalid OTP. The code entered does not match.',
                               style: const TextStyle(color: AppTheme.error, fontSize: 12),
                               textAlign: TextAlign.center,
                             ),
@@ -321,11 +344,15 @@ class _OtpState extends State<Otp> {
                       child: TextField(
                         controller: _otpController,
                         focusNode: _focusNode,
+                        readOnly: _isVerifying,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
                         autofocus: true,
                         onChanged: (val) {
-                          setState(() => hasError = false);
+                          setState(() {
+                            hasError = false;
+                            _errorMessage = null;
+                          });
                           if (val.length == 6) _verifyOtp();
                         },
                       ),
@@ -342,6 +369,7 @@ class _OtpState extends State<Otp> {
                       onTap: () {
                         setState(() {
                           hasError = false;
+                          _errorMessage = null;
                           _otpController.clear();
                         });
                         _focusNode.requestFocus();

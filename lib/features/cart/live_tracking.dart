@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,7 +11,6 @@ import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
-import '../../core/utils/address_coordinate_resolver.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import '../orders/providers/orders_provider.dart';
 import '../profile/models/customer_address.dart';
@@ -151,8 +151,8 @@ class _LiveTrackingState extends State<LiveTracking> {
     if (activeAddress == null && cart.remoteCart?.deliveryAddress != null) {
       final snap = cart.remoteCart!.deliveryAddress!;
       final coords = snap.coordinates;
-      final lat = (coords != null && coords.length >= 2) ? coords[1] : 17.4156;
-      final lng = (coords != null && coords.length >= 2) ? coords[0] : 78.4351;
+      final lat = (coords != null && coords.length >= 2) ? coords[1] : null;
+      final lng = (coords != null && coords.length >= 2) ? coords[0] : null;
       activeAddress = CustomerAddress(
         id: snap.addressId ?? '',
         addressLine1: snap.pincode ?? '',
@@ -275,16 +275,30 @@ class _LiveTrackingState extends State<LiveTracking> {
 
     if (!mounted) return;
 
-    // Resolve true real-world coordinates for the delivery address (cached across silent polls)
-    final resolvedCoords = (!silent || _cachedResolvedCoords == null)
-        ? (_cachedResolvedCoords = await AddressCoordinateResolver.resolve(
-            addressText: fallbackAddressText ?? activeAddress?.displayDetails ?? '',
-            pinCode: activeAddress?.pinCode,
-            city: activeAddress?.city,
-            latitude: activeAddress?.latitude,
-            longitude: activeAddress?.longitude,
-          ))
-        : _cachedResolvedCoords!;
+    // Resolve real-world coordinates from the saved/selected address or device geocoding
+    if (!silent || _cachedResolvedCoords == null) {
+      if (activeAddress != null && activeAddress.hasCoordinates) {
+        _cachedResolvedCoords = LatLng(
+          activeAddress.latitude!,
+          activeAddress.longitude!,
+        );
+      } else {
+        final query = (fallbackAddressText ?? activeAddress?.displayDetails ?? '').trim();
+        if (query.isNotEmpty) {
+          try {
+            final locations = await locationFromAddress(query)
+                .timeout(const Duration(seconds: 3));
+            if (locations.isNotEmpty) {
+              _cachedResolvedCoords = LatLng(
+                locations.first.latitude,
+                locations.first.longitude,
+              );
+            }
+          } catch (_) {}
+        }
+      }
+    }
+    final resolvedCoords = _cachedResolvedCoords;
 
     backendData ??= fetchedOrder?.toJson();
     final cachedOtp = matchedCachedOrder?.deliveryOtp?.trim();
@@ -331,9 +345,12 @@ class _LiveTrackingState extends State<LiveTracking> {
 
     final points = _tracking!.routePoints.isNotEmpty
         ? _tracking!.routePoints
-        : _tracking!.hasLiveDriverLocation
-            ? [_tracking!.driverLocation, _tracking!.destinationLocation]
-            : [_tracking!.destinationLocation];
+        : <LatLng>[
+            if (_tracking!.hasLiveDriverLocation) _tracking!.driverLocation,
+            if (_tracking!.hasDestinationLocation) _tracking!.destinationLocation,
+          ];
+
+    if (points.isEmpty) return;
 
     if (points.length == 1) {
       _mapController!.animateCamera(
@@ -402,8 +419,12 @@ class _LiveTrackingState extends State<LiveTracking> {
               initialCameraPosition: CameraPosition(
                 target: tracking.hasLiveDriverLocation
                     ? tracking.driverLocation
-                    : tracking.destinationLocation,
-                zoom: 14.5,
+                    : (tracking.hasDestinationLocation
+                        ? tracking.destinationLocation
+                        : const LatLng(20.5937, 78.9629)),
+                zoom: (tracking.hasLiveDriverLocation || tracking.hasDestinationLocation)
+                    ? 14.5
+                    : 4.8,
               ),
               onMapCreated: (controller) {
                 _mapController = controller;
@@ -425,16 +446,16 @@ class _LiveTrackingState extends State<LiveTracking> {
                     }
                   : {},
               markers: {
-                // Destination Home Marker (Customer Address)
-                Marker(
-                  markerId: const MarkerId('destination'),
-                  position: destination,
-                  icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-                  infoWindow: InfoWindow(
-                    title: 'Approximate delivery area',
-                    snippet: tracking.destinationAddress,
+                if (tracking.hasDestinationLocation)
+                  Marker(
+                    markerId: const MarkerId('destination'),
+                    position: destination,
+                    icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+                    infoWindow: InfoWindow(
+                      title: 'Delivery location',
+                      snippet: tracking.destinationAddress,
+                    ),
                   ),
-                ),
                 if (tracking.hasLiveDriverLocation)
                   Marker(
                     markerId: const MarkerId('driver'),

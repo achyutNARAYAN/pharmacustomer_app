@@ -21,6 +21,7 @@ class DeliveryTrackingModel {
   final String driverPhone;
   final bool hasDriverAssigned;
   final bool hasLiveDriverLocation;
+  final bool hasDestinationLocation;
   final String handoverOtp;
   final int itemCount;
   final List<String> itemNames;
@@ -44,6 +45,7 @@ class DeliveryTrackingModel {
     required this.driverPhone,
     this.hasDriverAssigned = false,
     this.hasLiveDriverLocation = false,
+    this.hasDestinationLocation = false,
     required this.handoverOtp,
     required this.itemCount,
     required this.itemNames,
@@ -68,6 +70,7 @@ class DeliveryTrackingModel {
     String? driverPhone,
     bool? hasDriverAssigned,
     bool? hasLiveDriverLocation,
+    bool? hasDestinationLocation,
     String? handoverOtp,
     int? itemCount,
     List<String>? itemNames,
@@ -91,6 +94,7 @@ class DeliveryTrackingModel {
       driverPhone: driverPhone ?? this.driverPhone,
       hasDriverAssigned: hasDriverAssigned ?? this.hasDriverAssigned,
       hasLiveDriverLocation: hasLiveDriverLocation ?? this.hasLiveDriverLocation,
+      hasDestinationLocation: hasDestinationLocation ?? this.hasDestinationLocation,
       handoverOtp: handoverOtp ?? this.handoverOtp,
       itemCount: itemCount ?? this.itemCount,
       itemNames: itemNames ?? this.itemNames,
@@ -156,24 +160,18 @@ class DeliveryTrackingModel {
       _ => 'Processing order',
     };
 
-    // 3. Customer Destination Coordinates & Address
-    double destLat = destinationCoordinates?.latitude ?? 17.4411;
-    double destLng = destinationCoordinates?.longitude ?? 78.4608;
+    // 3. Customer Destination Coordinates & Address (no hardcoded fallback)
+    double? destLat = destinationCoordinates?.latitude;
+    double? destLng = destinationCoordinates?.longitude;
     String resolvedAddress = fallbackAddressText ?? 'Registered Delivery Location';
 
     if (customerAddress != null) {
       if (customerAddress.displayDetails.isNotEmpty) {
         resolvedAddress = customerAddress.displayDetails;
       }
-      if (destinationCoordinates == null) {
-        final isBangalore = customerAddress.latitude >= 12.7 &&
-            customerAddress.latitude <= 13.2 &&
-            customerAddress.longitude >= 77.4 &&
-            customerAddress.longitude <= 77.8;
-        if (!isBangalore) {
-          destLat = customerAddress.latitude;
-          destLng = customerAddress.longitude;
-        }
+      if ((destLat == null || destLng == null) && customerAddress.hasCoordinates) {
+        destLat = customerAddress.latitude!;
+        destLng = customerAddress.longitude!;
       }
     }
 
@@ -185,19 +183,15 @@ class DeliveryTrackingModel {
         if (loc['coordinates'] is List && (loc['coordinates'] as List).length >= 2) {
           final bLng = (loc['coordinates'][0] as num).toDouble();
           final bLat = (loc['coordinates'][1] as num).toDouble();
-          final isStaleBangalore =
-              bLat >= 12.7 && bLat <= 13.2 && bLng >= 77.4 && bLng <= 77.8;
-          if (!isStaleBangalore) {
+          if (!(bLat == 0 && bLng == 0)) {
             destLng = bLng;
             destLat = bLat;
           }
         }
-      } else if (destMap['lat'] != null && destMap['lng'] != null) {
+      } else if (destMap['lat'] is num && destMap['lng'] is num) {
         final bLat = (destMap['lat'] as num).toDouble();
         final bLng = (destMap['lng'] as num).toDouble();
-        final isStaleBangalore =
-            bLat >= 12.7 && bLat <= 13.2 && bLng >= 77.4 && bLng <= 77.8;
-        if (!isStaleBangalore) {
+        if (!(bLat == 0 && bLng == 0)) {
           destLat = bLat;
           destLng = bLng;
         }
@@ -206,13 +200,19 @@ class DeliveryTrackingModel {
         resolvedAddress = destMap['address'] as String;
       }
     }
-    final destination = LatLng(destLat, destLng);
+    final hasDestinationLocation =
+        destLat != null && destLng != null && !(destLat == 0 && destLng == 0);
+    final destination = hasDestinationLocation
+        ? LatLng(destLat, destLng)
+        : const LatLng(0, 0);
 
-    // 4. Pharmacy Hub resolution (located ~2 km from the customer destination)
+    // 4. Pharmacy Hub resolution
     String hubName = data['hubName'] as String? ??
         (data['hub'] is Map ? (data['hub'] as Map)['name'] as String? : null) ??
         'Pharmacy location';
-    LatLng hubLocation = LatLng(destLat + 0.015, destLng + 0.012);
+    LatLng hubLocation = hasDestinationLocation
+        ? LatLng(destLat + 0.015, destLng + 0.012)
+        : const LatLng(0, 0);
 
     if (data['hub'] is Map<String, dynamic>) {
       final hubMap = data['hub'] as Map<String, dynamic>;
@@ -221,8 +221,8 @@ class DeliveryTrackingModel {
         if (loc['coordinates'] is List && (loc['coordinates'] as List).length >= 2) {
           final hLng = (loc['coordinates'][0] as num).toDouble();
           final hLat = (loc['coordinates'][1] as num).toDouble();
-          // Ensure hub is within 25 km of customer destination
-          if ((hLat - destLat).abs() < 0.25 && (hLng - destLng).abs() < 0.25) {
+          if (!hasDestinationLocation ||
+              ((hLat - destLat).abs() < 0.25 && (hLng - destLng).abs() < 0.25)) {
             hubLocation = LatLng(hLat, hLng);
           }
         }
@@ -249,8 +249,8 @@ class DeliveryTrackingModel {
         if (loc['coordinates'] is List && (loc['coordinates'] as List).length >= 2) {
           final dLng = (loc['coordinates'][0] as num).toDouble();
           final dLat = (loc['coordinates'][1] as num).toDouble();
-          // Only accept backend driver coordinates if they are in the same city/region (within 25 km)
-          if ((dLat - destLat).abs() < 0.25 && (dLng - destLng).abs() < 0.25) {
+          if (!hasDestinationLocation ||
+              ((dLat - destLat).abs() < 0.25 && (dLng - destLng).abs() < 0.25)) {
             driverLocation = LatLng(dLat, dLng);
             hasLiveDriverLocation = true;
           }
@@ -335,6 +335,7 @@ class DeliveryTrackingModel {
       driverPhone: driverPhone,
       hasDriverAssigned: hasDriverAssigned,
       hasLiveDriverLocation: hasLiveDriverLocation,
+      hasDestinationLocation: hasDestinationLocation,
       handoverOtp: handoverOtp,
       itemCount: itemCount,
       itemNames: itemNames,

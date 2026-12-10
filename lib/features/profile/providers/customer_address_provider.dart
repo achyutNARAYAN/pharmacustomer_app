@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart';
-import '../../../core/utils/pincode_validator.dart';
 import '../models/customer_address.dart';
 import '../repositories/address_repository.dart';
 
-/// Provider managing customer delivery addresses and PIN code serviceability validation.
+/// Provider managing customer delivery addresses and order-placement readiness.
 class CustomerAddressProvider extends ChangeNotifier {
   final AddressRepository repository;
 
@@ -37,7 +36,7 @@ class CustomerAddressProvider extends ChangeNotifier {
   bool get isSelectedAddressServiceable {
     final addr = _selectedAddress ?? defaultAddress;
     if (addr == null) return false;
-    return addr.isServiceable;
+    return addr.hasValidPinCode && addr.hasCoordinates;
   }
 
   List<CustomerAddress> filterByType(AddressType? type) {
@@ -243,20 +242,21 @@ class CustomerAddressProvider extends ChangeNotifier {
     }
   }
 
-  /// Validates whether the address (or currently selected address) is eligible for order placement.
+  /// Validates whether the address (or currently selected address) has valid fields for order placement.
   /// Returns null if order placement is allowed, or a user-facing error message if blocked.
+  /// Actual store/area serviceability is verified live by the backend store-allocation API.
   String? validateForOrderPlacement([CustomerAddress? target]) {
     final address = target ?? _selectedAddress ?? defaultAddress;
     if (address == null) {
       return 'Please add or select a delivery address to place your order.';
     }
 
-    if (!PincodeValidator.isValidFormat(address.pinCode)) {
+    if (!CustomerAddress.isValidPinFormat(address.pinCode)) {
       return 'Selected delivery address has an invalid PIN code (${address.pinCode}). Please update with a valid 6-digit PIN code.';
     }
 
-    if (!address.isServiceable) {
-      return 'Delivery is currently not available for PIN code ${address.pinCode}. Please select or add an address in a serviceable area to place your order.';
+    if (!address.hasCoordinates) {
+      return 'Selected delivery address is missing a map pin. Please edit the address and pin your location on the map.';
     }
 
     return null;

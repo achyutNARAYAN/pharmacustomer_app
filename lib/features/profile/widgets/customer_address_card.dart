@@ -24,7 +24,7 @@ class CustomerAddressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isServiceable = address.isServiceable;
+    final hasPin = address.hasCoordinates;
 
     return Material(
       color: Colors.white,
@@ -88,14 +88,14 @@ class CustomerAddressCard extends StatelessWidget {
                           ),
                         ),
 
-                        // Serviceability Pill
+                        // Coordinates Pin Status Pill
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isServiceable ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+                            color: hasPin ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: isServiceable ? const Color(0xFFA5D6A7) : const Color(0xFFEF9A9A),
+                              color: hasPin ? const Color(0xFFA5D6A7) : const Color(0xFFFFCC80),
                               width: 0.8,
                             ),
                           ),
@@ -103,17 +103,17 @@ class CustomerAddressCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                isServiceable ? Icons.check_circle_outline : Icons.cancel_outlined,
+                                hasPin ? Icons.my_location_rounded : Icons.location_off_outlined,
                                 size: 13,
-                                color: isServiceable ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
+                                color: hasPin ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                isServiceable ? 'PIN zone match' : 'PIN zone not listed',
+                                hasPin ? 'Location pinned' : 'Pin missing',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: isServiceable ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
+                                  color: hasPin ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
                                 ),
                               ),
                             ],

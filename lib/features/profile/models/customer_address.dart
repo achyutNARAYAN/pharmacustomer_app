@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../core/utils/pincode_validator.dart';
 
 /// Supported types of customer delivery addresses.
 enum AddressType {
@@ -53,8 +52,8 @@ class CustomerAddress {
   final String contactMobile;
   final AddressType addressType;
   final bool isDefault;
-  final double latitude;
-  final double longitude;
+  final double? latitude;
+  final double? longitude;
   final String eta;
 
   const CustomerAddress({
@@ -69,13 +68,31 @@ class CustomerAddress {
     required this.contactMobile,
     this.addressType = AddressType.home,
     this.isDefault = false,
-    this.latitude = 17.4411,
-    this.longitude = 78.4608,
+    this.latitude,
+    this.longitude,
     this.eta = 'Delivery estimate shown at checkout',
   });
 
-  /// Validates whether this address's PIN code is serviceable by the dark store/delivery network.
-  bool get isServiceable => PincodeValidator.isServiceable(pinCode);
+  /// Whether this address carries valid non-zero geographical coordinates.
+  bool get hasCoordinates =>
+      latitude != null &&
+      longitude != null &&
+      latitude!.isFinite &&
+      longitude!.isFinite &&
+      latitude! >= -90 &&
+      latitude! <= 90 &&
+      longitude! >= -180 &&
+      longitude! <= 180 &&
+      !(latitude == 0 && longitude == 0);
+
+  /// Pure format check for Indian 6-digit postal PIN codes (no hardcoded zone list).
+  static bool isValidPinFormat(String? pinCode) {
+    if (pinCode == null) return false;
+    return RegExp(r'^[1-9][0-9]{5}$').hasMatch(pinCode.trim());
+  }
+
+  /// Whether this address has a valid 6-digit PIN code format.
+  bool get hasValidPinCode => isValidPinFormat(pinCode);
 
   /// String representation of the address type ('HOME', 'WORK', 'OTHER').
   String get typeKey => addressType.key;
@@ -170,11 +187,13 @@ class CustomerAddress {
       'contactName': contactName,
       'contactMobile': contactMobile,
       'isDefault': isDefault,
-      'latitude': latitude,
-      'longitude': longitude,
-      'location': {
-        'type': 'Point',
-        'coordinates': [longitude, latitude],
+      if (hasCoordinates) ...{
+        'latitude': latitude,
+        'longitude': longitude,
+        'location': {
+          'type': 'Point',
+          'coordinates': [longitude, latitude],
+        },
       },
       'eta': eta,
     };
@@ -196,31 +215,32 @@ class CustomerAddress {
         json['postalCode'] as String? ??
         '';
 
-    double lat = 17.4411;
-    double lng = 78.4608;
-    final isHyd = pin.startsWith('50') ||
-        (json['city'] as String? ?? '').toLowerCase().contains('hyder') ||
-        (json['state'] as String? ?? '').toLowerCase().contains('tg') ||
-        (json['state'] as String? ?? '').toLowerCase().contains('telangana');
+    double? lat;
+    double? lng;
+
+    bool isValidCoordPair(double candidateLat, double candidateLng) =>
+        candidateLat.isFinite &&
+        candidateLng.isFinite &&
+        candidateLat >= -90 &&
+        candidateLat <= 90 &&
+        candidateLng >= -180 &&
+        candidateLng <= 180 &&
+        !(candidateLat == 0 && candidateLng == 0);
 
     if (json['location'] is Map && json['location']['coordinates'] is List) {
       final coords = json['location']['coordinates'] as List;
-      if (coords.length >= 2) {
+      if (coords.length >= 2 && coords[0] is num && coords[1] is num) {
         final rawLng = (coords[0] as num).toDouble();
         final rawLat = (coords[1] as num).toDouble();
-        final isBangalore =
-            rawLat >= 12.7 && rawLat <= 13.2 && rawLng >= 77.4 && rawLng <= 77.8;
-        if (!isBangalore || !isHyd) {
+        if (isValidCoordPair(rawLat, rawLng)) {
           lat = rawLat;
           lng = rawLng;
         }
       }
-    } else if (json['latitude'] != null && json['longitude'] != null) {
+    } else if (json['latitude'] is num && json['longitude'] is num) {
       final rawLat = (json['latitude'] as num).toDouble();
       final rawLng = (json['longitude'] as num).toDouble();
-      final isBangalore =
-          rawLat >= 12.7 && rawLat <= 13.2 && rawLng >= 77.4 && rawLng <= 77.8;
-      if (!isBangalore || !isHyd) {
+      if (isValidCoordPair(rawLat, rawLng)) {
         lat = rawLat;
         lng = rawLng;
       }
@@ -259,7 +279,9 @@ class CustomerAddress {
           contactName == other.contactName &&
           contactMobile == other.contactMobile &&
           addressType == other.addressType &&
-          isDefault == other.isDefault;
+          isDefault == other.isDefault &&
+          latitude == other.latitude &&
+          longitude == other.longitude;
 
   @override
   int get hashCode =>
@@ -273,7 +295,9 @@ class CustomerAddress {
       contactName.hashCode ^
       contactMobile.hashCode ^
       addressType.hashCode ^
-      isDefault.hashCode;
+      isDefault.hashCode ^
+      latitude.hashCode ^
+      longitude.hashCode;
 }
 
 /// Backward compatibility alias for CustomerAddress in legacy cart screens.
