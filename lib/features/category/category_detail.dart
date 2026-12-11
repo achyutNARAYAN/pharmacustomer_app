@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/models/medicine_model.dart';
 import '../../core/services/api_service.dart';
+import '../../core/services/medicine_catalog_service.dart';
 import '../medicine/medicine_detail.dart';
 import 'widgets/medicine_list_card.dart';
 
@@ -23,10 +24,6 @@ class _CategoryDetailState extends State<CategoryDetail>
   bool _loadFailed = false;
 
   static const List<String> _tabs = ['All', 'OTC', 'Prescription (Rx)'];
-  static const Map<String, List<String>> _categoryAliases = {
-    'pain & fever': ['Pain & Fever', 'Fever & Pain'],
-    'fever & pain': ['Pain & Fever', 'Fever & Pain'],
-  };
 
   @override
   void initState() {
@@ -49,51 +46,32 @@ class _CategoryDetailState extends State<CategoryDetail>
     try {
       final queryCat = widget.categoryName.toLowerCase().trim();
       final isAll = queryCat == 'all';
-      final queries = _categoryAliases[queryCat] ?? [widget.categoryName];
-      List<Map<String, dynamic>> items = [];
-      if (!isAll) {
-        final responses = await Future.wait(
-          queries.map(
-            (cat) => ApiService.searchMedicines(category: cat, limit: 50),
-          ),
-        );
-        final seenIds = <String>{};
-        for (final list in responses) {
-          for (final item in list) {
-            final key = (item['_id'] ?? item['id'] ?? item['name'] ?? '')
-                .toString();
-            if (key.isEmpty || seenIds.add(key)) {
-              items.add(item);
-            }
-          }
-        }
-      }
 
-      if (items.isEmpty) {
-        final allItems = await ApiService.searchMedicines(limit: 50);
-        if (isAll) {
-          items = allItems;
+      List<Medicine> resolved = [];
+      if (isAll) {
+        resolved = await MedicineCatalogService.getAllMedicines();
+      } else {
+        final rawItems = await ApiService.searchMedicines(
+          category: widget.categoryName,
+          limit: 50,
+        );
+        if (rawItems.isNotEmpty) {
+          resolved = rawItems.map((m) => Medicine.fromJson(m)).toList();
         } else {
-          final needles = queries.map((q) => q.toLowerCase().trim()).toList();
-          items = allItems.where((m) {
-            final cat = (m['category'] ?? '').toString().toLowerCase().trim();
-            final subCat = (m['subCategory'] ?? '')
-                .toString()
-                .toLowerCase()
-                .trim();
-            return needles.any(
-              (needle) =>
-                  (cat.isNotEmpty &&
-                      (cat.contains(needle) || needle.contains(cat))) ||
-                  (subCat.isNotEmpty && subCat.contains(needle)),
-            );
+          final allMedicines = await MedicineCatalogService.getAllMedicines();
+          resolved = allMedicines.where((m) {
+            final cat = (m.category ?? '').toLowerCase().trim();
+            final subCat = (m.subCategory ?? '').toLowerCase().trim();
+            return (cat.isNotEmpty &&
+                    (cat.contains(queryCat) || queryCat.contains(cat))) ||
+                (subCat.isNotEmpty && subCat.contains(queryCat));
           }).toList();
         }
       }
 
       if (mounted) {
         setState(() {
-          _medicines = items.map((m) => Medicine.fromJson(m)).toList();
+          _medicines = resolved;
         });
       }
     } catch (_) {

@@ -6,6 +6,7 @@ import '../../core/providers/load_status.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/medicine_image.dart';
 import 'models/cart_models.dart';
 import '../prescriptions/providers/prescription_provider.dart';
 import '../prescriptions/repositories/prescription_repository.dart';
@@ -15,6 +16,7 @@ import '../prescriptions/prescription_review.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../profile/providers/patient_profiles_provider.dart';
 import '../profile/models/patient_profile.dart';
+import '../profile/widgets/add_edit_patient_sheet.dart';
 import 'address.dart';
 import 'payment.dart';
 import 'coupon_offers.dart';
@@ -31,9 +33,6 @@ class Cart extends StatelessWidget {
     final profile = context.watch<ProfileNotifier?>();
 
     final hasValidAddress = (profile?.address.isNotEmpty ?? false) && profile!.address != 'Set delivery location';
-    final addressText = hasValidAddress
-        ? 'Deliver to ${profile.address.split(',').first.trim()}…'
-        : 'Deliver to primary address…';
 
     final freeDeliveryThresholdPaise = 50000; // ₹500.00
     final currentPaise = cart.itemsTotalPaise;
@@ -63,13 +62,19 @@ class Cart extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: Text('Shopping Cart (${cart.totalCount} items)'),
+        backgroundColor: AppTheme.background,
+        elevation: 0,
+        centerTitle: true,
+        title: Text(
+          'Your Cart (${cart.totalCount})',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
         actions: [
           if (cart.items.isNotEmpty)
             IconButton(
               tooltip: 'Clear Cart',
               onPressed: cart.isLocked ? null : () => _confirmClearCart(context, cart),
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(Icons.delete_outline_rounded),
             ),
         ],
       ),
@@ -84,7 +89,7 @@ class Cart extends StatelessWidget {
               : RefreshIndicator(
                   onRefresh: () => cart.refresh(),
                   child: ListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     children: [
                       if (cart.isLocked) ...[
                         Container(
@@ -103,32 +108,24 @@ class Cart extends StatelessWidget {
                           ),
                         ),
                       ],
-                      // 1. Delivery Address Bar
-                      Card(
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: AppTheme.surfaceLow,
-                            child: Icon(Icons.bolt, color: AppTheme.primary),
-                          ),
-                          title: const Text(
-                            'EXPRESS 22-MIN DELIVERY',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.primary,
-                            ),
-                          ),
-                          subtitle: Text(addressText),
-                          trailing: TextButton(
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const Address(),
-                              ),
-                            ),
-                            child: const Text('Change'),
+
+                      // 1. Unified Delivery Address + Ordering For Context Card
+                      _DeliveryContextCard(
+                        addressText: hasValidAddress
+                            ? profile.address
+                            : 'Select delivery address',
+                        selectedPatient: cart.selectedPatient,
+                        fallbackSelfName: (profile?.name.isNotEmpty ?? false)
+                            ? profile!.name
+                            : 'Self',
+                        isLocked: cart.isLocked,
+                        onChangeAddress: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const Address(),
                           ),
                         ),
+                        onChangePatient: () => _openPatientPicker(context, cart),
                       ),
                       const SizedBox(height: 12),
 
@@ -147,23 +144,77 @@ class Cart extends StatelessWidget {
                         const SizedBox(height: 12),
                       ],
 
-                      // 4. Cart Items Section Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Prescription Items',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                      // 4. Unified Medicines Card
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFDCECF0)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.025),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'Review Items',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.text,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.surfaceLow,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      '${cart.totalCount} ${cart.totalCount == 1 ? 'item' : 'items'}',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.primaryDark,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Divider(height: 1, color: Color(0xFFEDF5F7)),
+                            for (var i = 0; i < cart.items.length; i++) ...[
+                              _CartItemTile(
+                                item: cart.items[i],
+                                isLocked: cart.isLocked,
+                              ),
+                              if (i < cart.items.length - 1)
+                                const Divider(
+                                  height: 1,
+                                  indent: 16,
+                                  endIndent: 16,
+                                  color: Color(0xFFEDF5F7),
+                                ),
+                            ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
 
-                      // 5. Line Items List
-                      ...cart.items.map((item) => _CartItemTile(item: item, isLocked: cart.isLocked)),
-                      const SizedBox(height: 14),
-
-                      // 6. Schedule H Prescription Compliance Card
+                      // 5. Schedule H Prescription Compliance Card
                       _PrescriptionComplianceCard(
                         requiresPrescription: requiresRx,
                         hasPrescriptionAttached: hasRxAttached,
@@ -180,9 +231,9 @@ class Cart extends StatelessWidget {
                           }
                         },
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
 
-                      // 7. Applied Coupon / Promo Bar
+                      // 6. Applied Coupon / Promo Bar
                       _CouponPromoCard(
                         appliedCoupon: cart.couponCode,
                         discountPaise: cart.discountPaise,
@@ -199,162 +250,200 @@ class Cart extends StatelessWidget {
                         ),
                         onRemoveCoupon: () => cart.removeCouponCode(),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
-                      // 8. Authoritative FinTech Bill Summary (in Paise)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Bill Summary',
-                                    style: Theme.of(context).textTheme.titleMedium,
+                      // 7. Authoritative FinTech Bill Summary (in Paise)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFDCECF0)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.025),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Bill Details',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.text,
                                   ),
-                                  Text(
-                                    '${cart.totalCount} items',
-                                    style: const TextStyle(color: AppTheme.mutedText),
+                                ),
+                                Text(
+                                  '${cart.totalCount} ${cart.totalCount == 1 ? 'unit' : 'units'}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.mutedText,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                ],
-                              ),
-                              const Divider(height: 24),
-                              _BillRow(
-                                label: 'Items total',
-                                value: cart.remoteCart?.formattedItemsTotal ??
-                                    '₹${(cart.itemsTotalPaise / 100).toStringAsFixed(0)}',
-                              ),
-                              if (cart.discountPaise > 0) ...[
-                                const SizedBox(height: 8),
-                                _BillRow(
-                                  label: 'Coupon discount (${cart.couponCode})',
-                                  value: '−${cart.remoteCart?.formattedDiscount ?? "₹${(cart.discountPaise / 100).toStringAsFixed(0)}"}',
-                                  valueColor: AppTheme.successText,
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 12),
+                            const Divider(height: 1, color: Color(0xFFEDF5F7)),
+                            const SizedBox(height: 12),
+                            _BillRow(
+                              label: 'Items total',
+                              value: cart.remoteCart?.formattedItemsTotal ??
+                                  '₹${(cart.itemsTotalPaise / 100).toStringAsFixed(0)}',
+                            ),
+                            if (cart.discountPaise > 0) ...[
                               const SizedBox(height: 8),
                               _BillRow(
-                                label: 'Delivery fee',
-                                value: cart.remoteCart?.formattedDeliveryFee ??
-                                    (isFreeDelivery ? 'FREE' : '₹40'),
-                                valueColor: isFreeDelivery ? AppTheme.successText : null,
-                              ),
-                              const SizedBox(height: 8),
-                              const _BillRow(
-                                label: 'Handling & packaging',
-                                value: 'FREE',
+                                label: 'Coupon discount (${cart.couponCode})',
+                                value: '−${cart.remoteCart?.formattedDiscount ?? "₹${(cart.discountPaise / 100).toStringAsFixed(0)}"}',
                                 valueColor: AppTheme.successText,
                               ),
-                              const SizedBox(height: 8),
-                              const _BillRow(
-                                label: 'Taxes (GST included)',
-                                value: 'Included',
-                              ),
-                              const Divider(height: 24),
-                              _BillRow(
-                                label: 'Total payable',
-                                value: cart.remoteCart?.formattedTotalPayable ??
-                                    '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
-                                bold: true,
-                              ),
                             ],
-                          ),
+                            const SizedBox(height: 8),
+                            _BillRow(
+                              label: 'Delivery fee',
+                              value: cart.remoteCart?.formattedDeliveryFee ??
+                                  (isFreeDelivery ? 'FREE' : '₹40'),
+                              valueColor: isFreeDelivery ? AppTheme.successText : null,
+                            ),
+                            const SizedBox(height: 8),
+                            const _BillRow(
+                              label: 'Handling & packaging',
+                              value: 'FREE',
+                              valueColor: AppTheme.successText,
+                            ),
+                            const SizedBox(height: 8),
+                            const _BillRow(
+                              label: 'Taxes (GST included)',
+                              value: 'Included',
+                            ),
+                            const SizedBox(height: 12),
+                            const Divider(height: 1, color: Color(0xFFEDF5F7)),
+                            const SizedBox(height: 12),
+                            _BillRow(
+                              label: 'To Pay',
+                              value: cart.remoteCart?.formattedTotalPayable ??
+                                  '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
+                              bold: true,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 20),
                     ],
                   ),
                 ),
       bottomNavigationBar: cart.items.isEmpty
           ? null
-          : SafeArea(
-              minimum: const EdgeInsets.all(16),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  minimumSize: const Size(double.infinity, 56),
-                ),
-                onPressed: () {
-                  if (cart.isLocked) {
+          : Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: const Border(top: BorderSide(color: Color(0xFFE2EFF2))),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 16,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    minimumSize: const Size(double.infinity, 54),
+                  ),
+                  onPressed: () {
+                    if (cart.isLocked) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => const Payment()),
+                      );
+                      return;
+                    }
+                    if (requiresRx && !hasRxAttached) {
+                      AppToast.info(
+                        context,
+                        'Schedule H medicine requires an approved doctor\'s prescription. Please attach one to proceed.',
+                        actionLabel: 'Attach',
+                        onAction: () => _openPrescriptionPicker(context, cart),
+                      );
+                      return;
+                    }
                     Navigator.push(
                       context,
-                      MaterialPageRoute<void>(builder: (_) => const Payment()),
+                      MaterialPageRoute<void>(builder: (_) => const Address()),
                     );
-                    return;
-                  }
-                  if (requiresRx && !hasRxAttached) {
-                    AppToast.info(
-                      context,
-                      'Schedule H medicine requires an approved doctor\'s prescription. Please attach one to proceed.',
-                      actionLabel: 'Attach',
-                      onAction: () => _openPrescriptionPicker(context, cart),
-                    );
-                    return;
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => const Address()),
-                  );
-                },
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              cart.remoteCart?.formattedTotalPayable ??
-                                  '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                height: 1.15,
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                cart.remoteCart?.formattedTotalPayable ??
+                                    '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.15,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Inclusive of applicable taxes',
+                            const SizedBox(height: 1),
+                            Text(
+                              'TOTAL PAYABLE',
                               maxLines: 1,
                               style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.normal,
-                                color: Colors.white.withValues(alpha: 0.9),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                                color: Colors.white.withValues(alpha: 0.85),
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            cart.isLocked ? 'Continue Checkout' : 'Proceed to Checkout',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.arrow_forward_rounded, size: 18),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          cart.isLocked ? 'Continue Checkout' : 'Proceed to Checkout',
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -385,42 +474,332 @@ class Cart extends StatelessWidget {
     );
   }
 
+  bool _prescriptionMatchesPatient(Prescription p, PatientProfile patient) {
+    if (p.patientId != null &&
+        p.patientId!.trim().isNotEmpty &&
+        p.patientId!.trim() == patient.id.trim()) {
+      return true;
+    }
+    final rxName = p.patientName?.trim().toLowerCase() ?? '';
+    final pName = patient.name.trim().toLowerCase();
+    return rxName.isNotEmpty && pName.isNotEmpty && rxName == pName;
+  }
+
+  Future<void> _openPatientPicker(
+    BuildContext context,
+    CartNotifier cart,
+  ) async {
+    final patientsProvider = context.read<PatientProfilesProvider?>();
+    if (patientsProvider != null && patientsProvider.profiles.length <= 1) {
+      await patientsProvider.refresh();
+    }
+    if (!context.mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final provider = ctx.watch<PatientProfilesProvider?>();
+        final patients = List<PatientProfile>.from(
+          provider?.profiles ?? const <PatientProfile>[],
+        )..sort((a, b) {
+            if (a.isSelf != b.isSelf) return a.isSelf ? -1 : 1;
+            return b.lastUpdated.compareTo(a.lastUpdated);
+          });
+
+        final activeId = cart.selectedPatient?.id ?? 'self';
+
+        return Material(
+          color: Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.outlineBorder,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Who is this order for?',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.text,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Prescriptions & allergies will match the selected patient',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.mutedText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: AppTheme.mutedText,
+                        ),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.45,
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: patients.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (_, index) {
+                        final patient = patients[index];
+                        final isSelected = patient.isSelf
+                            ? (cart.selectedPatient == null ||
+                                cart.selectedPatient!.isSelf)
+                            : (activeId == patient.id ||
+                                cart.selectedPatient?.name == patient.name);
+
+                        return Material(
+                          color: isSelected
+                              ? AppTheme.primaryContainer.withValues(alpha: 0.45)
+                              : const Color(0xFFF8FAFC),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? AppTheme.primary
+                                  : const Color(0xFFE2E8F0),
+                              width: isSelected ? 1.5 : 1,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            onTap: () {
+                              cart.selectPatient(
+                                patient.isSelf ? null : patient,
+                              );
+                              Navigator.pop(ctx);
+
+                              // Warn gently if an attached prescription belongs to someone else.
+                              if (cart.prescriptionId != null) {
+                                final rxProvider =
+                                    context.read<PrescriptionProvider?>();
+                                final attached = rxProvider?.prescriptions
+                                    .where((r) => r.id == cart.prescriptionId)
+                                    .firstOrNull;
+                                if (attached != null &&
+                                    !patient.isSelf &&
+                                    !_prescriptionMatchesPatient(
+                                      attached,
+                                      patient,
+                                    )) {
+                                  AppToast.info(
+                                    context,
+                                    'Selected ${patient.name}. Please verify the attached prescription belongs to them.',
+                                  );
+                                }
+                              }
+                            },
+                            leading: CircleAvatar(
+                              backgroundColor: isSelected
+                                  ? AppTheme.primary
+                                  : Colors.white,
+                              child: Icon(
+                                patient.isSelf
+                                    ? Icons.person_rounded
+                                    : Icons.people_rounded,
+                                size: 20,
+                                color: isSelected
+                                    ? Colors.white
+                                    : AppTheme.primary,
+                              ),
+                            ),
+                            title: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    patient.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                      color: AppTheme.text,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: AppTheme.outlineBorder,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    patient.relationName,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.primaryDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            subtitle: patient.allergies.isNotEmpty
+                                ? Text(
+                                    'Allergies: ${patient.allergies.join(', ')}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppTheme.warningText,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  )
+                                : (patient.chronicConditions.isNotEmpty
+                                    ? Text(
+                                        patient.chronicConditions.join(', '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppTheme.mutedText,
+                                        ),
+                                      )
+                                    : null),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: AppTheme.primary,
+                                  )
+                                : null,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        final created = await showAddEditPatientSheet(context);
+                        if (created == null || !context.mounted) return;
+                        if (patientsProvider != null) {
+                          try {
+                            await patientsProvider.save(created, add: true);
+                            if (!context.mounted) return;
+                            final savedMatch = patientsProvider.profiles
+                                .where(
+                                  (p) =>
+                                      !p.isSelf &&
+                                      p.name.trim().toLowerCase() ==
+                                          created.name.trim().toLowerCase(),
+                                )
+                                .firstOrNull;
+                            cart.selectPatient(savedMatch ?? created);
+                            AppToast.success(
+                              context,
+                              'Ordering for ${created.name} (${created.relationName})',
+                            );
+                          } catch (_) {
+                            if (context.mounted) {
+                              AppToast.error(
+                                context,
+                                'Could not save family member. Please try again.',
+                              );
+                            }
+                          }
+                        } else {
+                          cart.selectPatient(created);
+                        }
+                      },
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                      label: const Text('Add New Family Member'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _handlePrescriptionUpload(BuildContext context, CartNotifier cart) async {
     final file = await showPrescriptionUploadSheet(context);
     if (file == null || !context.mounted) return;
 
-    final patientsProvider = context.read<PatientProfilesProvider?>();
-    if (patientsProvider != null && patientsProvider.profiles.isEmpty) {
-      await patientsProvider.refresh();
-    }
-    if (!context.mounted) return;
-    final patients = patientsProvider?.profiles ?? const <PatientProfile>[];
-    PatientProfile? selectedPatient;
-    if (patients.length == 1) {
-      selectedPatient = patients.first;
-    } else if (patients.length > 1) {
-      selectedPatient = await showModalBottomSheet<PatientProfile>(
-        context: context,
-        builder: (ctx) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(18),
-                child: Text('Who is this prescription for?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ),
-              ...patients.map((patient) => ListTile(
-                    leading: const Icon(Icons.person_outline),
-                    title: Text(patient.name),
-                    subtitle: Text(patient.relationName),
-                    trailing: patient.isDefault ? const Icon(Icons.check_circle, color: AppTheme.primary) : null,
-                    onTap: () => Navigator.pop(ctx, patient),
-                  )),
-            ],
+    PatientProfile? selectedPatient = cart.selectedPatient;
+    if (selectedPatient == null) {
+      final patientsProvider = context.read<PatientProfilesProvider?>();
+      if (patientsProvider != null && patientsProvider.profiles.isEmpty) {
+        await patientsProvider.refresh();
+      }
+      if (!context.mounted) return;
+      final patients = patientsProvider?.profiles ?? const <PatientProfile>[];
+      if (patients.length == 1) {
+        selectedPatient = patients.first;
+      } else if (patients.length > 1) {
+        selectedPatient = await showModalBottomSheet<PatientProfile>(
+          context: context,
+          builder: (ctx) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(18),
+                  child: Text('Who is this prescription for?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+                ...patients.map((patient) => ListTile(
+                      leading: const Icon(Icons.person_outline),
+                      title: Text(patient.name),
+                      subtitle: Text(patient.relationName),
+                      trailing: patient.isDefault ? const Icon(Icons.check_circle, color: AppTheme.primary) : null,
+                      onTap: () => Navigator.pop(ctx, patient),
+                    )),
+              ],
+            ),
           ),
-        ),
-      );
-      if (selectedPatient == null || !context.mounted) return;
+        );
+        if (selectedPatient == null || !context.mounted) return;
+        cart.selectPatient(selectedPatient.isSelf ? null : selectedPatient);
+      }
     }
 
     final profile = context.read<ProfileNotifier?>();
@@ -457,331 +836,622 @@ class Cart extends StatelessWidget {
   }
 
   void _openPrescriptionPicker(BuildContext context, CartNotifier cart) {
+    var showAllAccountRx = !cart.isOrderingForFamilyMember;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final rxProvider = ctx.watch<PrescriptionProvider?>();
-        final rawPrescriptions = rxProvider?.prescriptions ?? [];
-        final prescriptions = List<Prescription>.from(rawPrescriptions)
-          ..sort((a, b) {
-            final aSelected = cart.prescriptionId == a.id;
-            final bSelected = cart.prescriptionId == b.id;
-            if (aSelected && !bSelected) return -1;
-            if (!aSelected && bSelected) return 1;
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final rxProvider = ctx.watch<PrescriptionProvider?>();
+          final rawPrescriptions = rxProvider?.prescriptions ?? [];
+          final selectedPatient = cart.selectedPatient;
+          final filteredPrescriptions = (!showAllAccountRx &&
+                  selectedPatient != null &&
+                  !selectedPatient.isSelf)
+              ? rawPrescriptions
+                  .where((p) => _prescriptionMatchesPatient(p, selectedPatient))
+                  .toList()
+              : rawPrescriptions;
+          final prescriptions = List<Prescription>.from(filteredPrescriptions)
+            ..sort((a, b) {
+              final aSelected = cart.prescriptionId == a.id;
+              final bSelected = cart.prescriptionId == b.id;
+              if (aSelected && !bSelected) return -1;
+              if (!aSelected && bSelected) return 1;
 
-            final aApproved = a.status == PrescriptionStatus.approved;
-            final bApproved = b.status == PrescriptionStatus.approved;
-            if (aApproved && !bApproved) return -1;
-            if (!aApproved && bApproved) return 1;
+              final aApproved = a.status == PrescriptionStatus.approved;
+              final bApproved = b.status == PrescriptionStatus.approved;
+              if (aApproved && !bApproved) return -1;
+              if (!aApproved && bApproved) return 1;
 
-            final aReview = a.status == PrescriptionStatus.underReview;
-            final bReview = b.status == PrescriptionStatus.underReview;
-            if (aReview && !bReview) return -1;
-            if (!aReview && bReview) return 1;
+              final aReview = a.status == PrescriptionStatus.underReview;
+              final bReview = b.status == PrescriptionStatus.underReview;
+              if (aReview && !bReview) return -1;
+              if (!aReview && bReview) return 1;
 
-            return b.createdAt.compareTo(a.createdAt);
-          });
+              return b.createdAt.compareTo(a.createdAt);
+            });
 
-        return Material(
-          color: Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            height: MediaQuery.of(ctx).size.height * 0.80,
-            child: SafeArea(
-              top: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Top Handle & Header
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 40,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: AppTheme.outlineBorder,
-                              borderRadius: BorderRadius.circular(4),
+          return Material(
+            color: Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.80,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top Handle & Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: AppTheme.outlineBorder,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Select Verified Prescription',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppTheme.text,
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Select Verified Prescription',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.text,
+                                      ),
                                     ),
-                                  ),
-                                  SizedBox(height: 3),
-                                  Text(
-                                    'Attach an approved prescription belonging to your account',
-                                    style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
-                                  ),
-                                ],
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      (selectedPatient != null &&
+                                              !selectedPatient.isSelf &&
+                                              !showAllAccountRx)
+                                          ? 'Showing prescriptions for ${selectedPatient.name}'
+                                          : 'Attach an approved prescription belonging to your account',
+                                      style: const TextStyle(
+                                        color: AppTheme.mutedText,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            IconButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              icon: const Icon(Icons.close_rounded, color: AppTheme.mutedText),
+                              IconButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: AppTheme.mutedText,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (selectedPatient != null &&
+                              !selectedPatient.isSelf &&
+                              rawPrescriptions.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                ChoiceChip(
+                                  label: Text('For ${selectedPatient.name}'),
+                                  selected: !showAllAccountRx,
+                                  showCheckmark: false,
+                                  selectedColor: AppTheme.primary,
+                                  backgroundColor: Colors.white,
+                                  side: BorderSide(
+                                    color: !showAllAccountRx
+                                        ? AppTheme.primary
+                                        : AppTheme.outlineBorder,
+                                  ),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: !showAllAccountRx
+                                        ? Colors.white
+                                        : AppTheme.text,
+                                  ),
+                                  onSelected: (_) => setSheetState(
+                                    () => showAllAccountRx = false,
+                                  ),
+                                ),
+                                ChoiceChip(
+                                  label: Text(
+                                    'All (${rawPrescriptions.length})',
+                                  ),
+                                  selected: showAllAccountRx,
+                                  showCheckmark: false,
+                                  selectedColor: AppTheme.primary,
+                                  backgroundColor: Colors.white,
+                                  side: BorderSide(
+                                    color: showAllAccountRx
+                                        ? AppTheme.primary
+                                        : AppTheme.outlineBorder,
+                                  ),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: showAllAccountRx
+                                        ? Colors.white
+                                        : AppTheme.text,
+                                  ),
+                                  onSelected: (_) => setSheetState(
+                                    () => showAllAccountRx = true,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const Divider(height: 1),
+                    const Divider(height: 1),
 
-                  // Scrollable Prescription Items
-                  Expanded(
-                    child: prescriptions.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.description_outlined, size: 48, color: AppTheme.mutedText),
-                                  const SizedBox(height: 12),
-                                  const Text(
-                                    'No prescriptions uploaded yet',
-                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Upload your doctor prescription to proceed with checkout',
-                                    style: TextStyle(color: AppTheme.mutedText, fontSize: 13),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                            itemCount: prescriptions.length,
-                            separatorBuilder: (_, _) => const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final p = prescriptions[index];
-                              final isApproved = p.status == PrescriptionStatus.approved;
-                              final isUnderReview = p.status == PrescriptionStatus.underReview;
-                              final isSelected = cart.prescriptionId == p.id;
-                              final dateStr = '${p.createdAt.day}/${p.createdAt.month}/${p.createdAt.year}';
-
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                child: Row(
+                    // Scrollable Prescription Items
+                    Expanded(
+                      child: prescriptions.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(
-                                      isApproved
-                                          ? Icons.verified_user
-                                          : isUnderReview
-                                              ? Icons.schedule
-                                              : Icons.error_outline,
-                                      color: isApproved
-                                          ? AppTheme.primary
-                                          : isUnderReview
-                                              ? Colors.amber.shade800
-                                              : AppTheme.mutedText,
-                                      size: 24,
+                                    const Icon(Icons.description_outlined, size: 48, color: AppTheme.mutedText),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      (selectedPatient != null &&
+                                              !selectedPatient.isSelf &&
+                                              !showAllAccountRx)
+                                          ? 'No prescriptions found for ${selectedPatient.name}'
+                                          : 'No prescriptions uploaded yet',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
-                                                ? p.doctorName!.trim()
-                                                : (p.fileName.contains('invoice_') || p.fileName.contains('customerId'))
-                                                    ? 'Prescription #${p.id.length > 8 ? p.id.substring(0, 8) : p.id}'
-                                                    : p.fileName,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 14,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            isApproved
-                                                ? 'Status: Verified & Approved • $dateStr'
-                                                : isUnderReview
-                                                    ? 'Status: Under review (Pharmacist checking) • $dateStr'
-                                                    : 'Status: ${p.status.chipLabel} • $dateStr',
-                                            style: TextStyle(
-                                              color: isApproved ? AppTheme.primary : AppTheme.mutedText,
-                                              fontSize: 12,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          if (p.patientName?.trim().isNotEmpty == true)
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      (selectedPatient != null &&
+                                              !selectedPatient.isSelf &&
+                                              !showAllAccountRx)
+                                          ? 'Upload a prescription for ${selectedPatient.name} or tap "All" above.'
+                                          : 'Upload your doctor prescription to proceed with checkout',
+                                      style: const TextStyle(color: AppTheme.mutedText, fontSize: 13),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                              itemCount: prescriptions.length,
+                              separatorBuilder: (_, _) => const Divider(height: 1),
+                              itemBuilder: (context, index) {
+                                final p = prescriptions[index];
+                                final isApproved = p.status == PrescriptionStatus.approved;
+                                final isUnderReview = p.status == PrescriptionStatus.underReview;
+                                final isSelected = cart.prescriptionId == p.id;
+                                final dateStr = '${p.createdAt.day}/${p.createdAt.month}/${p.createdAt.year}';
+
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isApproved
+                                            ? Icons.verified_user
+                                            : isUnderReview
+                                                ? Icons.schedule
+                                                : Icons.error_outline,
+                                        color: isApproved
+                                            ? AppTheme.primary
+                                            : isUnderReview
+                                                ? Colors.amber.shade800
+                                                : AppTheme.mutedText,
+                                        size: 24,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
                                             Text(
-                                              'For ${p.patientName}',
-                                              style: const TextStyle(color: AppTheme.mutedText, fontSize: 11),
+                                              (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
+                                                  ? p.doctorName!.trim()
+                                                  : (p.fileName.contains('invoice_') || p.fileName.contains('customerId'))
+                                                      ? 'Prescription #${p.id.length > 8 ? p.id.substring(0, 8) : p.id}'
+                                                      : p.fileName,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 14,
+                                              ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
-                                        ],
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              isApproved
+                                                  ? 'Status: Verified & Approved • $dateStr'
+                                                  : isUnderReview
+                                                      ? 'Status: Under review (Pharmacist checking) • $dateStr'
+                                                      : 'Status: ${p.status.chipLabel} • $dateStr',
+                                              style: TextStyle(
+                                                color: isApproved ? AppTheme.primary : AppTheme.mutedText,
+                                                fontSize: 12,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            if (p.patientName?.trim().isNotEmpty == true)
+                                              Text(
+                                                'For ${p.patientName}',
+                                                style: const TextStyle(color: AppTheme.mutedText, fontSize: 11),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    if (isSelected)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                        decoration: BoxDecoration(
-                                          color: AppTheme.successBg,
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: const Text(
-                                          'Attached ✓',
-                                          style: TextStyle(
-                                            color: AppTheme.successText,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      )
-                                    else if (isApproved)
-                                      InkWell(
-                                        onTap: () async {
-                                          final displayName = (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
-                                              ? p.doctorName!.trim()
-                                              : p.fileName;
-                                          final success = await cart.attachPrescriptionId(
-                                            p.id,
-                                            prescriptionName: displayName,
-                                          );
-                                          if (!ctx.mounted) return;
-                                          Navigator.pop(ctx);
-                                          if (context.mounted) {
-                                            if (success) {
-                                              AppToast.success(context, 'Prescription "$displayName" attached to cart!');
-                                            } else {
-                                              AppToast.error(
-                                                context,
-                                                cart.actionError ??
-                                                    'Could not attach prescription. Please ensure it is verified and approved.',
-                                              );
-                                            }
-                                          }
-                                        },
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      const SizedBox(width: 8),
+                                      if (isSelected)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                           decoration: BoxDecoration(
-                                            color: AppTheme.primary,
-                                            borderRadius: BorderRadius.circular(10),
+                                            color: AppTheme.successBg,
+                                            borderRadius: BorderRadius.circular(12),
                                           ),
                                           child: const Text(
-                                            'Attach',
+                                            'Attached ✓',
                                             style: TextStyle(
-                                              color: Colors.white,
+                                              color: AppTheme.successText,
                                               fontWeight: FontWeight.bold,
                                               fontSize: 12,
                                             ),
                                           ),
-                                        ),
-                                      )
-                                    else
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: isUnderReview ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: isUnderReview ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (isUnderReview) ...[
-                                              const Icon(Icons.schedule, size: 13, color: Color(0xFFB45309)),
-                                              const SizedBox(width: 4),
-                                            ],
-                                            Text(
-                                              isUnderReview ? 'In Review' : 'Unavailable',
+                                        )
+                                      else if (isApproved)
+                                        InkWell(
+                                          onTap: () async {
+                                            final displayName = (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
+                                                ? p.doctorName!.trim()
+                                                : p.fileName;
+                                            final success = await cart.attachPrescriptionId(
+                                              p.id,
+                                              prescriptionName: displayName,
+                                            );
+                                            if (!ctx.mounted) return;
+                                            Navigator.pop(ctx);
+                                            if (context.mounted) {
+                                              if (success) {
+                                                AppToast.success(context, 'Prescription "$displayName" attached to cart!');
+                                              } else {
+                                                AppToast.error(
+                                                  context,
+                                                  cart.actionError ??
+                                                      'Could not attach prescription. Please ensure it is verified and approved.',
+                                                );
+                                              }
+                                            }
+                                          },
+                                          borderRadius: BorderRadius.circular(10),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: AppTheme.primary,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: const Text(
+                                              'Attach',
                                               style: TextStyle(
-                                                color: isUnderReview ? const Color(0xFF92400E) : AppTheme.mutedText,
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 11,
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
                                               ),
                                             ),
-                                          ],
+                                          ),
+                                        )
+                                      else
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: isUnderReview ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: isUnderReview ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (isUnderReview) ...[
+                                                const Icon(Icons.schedule, size: 13, color: Color(0xFFB45309)),
+                                                const SizedBox(width: 4),
+                                              ],
+                                              Text(
+                                                isUnderReview ? 'In Review' : 'Unavailable',
+                                                style: TextStyle(
+                                                  color: isUnderReview ? const Color(0xFF92400E) : AppTheme.mutedText,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                  ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
 
-                  // Bottom Action Buttons (Never Overflows!)
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              _handlePrescriptionUpload(context, cart);
-                            },
-                            icon: const Icon(Icons.upload_file),
-                            label: const Text('Upload New Prescription'),
+                    // Bottom Action Buttons (Never Overflows!)
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            height: 46,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _handlePrescriptionUpload(context, cart);
+                              },
+                              icon: const Icon(Icons.upload_file),
+                              label: Text(
+                                (selectedPatient != null &&
+                                        !selectedPatient.isSelf)
+                                    ? 'Upload Rx for ${selectedPatient.name}'
+                                    : 'Upload New Prescription',
+                              ),
+                            ),
                           ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 44,
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                final profile = context.read<ProfileNotifier?>();
+                                final pName = (selectedPatient != null &&
+                                        selectedPatient.name.trim().isNotEmpty)
+                                    ? selectedPatient.name
+                                    : ((profile?.name.isNotEmpty ?? false)
+                                        ? profile!.name
+                                        : 'Customer');
+                                Navigator.pop(ctx);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => PrescriptionVault(
+                                      patientName: pName,
+                                      patientId: selectedPatient?.id,
+                                      allergies: selectedPatient?.allergies ??
+                                          const [],
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.folder_shared_outlined),
+                              label: const Text('Open Prescription Vault'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DeliveryContextCard extends StatelessWidget {
+  final String addressText;
+  final PatientProfile? selectedPatient;
+  final String fallbackSelfName;
+  final bool isLocked;
+  final VoidCallback onChangeAddress;
+  final VoidCallback onChangePatient;
+
+  const _DeliveryContextCard({
+    required this.addressText,
+    required this.selectedPatient,
+    required this.fallbackSelfName,
+    required this.isLocked,
+    required this.onChangeAddress,
+    required this.onChangePatient,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isFamily = selectedPatient != null && !selectedPatient!.isSelf;
+    final patientLabel = isFamily
+        ? '${selectedPatient!.name} (${selectedPatient!.relationName})'
+        : '$fallbackSelfName (Self)';
+    final allergies = selectedPatient?.allergies ?? const <String>[];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFDCECF0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Row 1: Express Delivery Address
+          InkWell(
+            onTap: onChangeAddress,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.bolt_rounded,
+                      color: AppTheme.primary,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Text(
+                              'Express Delivery',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.text,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 44,
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              final profile = context.read<ProfileNotifier?>();
-                              final pName = (profile?.name.isNotEmpty ?? false) ? profile!.name : 'Customer';
-                              Navigator.pop(ctx);
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => PrescriptionVault(patientName: pName),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.folder_shared_outlined),
-                            label: const Text('Open Prescription Vault'),
+                        const SizedBox(height: 2),
+                        Text(
+                          addressText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.mutedText,
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Change',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primary,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-        );
-      },
+
+          const Divider(height: 1, indent: 14, endIndent: 14, color: Color(0xFFEDF5F7)),
+
+          // Row 2: Ordering For Patient
+          InkWell(
+            onTap: isLocked ? null : onChangePatient,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      isFamily ? Icons.people_rounded : Icons.person_outline_rounded,
+                      color: AppTheme.primaryDark,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RichText(
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          text: TextSpan(
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.mutedText,
+                            ),
+                            children: [
+                              const TextSpan(text: 'Ordering for '),
+                              TextSpan(
+                                text: patientLabel,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (allergies.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Allergies: ${allergies.join(', ')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.warningText,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (!isLocked) ...[
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Change',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -844,12 +1514,12 @@ class _FreeDeliveryBanner extends StatelessWidget {
     final progress = (currentPaise / thresholdPaise).clamp(0.0, 1.0);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: isFreeDelivery ? const Color(0xFFE8F5E9) : const Color(0xFFFFF8E1),
+        color: isFreeDelivery ? const Color(0xFFECFDF5) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isFreeDelivery ? const Color(0xFFA5D6A7) : const Color(0xFFFFE082),
+          color: isFreeDelivery ? const Color(0xFFA7F3D0) : const Color(0xFFDCECF0),
         ),
       ),
       child: Column(
@@ -858,20 +1528,20 @@ class _FreeDeliveryBanner extends StatelessWidget {
           Row(
             children: [
               Icon(
-                isFreeDelivery ? Icons.check_circle_outline : Icons.local_shipping_outlined,
-                color: isFreeDelivery ? const Color(0xFF2E7D32) : Colors.amber.shade900,
-                size: 20,
+                isFreeDelivery ? Icons.verified_rounded : Icons.local_shipping_outlined,
+                color: isFreeDelivery ? AppTheme.successText : AppTheme.primary,
+                size: 18,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   isFreeDelivery
-                      ? 'Congratulations! You unlocked FREE Delivery (₹40 saved)'
-                      : 'Add ₹${(neededForFreeDelivery / 100).toStringAsFixed(0)} more for FREE Delivery!',
+                      ? 'FREE Delivery unlocked (₹40 saved)'
+                      : 'Add ₹${(neededForFreeDelivery / 100).toStringAsFixed(0)} more for FREE delivery',
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: isFreeDelivery ? const Color(0xFF2E7D32) : Colors.amber.shade900,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: isFreeDelivery ? AppTheme.successText : AppTheme.text,
                   ),
                 ),
               ),
@@ -883,9 +1553,9 @@ class _FreeDeliveryBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: 5,
-                backgroundColor: Colors.amber.shade100,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.amber.shade800),
+                minHeight: 4.5,
+                backgroundColor: AppTheme.surfaceLow,
+                valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.primary),
               ),
             ),
           ],
@@ -935,88 +1605,135 @@ class _CartItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cart = context.read<CartNotifier>();
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceLow,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(Icons.medication_outlined, color: AppTheme.primary),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    style: Theme.of(context).textTheme.titleMedium,
+            child: MedicineImage(
+              id: item.id,
+              name: item.name,
+              fit: BoxFit.contain,
+              fallbackIcon: Icons.medication_outlined,
+              fallbackIconSize: 26,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.text,
                   ),
-                  if (item.pack.isNotEmpty)
+                ),
+                if (item.pack.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    item.pack,
+                    style: const TextStyle(color: AppTheme.mutedText, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
                     Text(
-                      item.pack,
-                      style: const TextStyle(color: AppTheme.mutedText, fontSize: 12),
-                    ),
-                  if (item.requiresPrescription) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(4),
+                      '₹${item.total.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                        color: AppTheme.text,
                       ),
-                      child: Text(
-                        'Rx Required',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red.shade800,
+                    ),
+                    if (item.requiresPrescription) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: const Text(
+                          'Rx',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.error,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                  const SizedBox(height: 6),
-                  Text(
-                    '₹${item.total.toStringAsFixed(0)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceLow,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    onPressed: isLocked ? null : () => cart.remove(item.id),
-                    icon: const Icon(Icons.remove, size: 18),
-                    visualDensity: VisualDensity.compact,
+          ),
+          const SizedBox(width: 10),
+          // Blinkit / Zepto solid primary stepper
+          Container(
+            height: 34,
+            decoration: BoxDecoration(
+              color: isLocked ? AppTheme.mutedBg : AppTheme.primary,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InkWell(
+                  onTap: isLocked ? null : () => cart.remove(item.id),
+                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                    child: Icon(
+                      Icons.remove_rounded,
+                      size: 16,
+                      color: isLocked ? AppTheme.mutedText : Colors.white,
+                    ),
                   ),
-                  Text(
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
                     '${item.quantity}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: isLocked ? AppTheme.mutedText : Colors.white,
+                    ),
                   ),
-                  IconButton(
-                    onPressed: !isLocked && item.quantity < 50 ? () => cart.add(item) : null,
-                    icon: const Icon(Icons.add, size: 18),
-                    visualDensity: VisualDensity.compact,
+                ),
+                InkWell(
+                  onTap: !isLocked && item.quantity < 50 ? () => cart.add(item) : null,
+                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(10)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 16,
+                      color: isLocked ? AppTheme.mutedText : Colors.white,
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1376,29 +2093,30 @@ class _PrescriptionComplianceCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Your cart contains medicines that legally require an approved doctor\'s prescription before dispatch.',
+              'An approved doctor\'s prescription is needed before dispatch for Rx medicines.',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 12.5,
                 color: AppTheme.textSecondary,
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
+              child: OutlinedButton.icon(
                 onPressed: isLocked ? null : onAttachPressed,
-                icon: const Icon(Icons.attachment_rounded, size: 18),
+                icon: const Icon(Icons.upload_file_rounded, size: 18),
                 label: const Text(
-                  'Attach Prescription',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  'Attach or Upload Prescription',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.white,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primary,
+                  backgroundColor: AppTheme.surfaceLow.withValues(alpha: 0.55),
+                  side: const BorderSide(color: AppTheme.primary, width: 1.3),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  elevation: 0,
+                  minimumSize: const Size(double.infinity, 44),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                 ),
               ),
             ),
@@ -1426,51 +2144,77 @@ class _CouponPromoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasCoupon = appliedCoupon != null && appliedCoupon!.isNotEmpty;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: hasCoupon ? AppTheme.primary : AppTheme.outlineBorder),
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: hasCoupon ? AppTheme.primary : const Color(0xFFDCECF0)),
       ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.local_offer_outlined,
-            color: hasCoupon ? AppTheme.primary : AppTheme.mutedText,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: hasCoupon
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Coupon \'$appliedCoupon\' Applied',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: hasCoupon ? null : onOpenCoupons,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: hasCoupon ? AppTheme.primaryContainer : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.local_offer_outlined,
+                  size: 18,
+                  color: hasCoupon ? AppTheme.primary : AppTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: hasCoupon
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Coupon \'$appliedCoupon\' applied',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                          ),
+                          Text(
+                            'Saved ₹${(discountPaise / 100).toStringAsFixed(0)} on this order',
+                            style: const TextStyle(fontSize: 11.5, color: AppTheme.successText, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      )
+                    : const Text(
+                        'Apply Coupon / Promo Code',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppTheme.text),
                       ),
-                      Text(
-                        'You saved ₹${(discountPaise / 100).toStringAsFixed(0)} on this order',
-                        style: const TextStyle(fontSize: 11, color: AppTheme.successText, fontWeight: FontWeight.w600),
+              ),
+              if (hasCoupon)
+                TextButton(
+                  onPressed: onRemoveCoupon,
+                  child: const Text('Remove', style: TextStyle(color: AppTheme.error)),
+                )
+              else
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Select',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primary,
                       ),
-                    ],
-                  )
-                : const Text(
-                    'Apply Coupon / Promo Code',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                  ),
+                    ),
+                    SizedBox(width: 2),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.primary),
+                  ],
+                ),
+            ],
           ),
-          if (hasCoupon)
-            TextButton(
-              onPressed: onRemoveCoupon,
-              child: const Text('Remove', style: TextStyle(color: AppTheme.error)),
-            )
-          else
-            TextButton(
-              onPressed: onOpenCoupons,
-              child: const Text('Select'),
-            ),
-        ],
+        ),
       ),
     );
   }

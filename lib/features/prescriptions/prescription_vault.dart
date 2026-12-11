@@ -37,6 +37,28 @@ class PrescriptionVault extends StatefulWidget {
 
 class _PrescriptionVaultState extends State<PrescriptionVault> {
   int _tab = 0;
+  late bool _filterByPatient =
+      widget.patientId != null &&
+      widget.patientId!.trim().isNotEmpty &&
+      widget.patientId != 'self';
+
+  bool get _hasFamilyMemberScope =>
+      widget.patientId != null &&
+      widget.patientId!.trim().isNotEmpty &&
+      widget.patientId != 'self';
+
+  bool _matchesScopedPatient(Prescription p) {
+    final targetId = widget.patientId?.trim();
+    if (targetId != null &&
+        targetId.isNotEmpty &&
+        p.patientId != null &&
+        p.patientId!.trim() == targetId) {
+      return true;
+    }
+    final targetName = widget.patientName.trim().toLowerCase();
+    final rxName = p.patientName?.trim().toLowerCase() ?? '';
+    return targetName.isNotEmpty && rxName.isNotEmpty && targetName == rxName;
+  }
 
   @override
   void initState() {
@@ -74,7 +96,10 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
   @override
   Widget build(BuildContext context) {
     final rxProvider = context.watch<PrescriptionProvider?>();
-    final allPrescriptions = rxProvider?.prescriptions ?? [];
+    final rawPrescriptions = rxProvider?.prescriptions ?? [];
+    final allPrescriptions = (_hasFamilyMemberScope && _filterByPatient)
+        ? rawPrescriptions.where(_matchesScopedPatient).toList()
+        : rawPrescriptions;
     final activeList = allPrescriptions
         .where(
           (p) =>
@@ -125,6 +150,46 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
       ),
       body: Column(
         children: [
+          if (_hasFamilyMemberScope)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.outlineBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.people_outline_rounded, size: 18, color: AppTheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _filterByPatient
+                            ? 'Showing prescriptions for ${widget.patientName}'
+                            : 'Showing all account prescriptions',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.text,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _filterByPatient = !_filterByPatient),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: Text(_filterByPatient ? 'Show all' : 'Only ${widget.patientName.split(' ').first}'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           _tabs(
             activeCount: activeList.length,
             reviewCount: underReviewList.length,

@@ -5,8 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../core/models/medicine_model.dart';
 import '../cart/providers/cart_notifier.dart';
-import '../../core/services/api_service.dart';
-import '../../core/storage/medicines_cache.dart';
+import '../../core/services/medicine_catalog_service.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import 'search.dart';
 import '../cart/address.dart';
@@ -33,10 +32,6 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  static List<Medicine> _cachedTrending = const [];
-  static DateTime? _trendingFetchedAt;
-  static const Duration _trendingTtl = Duration(minutes: 5);
-
   List<Medicine> _trendingMedicines = [];
   bool _isLoadingTrending = false;
 
@@ -63,37 +58,20 @@ class _HomeState extends State<Home> {
   }
 
   void _loadCachedTrending() {
-    if (_cachedTrending.isNotEmpty) {
-      _trendingMedicines = _cachedTrending;
-      return;
-    }
-    final cached = MedicinesCache.loadTrending();
+    final cached = MedicineCatalogService.getCachedMedicines();
     if (cached.isNotEmpty) {
-      final parsed = cached.map((m) => Medicine.fromJson(m)).toList();
-      _cachedTrending = parsed;
-      _trendingMedicines = parsed;
+      _trendingMedicines = cached;
     }
   }
 
   Future<void> _fetchTrending({bool force = false}) async {
-    if (!force &&
-        _cachedTrending.isNotEmpty &&
-        _trendingFetchedAt != null &&
-        DateTime.now().difference(_trendingFetchedAt!) < _trendingTtl) {
-      if (_trendingMedicines.isEmpty) {
-        setState(() => _trendingMedicines = _cachedTrending);
-      }
-      return;
-    }
     if (_trendingMedicines.isEmpty) {
       setState(() => _isLoadingTrending = true);
     }
     try {
-      final items = await ApiService.searchMedicines(limit: 20);
-      final parsed = items.map((m) => Medicine.fromJson(m)).toList();
-      _cachedTrending = parsed;
-      _trendingFetchedAt = DateTime.now();
-      MedicinesCache.saveTrending(items);
+      final parsed = await MedicineCatalogService.getAllMedicines(
+        forceRefresh: force,
+      );
       if (mounted) {
         setState(() {
           _trendingMedicines = parsed;
@@ -369,36 +347,25 @@ class _HomeState extends State<Home> {
   }
 
   Widget _conditionRow() {
+    final dynamicCats = MedicineCatalogService.buildCategories(
+      _trendingMedicines,
+      includeAllTile: false,
+    ).take(3).toList();
+
     return Row(
-      children: const [
-        Expanded(
-          child: ConditionItem(
-            icon: Icons.healing,
-            label: 'Fever & Pain',
-            iconColor: Colors.red,
-            categoryName: 'Pain & Fever',
+      children: [
+        for (final cat in dynamicCats) ...[
+          Expanded(
+            child: ConditionItem(
+              icon: cat.icon,
+              label: cat.label,
+              iconColor: cat.iconColor,
+              categoryName: cat.categoryQuery,
+            ),
           ),
-        ),
-        SizedBox(width: 8),
-        Expanded(
-          child: ConditionItem(
-            icon: Icons.medication_liquid,
-            label: 'Antibiotics',
-            iconColor: Colors.teal,
-            categoryName: 'Antibiotics',
-          ),
-        ),
-        SizedBox(width: 8),
-        Expanded(
-          child: ConditionItem(
-            icon: Icons.medication,
-            label: 'Gastro',
-            iconColor: Colors.cyan,
-            categoryName: 'Gastro & Acid Reflux',
-          ),
-        ),
-        SizedBox(width: 8),
-        Expanded(
+          const SizedBox(width: 8),
+        ],
+        const Expanded(
           child: ConditionItem(
             icon: Icons.category_outlined,
             label: 'All Meds',

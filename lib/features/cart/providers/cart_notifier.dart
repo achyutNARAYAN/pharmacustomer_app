@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/failures.dart';
 import '../../../core/models/cart_item.dart';
+import '../../profile/models/patient_profile.dart';
 import '../models/cart_models.dart';
 import '../models/cart_snapshot.dart';
 import '../repositories/cart_repository.dart';
@@ -29,6 +30,7 @@ class CartNotifier extends ChangeNotifier {
   CartModel? _remoteCart;
   CartSummary _summary = const CartSummary();
   List<CartWarning> _warnings = const [];
+  PatientProfile? _selectedPatient;
 
   String? _userId;
   LoadStatus _status = LoadStatus.uninitialized;
@@ -214,6 +216,37 @@ class CartNotifier extends ChangeNotifier {
   bool get isApplyingCoupon => _isApplyingCoupon;
   bool get isCheckingOut => _isCheckingOut;
   String? get actionError => _actionError;
+
+  PatientProfile? get selectedPatient => _selectedPatient;
+  bool get isOrderingForFamilyMember =>
+      _selectedPatient != null && !_selectedPatient!.isSelf;
+
+  String get orderingForDisplay =>
+      (_selectedPatient == null || _selectedPatient!.isSelf)
+          ? 'Self'
+          : '${_selectedPatient!.name} (${_selectedPatient!.relationName})';
+
+  /// Safe, backend-compatible note (<= 250 chars) attached to `POST /orders`
+  /// when ordering for a family member so pharmacists and delivery records carry patient context.
+  String? get orderCustomerNote {
+    final p = _selectedPatient;
+    if (p == null || p.isSelf) return null;
+    final parts = <String>[
+      'Ordering for ${p.name.trim()} (${p.relationName})',
+      if (p.allergies.isNotEmpty) 'Allergies: ${p.allergies.join(', ')}',
+    ];
+    final combined = parts.join(' • ');
+    return combined.length <= 250 ? combined : combined.substring(0, 250);
+  }
+
+  void selectPatient(PatientProfile? patient) {
+    if (_selectedPatient?.id == patient?.id &&
+        _selectedPatient?.name == patient?.name) {
+      return;
+    }
+    _selectedPatient = patient;
+    _safeNotify();
+  }
 
   bool get isLocked => _remoteCart?.isLocked ?? false;
   int get remainingHoldSeconds => _remainingHoldSeconds;
@@ -860,6 +893,7 @@ class CartNotifier extends ChangeNotifier {
     _allocatedStoreId = null;
     _allocatedAddressId = null;
     _storeAllocationMessage = null;
+    _selectedPatient = null;
     _stockHoldTimer?.cancel();
     _remainingHoldSeconds = 0;
 
@@ -1263,6 +1297,7 @@ class CartNotifier extends ChangeNotifier {
     _remoteCart = null;
     _allocatedStoreId = null;
     _allocatedAddressId = null;
+    _selectedPatient = null;
     _summary = const CartSummary();
     _warnings = const [];
     _status = LoadStatus.ready;

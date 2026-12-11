@@ -244,6 +244,37 @@ class ApiService {
     return [];
   }
 
+  /// Fetch all active catalogue pages (handles backend pagination such as limit=20 / total=29).
+  static Future<List<Map<String, dynamic>>> fetchAllMedicines({
+    int pageSize = 50,
+    int maxPages = 10,
+  }) async {
+    final all = <Map<String, dynamic>>[];
+    final seenIds = <String>{};
+
+    for (var page = 1; page <= maxPages; page++) {
+      final batch = await searchMedicines(page: page, limit: pageSize);
+      if (batch.isEmpty) break;
+
+      var addedInPage = 0;
+      for (final item in batch) {
+        final rawId = item['_id'] ?? item['id'] ?? item['medicineCode'] ?? item['name'];
+        final key = rawId?.toString().trim() ?? '';
+        if (key.isEmpty || seenIds.add(key)) {
+          all.add(item);
+          addedInPage++;
+        }
+      }
+
+      // Stop when no new records arrived or fewer than default backend page size (20) returned.
+      if (addedInPage == 0 || batch.length < 20) {
+        break;
+      }
+    }
+
+    return all;
+  }
+
   /// Get comprehensive details of a single medicine
   static Future<Map<String, dynamic>?> getMedicineById(String id) async {
     final res = await get(ApiConstants.medicineDetail(id));

@@ -10,26 +10,13 @@ import '../../core/theme.dart';
 import '../../core/widgets/medicine_image.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../../core/services/api_service.dart';
+import '../../core/services/medicine_catalog_service.dart';
 import '../category/category_detail.dart';
 import '../medicine/medicine_detail.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../prescriptions/prescription_review.dart';
 import 'models/search_filter_state.dart';
 import 'widgets/search_filter_sheet.dart';
-
-class _HealthCategoryItem {
-  final String label;
-  final String subtitle;
-  final String categoryQuery;
-  final IconData icon;
-
-  const _HealthCategoryItem({
-    required this.label,
-    required this.subtitle,
-    required this.categoryQuery,
-    required this.icon,
-  });
-}
 
 class Search extends StatefulWidget {
   final VoidCallback? onBack;
@@ -46,6 +33,9 @@ class _SearchState extends State<Search> {
   int _searchRequestId = 0;
   SearchFilterState _filterState = const SearchFilterState();
   List<Medicine> _liveMedicines = [];
+  List<DynamicMedicineCategory> _categories = [];
+  bool _isLoadingCategories = false;
+  bool _categoriesLoadFailed = false;
   bool _isSearching = false;
   bool _searchFailed = false;
   String? _lastCompletedQuery;
@@ -53,8 +43,37 @@ class _SearchState extends State<Search> {
   @override
   void initState() {
     super.initState();
-    // Do not eagerly call API on startup with empty query.
-    // When query is empty, _buildBrowseCategoriesView() is rendered.
+    final cached = MedicineCatalogService.getCachedMedicines();
+    if (cached.isNotEmpty) {
+      _categories = MedicineCatalogService.buildCategories(cached);
+    }
+    _loadDynamicCategories();
+  }
+
+  Future<void> _loadDynamicCategories({bool forceRefresh = false}) async {
+    if (_categories.isEmpty || forceRefresh) {
+      setState(() {
+        _isLoadingCategories = true;
+        _categoriesLoadFailed = false;
+      });
+    }
+    try {
+      final medicines = await MedicineCatalogService.getAllMedicines(
+        forceRefresh: forceRefresh,
+      );
+      if (!mounted) return;
+      setState(() {
+        _categories = MedicineCatalogService.buildCategories(medicines);
+        _categoriesLoadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _categoriesLoadFailed = _categories.isEmpty);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingCategories = false);
+      }
+    }
   }
 
   void _onSearchChanged(String val) {
@@ -90,13 +109,19 @@ class _SearchState extends State<Search> {
     final currentRequestId = ++_searchRequestId;
     setState(() => _isSearching = true);
     try {
-      final items = await ApiService.searchMedicines(
-        search: query.isNotEmpty ? query : null,
-        limit: 100,
-      );
+      final List<Medicine> parsed;
+      if (query.isEmpty) {
+        parsed = await MedicineCatalogService.getAllMedicines();
+      } else {
+        final items = await ApiService.searchMedicines(
+          search: query,
+          limit: 100,
+        );
+        parsed = items.map((m) => Medicine.fromJson(m)).toList();
+      }
       if (mounted && currentRequestId == _searchRequestId) {
         setState(() {
-          _liveMedicines = items.map((m) => Medicine.fromJson(m)).toList();
+          _liveMedicines = parsed;
           _lastCompletedQuery = query;
           _searchFailed = false;
         });
@@ -127,7 +152,7 @@ class _SearchState extends State<Search> {
   }
 
   Future<void> _openFilterSheet() async {
-    final fallbackCategories = _healthCategories
+    final fallbackCategories = _categories
         .map((c) => c.categoryQuery)
         .where((c) => c.toLowerCase() != 'all')
         .toList();
@@ -346,7 +371,7 @@ class _SearchState extends State<Search> {
 
   Widget _buildBrowseCategoriesView() {
     return RefreshIndicator(
-      onRefresh: () => _fetchLiveMedicines(''),
+      onRefresh: () => _loadDynamicCategories(forceRefresh: true),
       color: AppTheme.primary,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -400,29 +425,71 @@ class _SearchState extends State<Search> {
             ),
             const SizedBox(height: 16),
 
-            // ── 3. Clinical 2-Column Health Category Grid ─────────────────────
-            GridView.builder(
-              itemCount: _healthCategories.length,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.45,
+            // ── 3. Dynamic 2-Column Health Category Grid ────────────────────
+            if (_isLoadingCategories && _categories.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppTheme.primary),
+                ),
+              )
+            else if (_categoriesLoadFailed && _categories.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      color: AppTheme.mutedText,
+                      size: 32,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Could not load categories from catalogue.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () =>
+                          _loadDynamicCategories(forceRefresh: true),
+                      child: const Text('Tap to retry'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              GridView.builder(
+                itemCount: _categories.length,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.45,
+                ),
+                itemBuilder: (context, index) {
+                  final item = _categories[index];
+                  return _buildClinicalCategoryCard(item);
+                },
               ),
-              itemBuilder: (context, index) {
-                final item = _healthCategories[index];
-                return _buildClinicalCategoryCard(item);
-              },
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildClinicalCategoryCard(_HealthCategoryItem item) {
+  Widget _buildClinicalCategoryCard(DynamicMedicineCategory item) {
     return Semantics(
       button: true,
       label: '${item.label}, ${item.subtitle}',
@@ -516,81 +583,6 @@ class _SearchState extends State<Search> {
       ),
     );
   }
-
-  static const List<_HealthCategoryItem> _healthCategories = [
-    _HealthCategoryItem(
-      label: 'Fever & Pain Relief',
-      subtitle: 'Dolo 650, Calpol, Volini, Zerodol P',
-      categoryQuery: 'Pain & Fever',
-      icon: Icons.healing_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Allergy & Respiratory',
-      subtitle: 'Ascoril LS, Alex, Corex DX, Nasivion',
-      categoryQuery: 'Allergy & Respiratory',
-      icon: Icons.air_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Digestion & Acidity',
-      subtitle: 'Pan 40, Digene, Rablet',
-      categoryQuery: 'Gastro & Acid Reflux',
-      icon: Icons.medication_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Antibiotics',
-      subtitle: 'Azithral, Augmentin, Clavam',
-      categoryQuery: 'Antibiotics',
-      icon: Icons.medication_liquid_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Cardiac & BP',
-      subtitle: 'Concor, Losar, Ecosprin AV',
-      categoryQuery: 'Cardiac & Blood Pressure',
-      icon: Icons.favorite_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Diabetes Care',
-      subtitle: 'Glimy M, Glimisave M2',
-      categoryQuery: 'Diabetes Care',
-      icon: Icons.bloodtype_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Skin Care',
-      subtitle: 'Candid Cream',
-      categoryQuery: 'Skin Care',
-      icon: Icons.spa_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Vitamins & Supplements',
-      subtitle: 'Neurobion Forte, D-Rise 60K',
-      categoryQuery: 'Vitamins & Supplements',
-      icon: Icons.wb_sunny_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Antiseptic & Wound Care',
-      subtitle: 'Betadine Ointment',
-      categoryQuery: 'Antiseptic & Wound Care',
-      icon: Icons.medical_services_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Cholesterol Care',
-      subtitle: 'Rosuvas 10',
-      categoryQuery: 'Cholesterol Care',
-      icon: Icons.monitor_heart_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'Mental Health',
-      subtitle: 'Clonotril 0.5, Alprax 0.5',
-      categoryQuery: 'Mental Health',
-      icon: Icons.psychology_rounded,
-    ),
-    _HealthCategoryItem(
-      label: 'All Medicines',
-      subtitle: 'Browse complete pharmacy catalog',
-      categoryQuery: 'All',
-      icon: Icons.grid_view_rounded,
-    ),
-  ];
 
   Widget _buildSearchResultsView(
     String query,

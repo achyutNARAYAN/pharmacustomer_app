@@ -367,7 +367,10 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     try {
       OrderModel? placed;
       if (ApiService.token != null && ApiService.token!.isNotEmpty) {
-        placed = await ordersProvider.placeOrder(paymentMethod: 'COD');
+        placed = await ordersProvider.placeOrder(
+          paymentMethod: 'COD',
+          customerNote: cart.orderCustomerNote,
+        );
         _placedOrder = placed;
       }
       if (!mounted || _disposed) return;
@@ -395,7 +398,10 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     final ordersProvider = context.read<OrdersProvider>();
 
     try {
-      final order = await ordersProvider.placeOrder(paymentMethod: 'ONLINE');
+      final order = await ordersProvider.placeOrder(
+        paymentMethod: 'ONLINE',
+        customerNote: cart.orderCustomerNote,
+      );
       if (!mounted || _disposed) return;
       _placedOrder = order;
       // Server cart is now converted into this Order; clear local cart safely.

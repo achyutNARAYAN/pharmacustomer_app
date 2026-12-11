@@ -357,106 +357,149 @@ class _OrderReviewState extends State<OrderReview> {
             ),
           ],
           _card(
-            Row(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _iconBox(Icons.local_shipping_outlined),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _iconBox(Icons.local_shipping_outlined),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Express Delivery Slot',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isServiceable
-                                  ? const Color(0xFFE8F5E9)
-                                  : const Color(0xFFFFEBEE),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              isServiceable
-                                  ? 'Serviceable'
-                                  : 'Unserviceable PIN',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: isServiceable
-                                    ? const Color(0xFF2E7D32)
-                                    : const Color(0xFFC62828),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        deliveryAddress,
-                        style: const TextStyle(
-                          color: AppTheme.mutedText,
-                          height: 1.35,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed:
-                            cart.isLocked && cart.remainingHoldSeconds > 0
-                            ? null
-                            : () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      const Address(popOnSelect: true),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              const Text(
+                                'Express Delivery Slot',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                        child: Text(
-                          cart.isLocked && cart.remainingHoldSeconds > 0
-                              ? 'Address fixed during inventory hold'
-                              : 'Change delivery address',
-                        ),
-                      ),
-                      if (cart.allocatedStore != null) ...[
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.storefront_outlined,
-                              size: 15,
-                              color: AppTheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                'Pharmacy: ${_formatPharmacyName(cart.allocatedStore)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppTheme.primaryDark,
-                                  fontWeight: FontWeight.w600,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
                                 ),
+                                decoration: BoxDecoration(
+                                  color: isServiceable
+                                      ? const Color(0xFFE8F5E9)
+                                      : const Color(0xFFFFEBEE),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isServiceable
+                                      ? 'Serviceable'
+                                      : 'Unserviceable PIN',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: isServiceable
+                                        ? const Color(0xFF2E7D32)
+                                        : const Color(0xFFC62828),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            deliveryAddress,
+                            style: const TextStyle(
+                              color: AppTheme.mutedText,
+                              height: 1.35,
+                            ),
+                          ),
+                          if (activeAddress != null &&
+                              activeAddress.contactDisplay.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Receiver: ${activeAddress.contactDisplay}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textSecondary,
                               ),
                             ),
                           ],
+                          if (cart.isOrderingForFamilyMember) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryContainer.withValues(
+                                  alpha: 0.6,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppTheme.primary.withValues(
+                                    alpha: 0.25,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.people_rounded,
+                                    size: 15,
+                                    color: AppTheme.primaryDark,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Ordering for ${cart.orderingForDisplay}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.primaryDark,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (cart.allocatedStore != null) ...[
+                  const SizedBox(height: 12),
+                  const Divider(height: 1),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.storefront_outlined,
+                        size: 16,
+                        color: AppTheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Pharmacy: ${_formatPharmacyName(cart.allocatedStore)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.primaryDark,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -583,7 +626,27 @@ class _OrderReviewState extends State<OrderReview> {
                       fontSize: 13,
                     ),
                   ),
-                  if (attachedPrescription?.patientName?.trim().isNotEmpty ==
+                  if (cart.isOrderingForFamilyMember) ...[
+                    Text(
+                      'Patient: ${cart.orderingForDisplay}',
+                      style: const TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (cart.selectedPatient?.allergies.isNotEmpty == true)
+                      Text(
+                        'Allergies: ${cart.selectedPatient!.allergies.join(', ')}',
+                        style: const TextStyle(
+                          color: AppTheme.warningText,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ] else if (attachedPrescription?.patientName
+                          ?.trim()
+                          .isNotEmpty ==
                       true)
                     Text(
                       'For ${attachedPrescription!.patientName}',

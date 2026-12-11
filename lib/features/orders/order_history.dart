@@ -879,11 +879,11 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
     });
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC), // Modern off-white background
+      backgroundColor: AppTheme.background,
       appBar: AppBar(
         centerTitle: true,
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.background,
         title: const Text(
           'Your Orders',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
