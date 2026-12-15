@@ -157,6 +157,15 @@ class ApiService {
     return res is Map<String, dynamic> ? res : {'mobileNumber': mobileNumber};
   }
 
+  /// Extracts a dev/test OTP returned by the backend `send-otp` response, if present.
+  static String? extractDevOtp(Map<String, dynamic> res) {
+    final nested = res['data'] is Map ? res['data'] as Map : null;
+    final raw = (res['devOtp'] ?? res['otp'] ?? nested?['devOtp'] ?? nested?['otp'])
+        ?.toString()
+        .trim();
+    return (raw != null && raw.isNotEmpty) ? raw : null;
+  }
+
   /// Verify OTP and store bearer JWT token
   static Future<Map<String, dynamic>> verifyOtp(String mobileNumber, String otp) async {
     final res = await post(ApiConstants.verifyOtp, body: {'mobileNumber': mobileNumber, 'otp': otp});

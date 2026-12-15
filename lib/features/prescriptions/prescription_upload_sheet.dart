@@ -114,7 +114,7 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
             ],
           ),
           const Text(
-            'Our certified pharmacists will review and add medicines to your cart in 10 minutes',
+            'Our certified pharmacists will review and add medicines to your cart in 30-45 minutes',
             style: TextStyle(
               fontSize: 13,
               color: AppTheme.textSecondary,

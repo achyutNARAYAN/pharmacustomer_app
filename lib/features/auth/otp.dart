@@ -16,10 +16,12 @@ import '../onboarding/profile_setup.dart';
 class Otp extends StatefulWidget {
   final String? phoneNumber;
   final int initialCooldown;
+  final String? devOtp;
   const Otp({
     super.key,
     this.phoneNumber,
     this.initialCooldown = 60,
+    this.devOtp,
   });
 
   @override
@@ -33,12 +35,24 @@ class _OtpState extends State<Otp> {
   String? _errorMessage;
   bool _isVerifying = false;
   int _secondsLeft = 60;
+  String? _devOtp;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    _devOtp = widget.devOtp;
     _startTimer(widget.initialCooldown);
+  }
+
+  @override
+  void didUpdateWidget(covariant Otp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.devOtp != oldWidget.devOtp &&
+        widget.devOtp != null &&
+        widget.devOtp!.isNotEmpty) {
+      _devOtp = widget.devOtp;
+    }
   }
 
   void _startTimer([int? seconds]) {
@@ -64,8 +78,10 @@ class _OtpState extends State<Otp> {
         try {
           final res = await ApiService.sendOtp(phone);
           final cooldown = (res['cooldownSeconds'] as num?)?.toInt() ?? 60;
-          _startTimer(cooldown);
+          final nextOtp = ApiService.extractDevOtp(res);
           if (!mounted) return;
+          setState(() => _devOtp = nextOtp);
+          _startTimer(cooldown);
           AppToast.success(context, 'New OTP sent to your number');
         } catch (e) {
           if (!mounted) return;
@@ -256,7 +272,68 @@ class _OtpState extends State<Otp> {
                     ),
                   ],
                 ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 20),
+              if (_devOtp != null && _devOtp!.isNotEmpty) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _isVerifying
+                      ? null
+                      : () {
+                          final code = _devOtp!;
+                          setState(() {
+                            hasError = false;
+                            _errorMessage = null;
+                            _otpController.value = TextEditingValue(
+                              text: code,
+                              selection: TextSelection.collapsed(offset: code.length),
+                            );
+                          });
+                          if (code.length == 6) _verifyOtp();
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.key_rounded, size: 16, color: AppTheme.primary),
+                        const SizedBox(width: 8),
+                        Text(
+                          'OTP: $_devOtp',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.5,
+                            color: AppTheme.primaryDark,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'Tap to fill',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ] else
+                const SizedBox(height: 12),
               Stack(
                 alignment: Alignment.center,
                 children: [
@@ -422,7 +499,68 @@ class _OtpState extends State<Otp> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 20),
+              if (_devOtp != null && _devOtp!.isNotEmpty) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _isVerifying
+                      ? null
+                      : () {
+                          final code = _devOtp!;
+                          setState(() {
+                            hasError = false;
+                            _errorMessage = null;
+                            _otpController.value = TextEditingValue(
+                              text: code,
+                              selection: TextSelection.collapsed(offset: code.length),
+                            );
+                          });
+                          if (code.length == 6) _verifyOtp();
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.key_rounded, size: 16, color: AppTheme.primary),
+                        const SizedBox(width: 8),
+                        Text(
+                          'OTP: $_devOtp',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.5,
+                            color: AppTheme.primaryDark,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'Tap to fill',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ] else
+                const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: _isVerifying ? null : _verifyOtp,
                 child: _isVerifying

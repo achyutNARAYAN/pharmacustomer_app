@@ -34,11 +34,16 @@ class _LoginState extends State<Login> {
     try {
       final res = await ApiService.sendOtp(phone);
       final cooldown = (res['cooldownSeconds'] as num?)?.toInt() ?? 60;
+      final devOtp = ApiService.extractDevOtp(res);
       if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => Otp(phoneNumber: phone, initialCooldown: cooldown),
+          builder: (context) => Otp(
+            phoneNumber: phone,
+            initialCooldown: cooldown,
+            devOtp: devOtp,
+          ),
         ),
       );
     } catch (e) {

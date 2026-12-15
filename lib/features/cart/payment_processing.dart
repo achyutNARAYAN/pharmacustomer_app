@@ -16,6 +16,7 @@ import '../auth/login.dart';
 import '../orders/order_history.dart';
 import '../orders/providers/orders_provider.dart';
 import 'order_placed.dart';
+import 'phonepe_checkout_webview.dart';
 import 'providers/cart_notifier.dart';
 
 typedef PaymentUrlLauncher = Future<bool> Function(Uri uri);
@@ -188,6 +189,8 @@ class _PaymentProcessingState extends State<PaymentProcessing>
   Timer? _awaitingPollTimer;
   bool _disposed = false;
   bool _didNavigateToOrderPlaced = false;
+  bool _isWebViewOpen = false;
+  String _activeRedirectUrl = ApiService.defaultPaymentRedirectUrl;
 
   // Snapshot captured before cart is cleared so OrderPlaced renders full receipt.
   late List<CartItem> _snapshotItems;
@@ -502,10 +505,12 @@ class _PaymentProcessingState extends State<PaymentProcessing>
 
     try {
       final idempotencyKey = await _ensureIdempotencyKey(ordersProvider);
+      final redirectUrl = ApiService.resolvePaymentRedirectUrl(orderId: _orderKey);
+      _activeRedirectUrl = redirectUrl;
       final session = await ordersProvider.initiatePayment(
         orderIdOrCode: _orderKey,
         idempotencyKey: idempotencyKey,
-        redirectUrl: ApiService.resolvePaymentRedirectUrl(orderId: _orderKey),
+        redirectUrl: redirectUrl,
       );
       if (!mounted || _disposed) return;
 
@@ -621,6 +626,30 @@ class _PaymentProcessingState extends State<PaymentProcessing>
     _setPhase(_PaymentPhase.awaitingCheckout);
     _startAwaitingCheckoutPoll();
 
+    if (!kIsWeb && widget.urlLauncher == null) {
+      _isWebViewOpen = true;
+      try {
+        await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (_) => PhonePeCheckoutWebView(
+              paymentUrl: rawUrl,
+              redirectUrl: _activeRedirectUrl,
+              orderCode: _orderKey,
+            ),
+          ),
+        );
+      } finally {
+        _isWebViewOpen = false;
+      }
+      if (!mounted || _disposed || _didNavigateToOrderPlaced) return;
+      if (_phase == _PaymentPhase.awaitingCheckout &&
+          !_isPolling &&
+          !_isActionInFlight) {
+        await _verifyPaymentStatus();
+      }
+      return;
+    }
+
     try {
       final launcher =
           widget.urlLauncher ??
@@ -691,6 +720,10 @@ class _PaymentProcessingState extends State<PaymentProcessing>
         _awaitingPollTimer?.cancel();
         _awaitingPollTimer = null;
         _latestStatus = status;
+        if (_isWebViewOpen && mounted && Navigator.of(context).canPop()) {
+          _isWebViewOpen = false;
+          Navigator.of(context).pop(true);
+        }
         await _handleSettledStatus(status);
         if (!kIsWeb && widget.urlLauncher == null) {
           try {
