@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme.dart';
 import '../../core/services/api_service.dart';
@@ -15,10 +17,43 @@ class Login extends StatefulWidget {
 
 class _LoginState extends State<Login> {
   final TextEditingController _phoneController = TextEditingController();
+  late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
   bool _isLoading = false;
+  String? _phoneError;
+
+  static const String _termsUrl = 'https://pharmacustomer.com/terms';
+  static const String _privacyUrl = 'https://pharmacustomer.com/privacy';
+
+  @override
+  void initState() {
+    super.initState();
+    _termsRecognizer = TapGestureRecognizer()
+      ..onTap = () => _openLegalLink(_termsUrl, 'Terms & Conditions');
+    _privacyRecognizer = TapGestureRecognizer()
+      ..onTap = () => _openLegalLink(_privacyUrl, 'Privacy Policy');
+  }
+
+  Future<void> _openLegalLink(String rawUrl, String label) async {
+    try {
+      final launched = await launchUrl(
+        Uri.parse(rawUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        AppToast.info(context, '$label will be available at $rawUrl');
+      }
+    } catch (_) {
+      if (mounted) {
+        AppToast.info(context, '$label will be available at $rawUrl');
+      }
+    }
+  }
 
   @override
   void dispose() {
+    _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     _phoneController.dispose();
     super.dispose();
   }
@@ -26,11 +61,13 @@ class _LoginState extends State<Login> {
   Future<void> _submit() async {
     final phone = _phoneController.text.trim();
     if (phone.length != 10) {
-      AppToast.error(context, 'Please enter a valid 10-digit mobile number');
+      setState(() => _phoneError = 'Please enter a valid 10-digit mobile number');
       return;
     }
-
-    setState(() => _isLoading = true);
+    setState(() {
+      _phoneError = null;
+      _isLoading = true;
+    });
     try {
       final res = await ApiService.sendOtp(phone);
       final cooldown = (res['cooldownSeconds'] as num?)?.toInt() ?? 60;
@@ -127,15 +164,21 @@ class _LoginState extends State<Login> {
                         Expanded(
                           child: TextField(
                             controller: _phoneController,
-                            keyboardType: TextInputType.number,
+                            keyboardType: TextInputType.phone,
                             maxLength: 10,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(10),
                             ],
-                            decoration: const InputDecoration(
+                            onChanged: (val) {
+                              if (_phoneError != null && val.trim().length == 10) {
+                                setState(() => _phoneError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
                               hintText: 'Enter mobile number',
-                              suffixIcon: Icon(Icons.phone, color: AppTheme.primary),
+                              errorText: _phoneError,
+                              suffixIcon: const Icon(Icons.phone, color: AppTheme.primary),
                               counterText: '',
                             ),
                             onSubmitted: (_) => _submit(),
@@ -159,42 +202,77 @@ class _LoginState extends State<Login> {
                 ),
               ),
               const SizedBox(height: 48),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    disabledBackgroundColor: AppTheme.primary,
-                    disabledForegroundColor: Colors.white,
-                  ),
-                  child: _isLoading
-                      ? const Center(
-                          child: SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _phoneController,
+                builder: (context, value, _) {
+                  final isValid = value.text.trim().length == 10;
+                  final enabled = isValid && !_isLoading;
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: enabled ? _submit : null,
+                      style: ElevatedButton.styleFrom(
+                        disabledBackgroundColor: _isLoading
+                            ? AppTheme.primary
+                            : AppTheme.surfaceContainerDim,
+                        disabledForegroundColor: _isLoading
+                            ? Colors.white
+                            : AppTheme.textSecondary,
+                      ),
+                      child: _isLoading
+                          ? const Center(
+                              child: SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            )
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text('Get OTP'),
+                                SizedBox(width: 8),
+                                Icon(Icons.arrow_forward, size: 18),
+                              ],
                             ),
-                          ),
-                        )
-                      : const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('Get OTP'),
-                            SizedBox(width: 8),
-                            Icon(Icons.arrow_forward, size: 18),
-                          ],
-                        ),
-                ),
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 32),
-              const Center(
-                child: Text(
-                  'By continuing, you agree to our Terms & Conditions and Privacy Policy.',
+              Center(
+                child: Text.rich(
+                  TextSpan(
+                    style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                    children: [
+                      const TextSpan(text: 'By continuing, you agree to our '),
+                      TextSpan(
+                        text: 'Terms & Conditions',
+                        recognizer: _termsRecognizer,
+                        style: const TextStyle(
+                          color: AppTheme.primaryDark,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                      const TextSpan(text: ' and '),
+                      TextSpan(
+                        text: 'Privacy Policy',
+                        recognizer: _privacyRecognizer,
+                        style: const TextStyle(
+                          color: AppTheme.primaryDark,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                      const TextSpan(text: '.'),
+                    ],
+                  ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ),
             ],

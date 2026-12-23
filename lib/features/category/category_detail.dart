@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../core/models/medicine_model.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/medicine_catalog_service.dart';
+import '../cart/cart.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../medicine/medicine_detail.dart';
 import 'widgets/medicine_list_card.dart';
 
@@ -212,6 +215,7 @@ class _CategoryDetailState extends State<CategoryDetail>
             discount: med.discount,
             badge: med.badge,
             requiresPrescription: med.requiresPrescription,
+            isInjectable: med.isInjectable,
             tag: med.tag ?? '1 Unit',
             imageUrl: med.imageUrl,
             onTap: () => _openMedicineDetail(med),
@@ -238,12 +242,61 @@ class _CategoryDetailState extends State<CategoryDetail>
       ),
       actions: [
         IconButton(
+          tooltip: 'Search medicines',
           icon: const Icon(Icons.search, color: AppTheme.text),
           onPressed: () => Navigator.pop(context),
         ),
         IconButton(
+          tooltip: 'Refresh list',
           icon: const Icon(Icons.refresh, color: AppTheme.primary),
           onPressed: _fetchMedicines,
+        ),
+        Consumer<CartNotifier>(
+          builder: (context, cart, _) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                tooltip: cart.totalCount > 0
+                    ? 'Cart, ${cart.totalCount} items'
+                    : 'Cart',
+                icon: const Icon(
+                  Icons.shopping_bag_outlined,
+                  color: AppTheme.text,
+                ),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const Cart()),
+                ),
+              ),
+              if (cart.totalCount > 0)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: AppTheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      child: Text(
+                        '${cart.totalCount}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
       bottom: PreferredSize(

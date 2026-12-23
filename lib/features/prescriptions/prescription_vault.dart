@@ -22,6 +22,7 @@ class PrescriptionVault extends StatefulWidget {
   final String? patientId;
   final List<String> allergies;
   final VoidCallback? onBack;
+  final bool isTabRoot;
 
   const PrescriptionVault({
     super.key,
@@ -29,6 +30,7 @@ class PrescriptionVault extends StatefulWidget {
     this.patientId,
     this.allergies = const [],
     this.onBack,
+    this.isTabRoot = false,
   });
 
   @override
@@ -127,10 +129,14 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
       backgroundColor: AppTheme.background,
       appBar: AppBar(
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: _handleBack,
-        ),
+        automaticallyImplyLeading: !widget.isTabRoot,
+        leading: widget.isTabRoot
+            ? null
+            : IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                onPressed: _handleBack,
+              ),
         title: const Text('Prescription Vault'),
         actions: [
           IconButton(

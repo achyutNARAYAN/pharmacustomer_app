@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../core/services/api_service.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/widgets/app_toast.dart';
+import '../auth/login.dart';
 import '../auth/models/auth_session.dart';
 import '../auth/providers/auth_provider.dart';
 import '../home/main_nav_wrapper.dart';
@@ -18,11 +19,13 @@ class ProfileSetup extends StatefulWidget {
 }
 
 class _ProfileSetupState extends State<ProfileSetup> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _dobController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   DateTime? _selectedDobDate;
   String? _selectedGender;
+  bool _showGenderError = false;
   late String _phoneNumber;
   bool _isSaving = false;
 
@@ -45,9 +48,10 @@ class _ProfileSetupState extends State<ProfileSetup> {
   Future<void> _selectDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(1995, 1, 1),
+      initialDate: _selectedDobDate ?? DateTime(1995, 1, 1),
       firstDate: DateTime(1940),
       lastDate: DateTime.now(),
+      initialDatePickerMode: DatePickerMode.year,
     );
     if (picked != null) {
       setState(() {
@@ -55,15 +59,50 @@ class _ProfileSetupState extends State<ProfileSetup> {
         _dobController.text =
             '${picked.day.toString().padLeft(2, '0')} / ${picked.month.toString().padLeft(2, '0')} / ${picked.year}';
       });
+      _formKey.currentState?.validate();
+    }
+  }
+
+  Future<void> _confirmLeaveSetup() async {
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave profile setup?'),
+        content: const Text(
+          'You\'ll need to complete your profile before continuing. Return to login?',
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppTheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Return to login'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Stay'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLeave == true && mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const Login()),
+        (_) => false,
+      );
     }
   }
 
   Future<void> _completeProfile() async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty || _dobController.text.isEmpty || _selectedGender == null) {
-      AppToast.error(context, 'Please enter your name, date of birth, and gender');
+    final formValid = _formKey.currentState?.validate() ?? false;
+    final genderMissing = _selectedGender == null;
+    if (genderMissing != _showGenderError) {
+      setState(() => _showGenderError = genderMissing);
+    }
+    if (!formValid || genderMissing) {
       return;
     }
+    final name = _nameController.text.trim();
     final dobIso = _selectedDobDate != null
         ? '${_selectedDobDate!.year}-${_selectedDobDate!.month.toString().padLeft(2, '0')}-${_selectedDobDate!.day.toString().padLeft(2, '0')}'
         : '';
@@ -134,100 +173,139 @@ class _ProfileSetupState extends State<ProfileSetup> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: const BackButton(color: AppTheme.text),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Complete Your Profile',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppTheme.text),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Help us personalize your medicine delivery and order receipts',
-                style: TextStyle(color: Colors.grey, fontSize: 14),
-              ),
-              const SizedBox(height: 28),
-              _buildLabel('Full Name *', 'As per Gov ID'),
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.badge_outlined),
-                  hintText: 'Enter full name',
-                ),
-              ),
-              const SizedBox(height: 20),
-              _buildLabel('Date of Birth *', ''),
-              TextField(
-                controller: _dobController,
-                readOnly: true,
-                onTap: _selectDate,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.calendar_today_outlined),
-                  hintText: 'DD / MM / YYYY',
-                ),
-              ),
-              const SizedBox(height: 20),
-              _buildLabel('Email Address (Optional)', ''),
-              TextField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.email_outlined),
-                  hintText: 'Enter email address',
-                ),
-              ),
-              const SizedBox(height: 20),
-              const Text('Gender', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.text)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: _genders.map((gender) {
-                  final isSelected = _selectedGender == gender;
-                  return SizedBox(
-                    width: (MediaQuery.of(context).size.width - 60) / 2,
-                    child: OutlinedButton(
-                      onPressed: () => setState(() => _selectedGender = gender),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: isSelected ? AppTheme.primary : Colors.white,
-                        foregroundColor: isSelected ? Colors.white : AppTheme.text,
-                        side: BorderSide(color: isSelected ? AppTheme.primary : Colors.grey.shade300),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: Text(gender),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _confirmLeaveSetup();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            tooltip: 'Back to login',
+            icon: const Icon(Icons.arrow_back, color: AppTheme.text),
+            onPressed: _confirmLeaveSetup,
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Complete Your Profile',
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppTheme.text),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Help us personalize your medicine delivery and order receipts',
+                    style: TextStyle(color: AppTheme.mutedText, fontSize: 14),
+                  ),
+                  const SizedBox(height: 28),
+                  _buildLabel('Full Name *', 'As per Gov ID'),
+                  TextFormField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    validator: (val) => (val == null || val.trim().isEmpty)
+                        ? 'Please enter your full name'
+                        : null,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.badge_outlined),
+                      hintText: 'Enter full name',
                     ),
-                  );
-                }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  _buildLabel('Date of Birth *', ''),
+                  TextFormField(
+                    controller: _dobController,
+                    readOnly: true,
+                    onTap: _selectDate,
+                    validator: (val) => (val == null || val.trim().isEmpty)
+                        ? 'Please select your date of birth'
+                        : null,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.calendar_today_outlined),
+                      hintText: 'DD / MM / YYYY',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _buildLabel('Email Address (Optional)', ''),
+                  TextFormField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (val) {
+                      final trimmed = val?.trim() ?? '';
+                      if (trimmed.isEmpty) return null;
+                      if (!trimmed.contains('@') || !trimmed.contains('.')) {
+                        return 'Please enter a valid email address';
+                      }
+                      return null;
+                    },
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.email_outlined),
+                      hintText: 'Enter email address',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Gender *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.text)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: _genders.map((gender) {
+                      final isSelected = _selectedGender == gender;
+                      return SizedBox(
+                        width: (MediaQuery.of(context).size.width - 60) / 2,
+                        child: OutlinedButton(
+                          onPressed: () => setState(() {
+                            _selectedGender = gender;
+                            _showGenderError = false;
+                          }),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: isSelected ? AppTheme.primary : Colors.white,
+                            foregroundColor: isSelected ? Colors.white : AppTheme.text,
+                            side: BorderSide(color: isSelected ? AppTheme.primary : Colors.grey.shade300),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: Text(gender),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  if (_showGenderError) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Please select a gender option',
+                      style: TextStyle(color: AppTheme.error, fontSize: 12),
+                    ),
+                  ],
+                  const SizedBox(height: 48),
+                  ElevatedButton(
+                    onPressed: _isSaving ? null : _completeProfile,
+                    child: _isSaving
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text('Complete Profile'),
+                              SizedBox(width: 8),
+                              Icon(Icons.arrow_forward, size: 18),
+                            ],
+                          ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 48),
-              ElevatedButton(
-                onPressed: _isSaving ? null : _completeProfile,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('Complete Profile'),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward, size: 18),
-                        ],
-                      ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

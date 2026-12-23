@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../cart/providers/cart_notifier.dart';
+import '../profile/providers/customer_address_provider.dart';
+import '../profile/providers/profile_notifier.dart';
 import '../../core/theme.dart';
+import 'address.dart';
+import 'checkout_blocker.dart';
 import 'coupon_offers.dart';
 import 'order_review.dart';
 
@@ -17,12 +21,55 @@ class _PaymentState extends State<Payment> {
   String method = 'UPI';
   String? upiApp;
   bool _openingReview = false;
+  bool _redirectingToAddress = false;
 
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartNotifier>();
+    final addressProvider = context.watch<CustomerAddressProvider?>();
+    final profile = context.watch<ProfileNotifier?>();
+    final activeAddress =
+        addressProvider?.selectedAddress ?? addressProvider?.defaultAddress;
+    final lockedAddressId =
+        cart.isLocked ? cart.remoteCart?.deliveryAddress?.addressId : null;
+    final hasAddress = hasValidCheckoutAddress(
+      isLocked: cart.isLocked,
+      lockedAddressId: lockedAddressId,
+      selectedOrDefaultAddress: activeAddress,
+      hasLoadedAddressProvider: addressProvider?.hasLoaded ?? false,
+      fallbackProfileAddress: profile?.address,
+    );
+
+    if (!hasAddress) {
+      if (!_redirectingToAddress) {
+        _redirectingToAddress = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const Address()),
+          );
+        });
+      }
+      return const Scaffold(
+        backgroundColor: AppTheme.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     final payable = cart.totalPrice;
     final hasCoupon = cart.couponCode != null;
+    final isRxSatisfied = !cart.hasRxLines || cart.hasPrescriptionAttached;
+    final isOrderReady = hasAddress && isRxSatisfied;
+    final deliverToLabel = activeAddress?.displayDetails ??
+        ((profile?.address.trim().isNotEmpty ?? false)
+            ? profile!.address.trim()
+            : 'Selected address');
+    final patientLabel = cart.isOrderingForFamilyMember
+        ? cart.orderingForDisplay
+        : ((profile?.name.trim().isNotEmpty ?? false)
+            ? '${profile!.name.trim()} (Self)'
+            : 'Self');
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -84,25 +131,90 @@ class _PaymentState extends State<Payment> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(color: AppTheme.surfaceLow, borderRadius: BorderRadius.circular(14)),
-                  child: Row(children: [
-                    const Icon(Icons.verified_outlined, color: AppTheme.primary, size: 19),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        hasCoupon
-                            ? 'Coupon \'${cart.couponCode}\' applied · Saved ₹${(cart.discountPaise / 100).toStringAsFixed(0)}'
-                            : (cart.discountPaise > 0
-                                ? 'Saved ₹${(cart.discountPaise / 100).toStringAsFixed(0)} on this order'
-                                : 'Verified order · Ready for checkout'),
-                        style: const TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.w700),
-                      ),
+                if (isOrderReady || hasCoupon || cart.discountPaise > 0) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: isOrderReady ? AppTheme.surfaceLow : AppTheme.warningBg,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ]),
+                    child: Row(children: [
+                      Icon(
+                        isOrderReady ? Icons.verified_outlined : Icons.warning_amber_rounded,
+                        color: isOrderReady ? AppTheme.primary : const Color(0xFFB45309),
+                        size: 19,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          !isOrderReady
+                              ? 'Prescription required before placing this order'
+                              : (hasCoupon
+                                  ? 'Coupon \'${cart.couponCode}\' applied · Saved ₹${(cart.discountPaise / 100).toStringAsFixed(0)}'
+                                  : (cart.discountPaise > 0
+                                      ? 'Saved ₹${(cart.discountPaise / 100).toStringAsFixed(0)} on this order'
+                                      : 'Verified order · Ready for checkout')),
+                          style: TextStyle(
+                            color: isOrderReady ? AppTheme.primaryDark : const Color(0xFF92400E),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                // Compact read-only order summary (F11)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.outlineBorder),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 16, color: AppTheme.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              deliverToLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppTheme.text),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            child: const Text('Change', style: TextStyle(fontSize: 12)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.person_outline_rounded, size: 16, color: AppTheme.primaryDark),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '$patientLabel · ${cart.totalCount} ${cart.totalCount == 1 ? 'item' : 'items'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const Divider(height: 28),
+                const Divider(height: 24),
                 const Text(
                   'TO PAY',
                   style: TextStyle(fontSize: 12, color: AppTheme.mutedText, letterSpacing: .5),
@@ -225,7 +337,7 @@ class _PaymentState extends State<Payment> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
           child: ElevatedButton.icon(
-            onPressed: _openingReview
+            onPressed: (_openingReview || !isOrderReady)
                 ? null
                 : () async {
                     setState(() => _openingReview = true);

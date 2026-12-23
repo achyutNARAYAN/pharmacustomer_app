@@ -620,35 +620,77 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
 
               const SizedBox(height: 14),
 
-              // ── Footer: Clean Email Support Option ────────────────────────
-              Center(
+              // ── Footer: Full-width Email Support Row (F21) ────────────────
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
                 child: InkWell(
                   onTap: () async {
                     await _sendEmail();
                     if (context.mounted) Navigator.pop(context);
                   },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.outlineBorder, width: 1.2),
+                    ),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.mail_outline_rounded, size: 16, color: AppTheme.primary),
-                        const SizedBox(width: 7),
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.mail_outline_rounded,
+                            color: AppTheme.primary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              TextSpan(text: 'Need formal assistance? '),
-                              TextSpan(
-                                text: 'Email Support',
+                              Text(
+                                'Email Support',
                                 style: TextStyle(
-                                  color: AppTheme.primary,
-                                  fontWeight: FontWeight.w700,
-                                  decoration: TextDecoration.underline,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.text,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                _supportEmail,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.textSecondary,
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.surfaceLow,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 17,
+                            color: AppTheme.primary,
                           ),
                         ),
                       ],

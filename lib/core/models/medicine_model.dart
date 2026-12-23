@@ -1,5 +1,29 @@
 import '../constants/medicine_images.dart';
 
+/// Converts raw backend drug-schedule codes (e.g. `SCHEDULE_H`) into
+/// human-readable UI labels so API enums never leak to customers.
+String formatScheduleLabel(String? raw) {
+  final normalized = (raw ?? '').trim().toUpperCase().replaceAll(' ', '_');
+  return switch (normalized) {
+    'SCHEDULE_H' => 'Rx · Schedule H',
+    'SCHEDULE_H1' => 'Rx · Schedule H1',
+    'SCHEDULE_X' => 'Rx · Schedule X',
+    'SCHEDULE_G' => 'Rx · Schedule G',
+    'OTC' || '' => 'Rx',
+    _ => 'Rx',
+  };
+}
+
+/// Returns true when a medicine dosage form or name indicates an injectable.
+bool isInjectableDosageForm(String? value) {
+  final lower = (value ?? '').trim().toLowerCase();
+  if (lower.isEmpty) return false;
+  return lower.contains('inject') ||
+      lower.contains('vial') ||
+      lower.contains('ampoule') ||
+      lower.contains('infusion');
+}
+
 class Medicine {
   final String? id;
   final String? medicineCode;
@@ -52,6 +76,9 @@ class Medicine {
     this.stockQuantity,
     this.isActive = true,
   });
+
+  bool get isInjectable =>
+      isInjectableDosageForm(dosageForm) || isInjectableDosageForm(name);
 
   /// Canonical price in integer paise for exact filtering and sorting.
   int get effectivePricePaise {
@@ -112,7 +139,7 @@ class Medicine {
       price: priceRupees,
       mrp: priceRupees,
       discount: json['discount']?.toString() ?? 'Best Price',
-      badge: isRx ? 'Prescription Required ($scheduleVal)' : 'OTC',
+      badge: isRx ? formatScheduleLabel(scheduleVal) : 'OTC',
       requiresPrescription: isRx,
       tag: json['packSize']?.toString() ?? json['tag']?.toString() ?? '1 Unit',
       category: json['category']?.toString(),

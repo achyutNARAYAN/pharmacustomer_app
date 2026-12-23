@@ -14,10 +14,13 @@ import '../prescriptions/prescription_vault.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../prescriptions/prescription_review.dart';
 import '../profile/providers/profile_notifier.dart';
+import '../profile/providers/customer_address_provider.dart';
 import '../profile/providers/patient_profiles_provider.dart';
 import '../profile/models/patient_profile.dart';
+import '../profile/widgets/add_edit_address_sheet.dart';
 import '../profile/widgets/add_edit_patient_sheet.dart';
 import 'address.dart';
+import 'checkout_blocker.dart';
 import 'payment.dart';
 import 'coupon_offers.dart';
 
@@ -31,8 +34,23 @@ class Cart extends StatelessWidget {
     final rxStatus = rxProvider?.latestStatus ?? PrescriptionStatus.noneAttached;
     final isHydrating = cart.status == LoadStatus.hydrating;
     final profile = context.watch<ProfileNotifier?>();
+    final addressProvider = context.watch<CustomerAddressProvider?>();
+    final activeAddress =
+        addressProvider?.selectedAddress ?? addressProvider?.defaultAddress;
+    final lockedAddressId =
+        cart.isLocked ? cart.remoteCart?.deliveryAddress?.addressId : null;
 
-    final hasValidAddress = (profile?.address.isNotEmpty ?? false) && profile!.address != 'Set delivery location';
+    final hasValidAddress = hasValidCheckoutAddress(
+      isLocked: cart.isLocked,
+      lockedAddressId: lockedAddressId,
+      selectedOrDefaultAddress: activeAddress,
+      hasLoadedAddressProvider: addressProvider?.hasLoaded ?? false,
+      fallbackProfileAddress: profile?.address,
+    );
+    final displayAddress = activeAddress?.displayDetails ??
+        (hasValidAddress && profile != null
+            ? profile.address
+            : 'Select delivery address');
 
     final freeDeliveryThresholdPaise = 50000; // ₹500.00
     final currentPaise = cart.itemsTotalPaise;
@@ -41,6 +59,28 @@ class Cart extends StatelessWidget {
 
     final requiresRx = cart.hasRxLines;
     final hasRxAttached = cart.hasPrescriptionAttached;
+    final blocker = resolveCheckoutBlocker(
+      isLocked: cart.isLocked,
+      hasValidAddress: hasValidAddress,
+      requiresRx: requiresRx,
+      hasRxAttached: hasRxAttached,
+    );
+    final firstRxName = firstRxItemName(cart.items);
+    final blockerReason = switch (blocker) {
+      CheckoutBlocker.noAddress =>
+        'Add a delivery address to proceed to checkout',
+      CheckoutBlocker.prescriptionMissing => firstRxName != null
+          ? 'Attach a prescription for $firstRxName'
+          : 'Attach an approved prescription to proceed',
+      null => null,
+    };
+    final ctaLabel = cart.isLocked
+        ? 'Continue Checkout'
+        : switch (blocker) {
+            CheckoutBlocker.noAddress => 'Add delivery address',
+            CheckoutBlocker.prescriptionMissing => 'Attach prescription',
+            null => 'Proceed to Checkout',
+          };
 
     String? attachedRxName = cart.attachedPrescriptionName;
     if (attachedRxName == null && cart.prescriptionId != null && rxProvider != null) {
@@ -111,9 +151,7 @@ class Cart extends StatelessWidget {
 
                       // 1. Unified Delivery Address + Ordering For Context Card
                       _DeliveryContextCard(
-                        addressText: hasValidAddress
-                            ? profile.address
-                            : 'Select delivery address',
+                        addressText: displayAddress,
                         selectedPatient: cart.selectedPatient,
                         fallbackSelfName: (profile?.name.isNotEmpty ?? false)
                             ? profile!.name
@@ -356,94 +394,149 @@ class Cart extends StatelessWidget {
               ),
               child: SafeArea(
                 top: false,
-                minimum: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    minimumSize: const Size(double.infinity, 54),
-                  ),
-                  onPressed: () {
-                    if (cart.isLocked) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(builder: (_) => const Payment()),
-                      );
-                      return;
-                    }
-                    if (requiresRx && !hasRxAttached) {
-                      AppToast.info(
-                        context,
-                        'Schedule H medicine requires an approved doctor\'s prescription. Please attach one to proceed.',
-                        actionLabel: 'Attach',
-                        onAction: () => _openPrescriptionPicker(context, cart),
-                      );
-                      return;
-                    }
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(builder: (_) => const Address()),
-                    );
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                cart.remoteCart?.formattedTotalPayable ??
-                                    '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
-                                maxLines: 1,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.15,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              'TOTAL PAYABLE',
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.5,
-                                color: Colors.white.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            cart.isLocked ? 'Continue Checkout' : 'Proceed to Checkout',
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
+                minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (blockerReason != null) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF8E1),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFFCD34D),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          const Icon(Icons.arrow_forward_rounded, size: 18),
-                        ],
+                          child: Row(
+                            children: [
+                              Icon(
+                                blocker == CheckoutBlocker.noAddress
+                                    ? Icons.location_off_outlined
+                                    : Icons.description_outlined,
+                                size: 16,
+                                color: const Color(0xFFB45309),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  blockerReason,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF92400E),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
-                  ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        minimumSize: const Size(double.infinity, 54),
+                      ),
+                      onPressed: () {
+                        if (cart.isLocked) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const Payment(),
+                            ),
+                          );
+                          return;
+                        }
+                        if (blocker == CheckoutBlocker.noAddress) {
+                          _handleMissingAddress(context);
+                          return;
+                        }
+                        if (blocker == CheckoutBlocker.prescriptionMissing) {
+                          _openPrescriptionPicker(context, cart);
+                          return;
+                        }
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const Address(),
+                          ),
+                        );
+                      },
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    cart.remoteCart?.formattedTotalPayable ??
+                                        '₹${(cart.totalPayablePaise / 100).toStringAsFixed(0)}',
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  'TOTAL PAYABLE',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.5,
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                ctaLabel,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.arrow_forward_rounded, size: 18),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -761,8 +854,43 @@ class Cart extends StatelessWidget {
     );
   }
 
+  Future<void> _handleMissingAddress(BuildContext context) async {
+    final addressProvider = context.read<CustomerAddressProvider?>();
+    final profile = context.read<ProfileNotifier?>();
+
+    // If the user has zero saved addresses, open Add Address directly (1 tap less).
+    if (addressProvider != null && addressProvider.addresses.isEmpty) {
+      final picked = await AddEditAddressSheet.show(
+        context,
+        defaultContactName: profile?.name ?? '',
+        defaultContactMobile: profile?.phoneNumber ?? '',
+      );
+      if (!context.mounted || picked == null || picked.addressLine1.isEmpty) {
+        return;
+      }
+      final saved = await addressProvider.addAddress(picked);
+      if (!context.mounted) return;
+      if (saved != null) {
+        addressProvider.selectAddress(saved);
+        profile?.updateAddress(saved.label, saved.displayDetails);
+        AppToast.success(context, 'Delivery address saved.');
+      } else {
+        AppToast.error(
+          context,
+          addressProvider.error ?? 'Could not save address. Please try again.',
+        );
+      }
+      return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const Address()),
+    );
+  }
+
   Future<void> _handlePrescriptionUpload(BuildContext context, CartNotifier cart) async {
-    final file = await showPrescriptionUploadSheet(context);
+    final file = await showPrescriptionUploadSheet(context, fromCart: true);
     if (file == null || !context.mounted) return;
 
     PatientProfile? selectedPatient = cart.selectedPatient;
@@ -836,6 +964,15 @@ class Cart extends StatelessWidget {
   }
 
   void _openPrescriptionPicker(BuildContext context, CartNotifier cart) {
+    // Skip the empty vault sheet when the account has zero prescriptions (F19).
+    // Keep the picker if the account has prescriptions even when a selected
+    // family member has none, so the user can toggle "All (N)" or upload.
+    final rxProvider = context.read<PrescriptionProvider?>();
+    if (rxProvider != null && rxProvider.prescriptions.isEmpty) {
+      _handlePrescriptionUpload(context, cart);
+      return;
+    }
+
     var showAllAccountRx = !cart.isOrderingForFamilyMember;
     showModalBottomSheet<void>(
       context: context,
@@ -1556,6 +1693,9 @@ class _FreeDeliveryBanner extends StatelessWidget {
                 minHeight: 4.5,
                 backgroundColor: AppTheme.surfaceLow,
                 valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.primary),
+                semanticsLabel: 'Free delivery progress',
+                semanticsValue:
+                    'Add ₹${(neededForFreeDelivery / 100).toStringAsFixed(0)} more for free delivery',
               ),
             ),
           ],

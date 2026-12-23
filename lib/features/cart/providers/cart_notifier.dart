@@ -49,6 +49,7 @@ class CartNotifier extends ChangeNotifier {
   Timer? _stockHoldTimer;
   int _remainingHoldSeconds = 0;
   bool _userExplicitlyDetachedRx = false;
+  bool _rxPromptDismissed = false;
   final Set<String> _failedPrescriptionIds = <String>{};
   int _clearEpoch = 0;
 
@@ -190,6 +191,14 @@ class CartNotifier extends ChangeNotifier {
     if (_summary.hasPrescriptionAttached) return true;
     if (_remoteCart != null) return _remoteCart!.hasPrescription;
     return _localPrescriptionIds.any((id) => id.trim().isNotEmpty);
+  }
+
+  /// True when adding an Rx medicine should show the one-time prompt sheet.
+  bool get shouldPromptForRx =>
+      !_rxPromptDismissed && !hasPrescriptionAttached;
+
+  void dismissRxPrompt() {
+    _rxPromptDismissed = true;
   }
 
   int get lineCount => _remoteCart?.items.length ?? _localItems.length;
@@ -894,6 +903,7 @@ class CartNotifier extends ChangeNotifier {
     _allocatedAddressId = null;
     _storeAllocationMessage = null;
     _selectedPatient = null;
+    _rxPromptDismissed = false;
     _stockHoldTimer?.cancel();
     _remainingHoldSeconds = 0;
 
@@ -1224,6 +1234,9 @@ class CartNotifier extends ChangeNotifier {
     }
 
     _applyOptimisticUpdate(key, newQty, fallback: fallback);
+    if (totalCount == 0) {
+      _rxPromptDismissed = false;
+    }
     _scheduleDebouncedSync(key, fallback: fallback);
   }
 

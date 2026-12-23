@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/models/cart_item.dart';
 import '../../../core/widgets/medicine_image.dart';
+import '../../cart/cart_add_helper.dart';
 import '../../cart/providers/cart_notifier.dart';
 import '../../../core/theme.dart';
 
@@ -15,6 +16,7 @@ class TrendingCard extends StatelessWidget {
   final Color tagColor;
   final Color tagTextColor;
   final String? imageUrl;
+  final bool requiresPrescription;
 
   const TrendingCard({
     super.key,
@@ -26,6 +28,7 @@ class TrendingCard extends StatelessWidget {
     required this.tagColor,
     required this.tagTextColor,
     this.imageUrl,
+    this.requiresPrescription = false,
   });
 
   double get _parsedPrice {
@@ -80,9 +83,16 @@ class TrendingCard extends StatelessWidget {
               const SizedBox(width: 4),
               if (qty == 0)
                 ElevatedButton(
-                  onPressed: () => context.read<CartNotifier>().add(
-                        CartItem(id: _cartId, name: title, pack: subtitle, price: _parsedPrice),
-                      ),
+                  onPressed: () => addMedicineToCartWithFeedback(
+                    context,
+                    CartItem(
+                      id: _cartId,
+                      name: title,
+                      pack: subtitle,
+                      price: _parsedPrice,
+                      requiresPrescription: requiresPrescription,
+                    ),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primary,
                     minimumSize: const Size(0, 30),
@@ -102,6 +112,7 @@ class TrendingCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: 'Decrease quantity, $title',
                         icon: const Icon(Icons.remove, size: 14, color: AppTheme.primary),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
@@ -119,12 +130,19 @@ class TrendingCard extends StatelessWidget {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Increase quantity, $title',
                         icon: const Icon(Icons.add, size: 14, color: AppTheme.primary),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => context.read<CartNotifier>().add(
-                              CartItem(id: _cartId, name: title, pack: subtitle, price: _parsedPrice),
+                              CartItem(
+                                id: _cartId,
+                                name: title,
+                                pack: subtitle,
+                                price: _parsedPrice,
+                                requiresPrescription: requiresPrescription,
+                              ),
                             ),
                       ),
                     ],

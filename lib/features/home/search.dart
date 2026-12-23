@@ -6,6 +6,7 @@ import '../cart/providers/cart_notifier.dart';
 import '../../core/models/medicine_model.dart';
 import '../../core/models/cart_item.dart';
 import '../cart/cart.dart';
+import '../cart/cart_add_helper.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/medicine_image.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
@@ -827,7 +828,8 @@ class _SearchState extends State<Search> {
                 ),
                 ElevatedButton(
                   onPressed: medicine.isAvailable
-                      ? () => context.read<CartNotifier>().add(
+                      ? () => addMedicineToCartWithFeedback(
+                          context,
                           CartItem(
                             id:
                                 medicine.id ??

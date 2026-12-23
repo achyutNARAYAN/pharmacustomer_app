@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/models/cart_item.dart';
 import '../../../core/widgets/medicine_image.dart';
+import '../../cart/cart_add_helper.dart';
 import '../../cart/providers/cart_notifier.dart';
 import '../../../core/theme.dart';
 
@@ -15,6 +16,7 @@ class MedicineListCard extends StatelessWidget {
   final String discount;
   final String badge;
   final bool requiresPrescription;
+  final bool isInjectable;
   final String? tag;
   final String? deliveryNote;
   final String? imageUrl;
@@ -30,6 +32,7 @@ class MedicineListCard extends StatelessWidget {
     required this.discount,
     required this.badge,
     required this.requiresPrescription,
+    this.isInjectable = false,
     this.tag,
     this.deliveryNote,
     this.imageUrl,
@@ -88,6 +91,31 @@ class MedicineListCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (isInjectable) ...[
+                      const SizedBox(height: 6),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.medical_information_outlined,
+                            size: 13,
+                            color: Color(0xFFB45309),
+                          ),
+                          SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              'For administration by a healthcare professional',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF92400E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (deliveryNote != null) ...[
                       const SizedBox(height: 6),
                       Text(deliveryNote!, style: const TextStyle(fontSize: 11, color: AppTheme.mutedText)),
@@ -128,15 +156,16 @@ class _CartControl extends StatelessWidget {
 
     if (qty == 0) {
       return ElevatedButton(
-        onPressed: () => context.read<CartNotifier>().add(
-              CartItem(
-                id: cartId,
-                name: name,
-                pack: pack,
-                price: price,
-                requiresPrescription: requiresPrescription,
-              ),
-            ),
+        onPressed: () => addMedicineToCartWithFeedback(
+          context,
+          CartItem(
+            id: cartId,
+            name: name,
+            pack: pack,
+            price: price,
+            requiresPrescription: requiresPrescription,
+          ),
+        ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppTheme.primary,
           foregroundColor: Colors.white,
@@ -157,6 +186,7 @@ class _CartControl extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
+            tooltip: 'Decrease quantity, $name',
             icon: const Icon(Icons.remove, size: 16, color: AppTheme.primary),
             onPressed: () => context.read<CartNotifier>().remove(cartId),
           ),
@@ -168,9 +198,16 @@ class _CartControl extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary)),
           ),
           IconButton(
+            tooltip: 'Increase quantity, $name',
             icon: const Icon(Icons.add, size: 16, color: AppTheme.primary),
             onPressed: () => context.read<CartNotifier>().add(
-                  CartItem(id: cartId, name: name, pack: pack, price: price),
+                  CartItem(
+                    id: cartId,
+                    name: name,
+                    pack: pack,
+                    price: price,
+                    requiresPrescription: requiresPrescription,
+                  ),
                 ),
           ),
         ],
@@ -227,19 +264,19 @@ class _MedicineInfo extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text(tag ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppTheme.mutedText))),
+            Expanded(child: Text(tag ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppTheme.mutedText))),
             if (requiresPrescription)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(color: AppTheme.errorBg, borderRadius: BorderRadius.circular(7)),
-                child: Text(badge, style: const TextStyle(fontSize: 9, color: AppTheme.error, fontWeight: FontWeight.w700)),
+                child: Text(badge, style: const TextStyle(fontSize: 11, color: AppTheme.error, fontWeight: FontWeight.w700)),
               ),
           ],
         ),
         const SizedBox(height: 4),
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppTheme.text)),
         const SizedBox(height: 2),
-        Text(description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.mutedText, fontSize: 11)),
+        Text(description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.mutedText, fontSize: 12)),
       ],
     );
   }
@@ -258,10 +295,10 @@ class _PriceRow extends StatelessWidget {
       Row(mainAxisAlignment: MainAxisAlignment.start, children: [
         Flexible(child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppTheme.text))),
         const SizedBox(width: 6),
-        Text(discount, style: const TextStyle(color: AppTheme.successText, fontWeight: FontWeight.w700, fontSize: 11)),
+        Text(discount, style: const TextStyle(color: AppTheme.successText, fontWeight: FontWeight.w700, fontSize: 12)),
       ]),
       const SizedBox(height: 3),
-      Text(mrp, style: const TextStyle(decoration: TextDecoration.lineThrough, color: AppTheme.mutedText, fontSize: 11)),
+      Text(mrp, style: const TextStyle(decoration: TextDecoration.lineThrough, color: AppTheme.mutedText, fontSize: 12)),
     ],
   );
 }

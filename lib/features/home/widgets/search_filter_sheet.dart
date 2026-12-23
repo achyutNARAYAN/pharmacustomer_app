@@ -441,8 +441,15 @@ class _SearchFilterSheetBodyState extends State<_SearchFilterSheetBody> {
                         return ChoiceChip(
                           label: Text(option.label),
                           selected: selected,
+                          showCheckmark: true,
+                          checkmarkColor: AppTheme.primaryDark,
                           selectedColor: AppTheme.primaryContainer,
                           backgroundColor: AppTheme.mutedBg,
+                          side: BorderSide(
+                            color: selected
+                                ? AppTheme.primary
+                                : AppTheme.outlineBorder,
+                          ),
                           labelStyle: TextStyle(
                             fontSize: 12.5,
                             fontWeight:
@@ -523,8 +530,15 @@ class _SearchFilterSheetBodyState extends State<_SearchFilterSheetBody> {
                         return ChoiceChip(
                           label: Text(preset.label),
                           selected: selected,
+                          showCheckmark: true,
+                          checkmarkColor: AppTheme.primaryDark,
                           selectedColor: AppTheme.primaryContainer,
                           backgroundColor: AppTheme.mutedBg,
+                          side: BorderSide(
+                            color: selected
+                                ? AppTheme.primary
+                                : AppTheme.outlineBorder,
+                          ),
                           labelStyle: TextStyle(
                             fontSize: 12.5,
                             fontWeight:
@@ -662,8 +676,13 @@ class _SearchFilterSheetBodyState extends State<_SearchFilterSheetBody> {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
+      showCheckmark: true,
+      checkmarkColor: AppTheme.primaryDark,
       selectedColor: AppTheme.primaryContainer,
       backgroundColor: AppTheme.mutedBg,
+      side: BorderSide(
+        color: selected ? AppTheme.primary : AppTheme.outlineBorder,
+      ),
       labelStyle: TextStyle(
         fontSize: 12.5,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,

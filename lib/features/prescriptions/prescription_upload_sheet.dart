@@ -5,16 +5,20 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
 
-Future<PlatformFile?> showPrescriptionUploadSheet(BuildContext context) =>
+Future<PlatformFile?> showPrescriptionUploadSheet(
+  BuildContext context, {
+  bool fromCart = false,
+}) =>
     showModalBottomSheet<PlatformFile?>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _PrescriptionUploadSheet(),
+      builder: (_) => _PrescriptionUploadSheet(fromCart: fromCart),
     );
 
 class _PrescriptionUploadSheet extends StatefulWidget {
-  const _PrescriptionUploadSheet();
+  final bool fromCart;
+  const _PrescriptionUploadSheet({required this.fromCart});
 
   @override
   State<_PrescriptionUploadSheet> createState() =>
@@ -113,9 +117,11 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
               ),
             ],
           ),
-          const Text(
-            'Our certified pharmacists will review and add medicines to your cart in 30-45 minutes',
-            style: TextStyle(
+          Text(
+            widget.fromCart
+                ? "We'll verify it within 30–45 minutes; your order ships after approval."
+                : 'Our certified pharmacists will review and add medicines to your cart in 30–45 minutes.',
+            style: const TextStyle(
               fontSize: 13,
               color: AppTheme.textSecondary,
               height: 1.5,
@@ -164,24 +170,13 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
           ),
           const SizedBox(height: 20),
           _guidelines(),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _picking ? null : () => _pick(),
-              icon: _picking
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Proceed to Upload'),
+          if (_picking) ...[
+            const SizedBox(height: 16),
+            const LinearProgressIndicator(
+              color: AppTheme.primary,
+              backgroundColor: AppTheme.surfaceLow,
             ),
-          ),
+          ],
         ],
       ),
     ),

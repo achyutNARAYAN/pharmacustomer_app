@@ -29,6 +29,7 @@ class CustomerAddressProvider extends ChangeNotifier {
   CustomerAddress? get selectedAddress => _selectedAddress;
   bool get loading => _loading;
   bool get saving => _saving;
+  bool get hasLoaded => _lastFetchedAt != null;
   String? get error => _error;
 
   CustomerAddress? get defaultAddress => _resolveDefault(_addresses);

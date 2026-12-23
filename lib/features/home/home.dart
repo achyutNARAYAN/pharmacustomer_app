@@ -244,36 +244,81 @@ class _HomeState extends State<Home> {
   }
 
   Widget _locationChip(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.72),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const Address()),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.location_on_outlined,
-                size: 18,
-                color: AppTheme.primary,
+    final isUnset = widget.location.trim().isEmpty ||
+        widget.location.trim() == 'Set delivery location';
+
+    return Semantics(
+      button: true,
+      label: isUnset
+          ? 'Set delivery location'
+          : 'Delivering to ${widget.location}. Tap to change',
+      child: Material(
+        color: isUnset ? AppTheme.primaryContainer : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const Address()),
+            );
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 50),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isUnset ? AppTheme.primary : AppTheme.outlineBorder,
               ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  widget.location,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  overflow: TextOverflow.ellipsis,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isUnset
+                      ? Icons.add_location_alt_outlined
+                      : Icons.location_on_rounded,
+                  size: 20,
+                  color: AppTheme.primary,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isUnset ? 'Set delivery location' : 'Delivering to',
+                        style: TextStyle(
+                          fontSize: isUnset ? 13 : 11,
+                          fontWeight:
+                              isUnset ? FontWeight.w700 : FontWeight.w600,
+                          color: isUnset
+                              ? AppTheme.primaryDark
+                              : AppTheme.mutedText,
+                        ),
+                      ),
+                      if (!isUnset)
+                        Text(
+                          widget.location,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.text,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppTheme.primaryDark,
+                  size: 22,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -448,6 +493,7 @@ class _HomeState extends State<Home> {
                 subtitle: med.tag ?? med.description,
                 price: '₹${med.price}',
                 imageUrl: med.imageUrl,
+                requiresPrescription: med.requiresPrescription,
                 tag: med.requiresPrescription ? 'Rx' : 'OTC',
                 tagColor: med.requiresPrescription
                     ? Colors.amber.shade50

@@ -4,13 +4,11 @@ import 'package:provider/provider.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/models/medicine_model.dart';
 import '../cart/cart.dart';
+import '../cart/cart_add_helper.dart';
 import '../cart/providers/cart_notifier.dart';
-import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
-import '../prescriptions/prescription_review.dart';
-import '../prescriptions/prescription_upload_sheet.dart';
 import '../prescriptions/providers/prescription_provider.dart';
 import '../prescriptions/repositories/prescription_repository.dart';
 import 'widgets/delivery_banner.dart';
@@ -27,7 +25,6 @@ class MedicineDetail extends StatefulWidget {
 
 class _MedicineDetailState extends State<MedicineDetail> {
   late Medicine _medicine;
-  bool _isPrescriptionUploaded = false;
   int _quantity = 1;
 
   @override
@@ -51,9 +48,6 @@ class _MedicineDetailState extends State<MedicineDetail> {
     }
   }
 
-  bool get _canAddToCart =>
-      !_medicine.requiresPrescription || _isPrescriptionUploaded;
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -70,19 +64,101 @@ class _MedicineDetailState extends State<MedicineDetail> {
             color: AppTheme.text,
           ),
         ),
+        actions: [
+          Consumer<CartNotifier>(
+            builder: (context, cart, _) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  tooltip: cart.totalCount > 0
+                      ? 'Cart, ${cart.totalCount} items'
+                      : 'Cart',
+                  icon: const Icon(
+                    Icons.shopping_bag_outlined,
+                    color: AppTheme.text,
+                  ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => const Cart()),
+                  ),
+                ),
+                if (cart.totalCount > 0)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: AppTheme.primary,
+                          shape: BoxShape.circle,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 18,
+                          minHeight: 18,
+                        ),
+                        child: Text(
+                          '${cart.totalCount}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (_canAddToCart) ...[
-              const DeliveryBanner(),
-              const SizedBox(height: 16),
-            ],
-            MedicineHeroCard(medicine: _medicine),
+            const DeliveryBanner(),
             const SizedBox(height: 16),
-            if (!_canAddToCart) const PrescriptionRequiredBanner(),
+            MedicineHeroCard(medicine: _medicine),
+            if (_medicine.isInjectable) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.warningBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFCD34D)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.medical_information_outlined,
+                      size: 16,
+                      color: Color(0xFFB45309),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'For administration by a healthcare professional',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_medicine.requiresPrescription) ...[
+              const SizedBox(height: 16),
+              const PrescriptionRequiredBanner(),
+            ],
             const SizedBox(height: 80),
           ],
         ),
@@ -126,205 +202,152 @@ class _MedicineDetailState extends State<MedicineDetail> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!_canAddToCart)
-            Row(
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppTheme.outlineBorder),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
                   children: [
-                    const Text(
-                      'Payable Amount',
-                      style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                    IconButton(
+                      tooltip: 'Decrease quantity',
+                      icon: const Icon(
+                        Icons.remove,
+                        size: 18,
+                        color: AppTheme.primary,
+                      ),
+                      onPressed: () {
+                        if (isInCart) {
+                          context.read<CartNotifier>().remove(cartId);
+                        } else {
+                          setState(
+                            () => _quantity = (_quantity - 1).clamp(1, 50),
+                          );
+                        }
+                      },
                     ),
-                    Row(
-                      children: [
-                        Text(
-                          '₹${_medicine.price}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: AppTheme.text,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '₹${_medicine.mrp}',
-                          style: const TextStyle(
-                            decoration: TextDecoration.lineThrough,
-                            color: AppTheme.mutedText,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      '$displayQty',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: AppTheme.text,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Increase quantity',
+                      icon: const Icon(
+                        Icons.add,
+                        size: 18,
+                        color: AppTheme.primary,
+                      ),
+                      onPressed: () {
+                        if (isInCart) {
+                          context.read<CartNotifier>().add(cartItem);
+                        } else {
+                          setState(
+                            () => _quantity = (_quantity + 1).clamp(1, 50),
+                          );
+                        }
+                      },
                     ),
                   ],
                 ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        final nav = Navigator.of(context);
-                        final profile = context.read<ProfileNotifier?>();
-                        final pName = (profile?.name.isNotEmpty ?? false)
-                            ? profile!.name
-                            : 'Customer';
-                        final cart = context.read<CartNotifier>();
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: !_medicine.isAvailable && !isInCart
+                      ? null
+                      : () {
+                          if (isInCart) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const Cart(),
+                              ),
+                            );
+                            return;
+                          }
 
-                        final file = await showPrescriptionUploadSheet(context);
-                        if (file != null && mounted) {
-                          final uploadedRx = await nav.push<Prescription?>(
-                            MaterialPageRoute<Prescription?>(
-                              builder: (_) => PrescriptionReview(
-                                file: file,
-                                patientName: pName,
+                          final addedQty = _quantity;
+                          final cartNotifier = context.read<CartNotifier>();
+                          final wasPromptEligible =
+                              _medicine.requiresPrescription &&
+                              cartNotifier.shouldPromptForRx;
+                          cartNotifier.addMedicine(
+                            cartId,
+                            quantity: addedQty,
+                            localFallback: cartItem,
+                          );
+                          if (_quantity != 1) {
+                            setState(() => _quantity = 1);
+                          }
+
+                          if (_medicine.requiresPrescription &&
+                              !cartNotifier.hasPrescriptionAttached) {
+                            final rxProv =
+                                context.read<PrescriptionProvider?>();
+                            final approved = rxProv?.prescriptions
+                                .where(
+                                  (p) =>
+                                      p.status == PrescriptionStatus.approved,
+                                )
+                                .toList();
+                            if (approved != null && approved.isNotEmpty) {
+                              cartNotifier.attachPrescriptionId(
+                                approved.first.id,
+                              );
+                            }
+                          }
+
+                          AppToast.cart(
+                            context,
+                            '$addedQty × ${_medicine.name} added to cart',
+                            onViewCart: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const Cart(),
                               ),
                             ),
                           );
-                          if (uploadedRx != null && mounted) {
-                            setState(() => _isPrescriptionUploaded = true);
-                            cart.attachPrescriptionId(uploadedRx.id);
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.upload_file, size: 16),
-                      label: const Text(
-                        'Upload prescription',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, 50),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          else
-            Row(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppTheme.outlineBorder),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Decrease quantity',
-                        icon: const Icon(
-                          Icons.remove,
-                          size: 18,
-                          color: AppTheme.primary,
-                        ),
-                        onPressed: () {
-                          if (isInCart) {
-                            context.read<CartNotifier>().remove(cartId);
-                          } else {
-                            setState(
-                              () => _quantity = (_quantity - 1).clamp(1, 50),
+
+                          if (wasPromptEligible &&
+                              !cartNotifier.hasPrescriptionAttached &&
+                              context.mounted) {
+                            showRxPromptSheet(
+                              context,
+                              medicineName: _medicine.name,
                             );
                           }
                         },
-                      ),
-                      Text(
-                        '$displayQty',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: AppTheme.text,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Increase quantity',
-                        icon: const Icon(
-                          Icons.add,
-                          size: 18,
-                          color: AppTheme.primary,
-                        ),
-                        onPressed: () {
-                          if (isInCart) {
-                            context.read<CartNotifier>().add(cartItem);
-                          } else {
-                            setState(
-                              () => _quantity = (_quantity + 1).clamp(1, 50),
-                            );
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (isInCart) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(builder: (_) => const Cart()),
-                        );
-                        return;
-                      }
-
-                      final addedQty = _quantity;
-                      final cartNotifier = context.read<CartNotifier>();
-                      cartNotifier.addMedicine(
-                        cartId,
-                        quantity: addedQty,
-                        localFallback: cartItem,
-                      );
-                      if (_quantity != 1) {
-                        setState(() => _quantity = 1);
-                      }
-
-                      if (_medicine.requiresPrescription &&
-                          !cartNotifier.hasPrescriptionAttached) {
-                        final rxProv = context.read<PrescriptionProvider?>();
-                        final approved = rxProv?.prescriptions
-                            .where(
-                              (p) => p.status == PrescriptionStatus.approved,
-                            )
-                            .toList();
-                        if (approved != null && approved.isNotEmpty) {
-                          cartNotifier.attachPrescriptionId(approved.first.id);
-                        }
-                      }
-
-                      AppToast.cart(
-                        context,
-                        '$addedQty × ${_medicine.name} added to cart',
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(0, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        isInCart
-                            ? 'View Cart  ₹${(price * displayQty).toStringAsFixed(0)}'
-                            : 'Add to Cart  ₹${(price * displayQty).toStringAsFixed(0)}',
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      isInCart
+                          ? 'View Cart  ₹${(price * displayQty).toStringAsFixed(0)}'
+                          : (!_medicine.isAvailable
+                              ? 'Out of Stock'
+                              : 'Add to Cart  ₹${(price * displayQty).toStringAsFixed(0)}'),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
         ],
       ),
     );

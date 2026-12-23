@@ -1,9 +1,10 @@
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../core/widgets/app_toast.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../prescriptions/providers/prescription_provider.dart';
@@ -38,6 +39,7 @@ class MainNavWrapper extends StatefulWidget {
 class _MainNavWrapperState extends State<MainNavWrapper> {
   int _currentIndex = 0;
   final Set<int> _visitedTabs = {0};
+  DateTime? _lastBackPress;
   @override
   void initState() {
     super.initState();
@@ -103,7 +105,24 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
   Widget build(BuildContext context) {
     // IndexedStack preserves scroll + state across visited tabs without eagerly
     // mounting unvisited tabs on login.
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBackPress == null ||
+            now.difference(_lastBackPress!) > const Duration(seconds: 2)) {
+          _lastBackPress = now;
+          AppToast.info(context, 'Press back again to exit');
+          return;
+        }
+        SystemNavigator.pop();
+      },
+      child: Scaffold(
       body: Selector<ProfileNotifier, ({String name, String phoneNumber, String email, String address})>(
         selector: (_, p) => (
           name: p.name,
@@ -138,6 +157,7 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
             if (_visitedTabs.contains(3))
               PrescriptionVault(
                 patientName: profile.name,
+                isTabRoot: true,
                 onBack: () => setState(() => _currentIndex = 0),
               )
             else
@@ -156,14 +176,18 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
         ),
       ),
       bottomNavigationBar: Consumer2<CartNotifier, OrdersProvider>(
-        builder: (_, cart, orders, _) => CurvedNavigationBar(
-          index: _currentIndex,
-          height: 62.0,
-          color: AppTheme.primary,
-          buttonBackgroundColor: AppTheme.primary,
-          backgroundColor: AppTheme.background,
-          animationCurve: Curves.easeInOut,
-          animationDuration: const Duration(milliseconds: 300),
+        builder: (_, cart, orders, _) => BottomNavigationBar(
+          currentIndex: _currentIndex,
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: Colors.white,
+          selectedItemColor: AppTheme.primary,
+          unselectedItemColor: AppTheme.mutedText,
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+          showUnselectedLabels: true,
+          elevation: 8,
           onTap: (i) {
             setState(() {
               _currentIndex = i;
@@ -176,18 +200,42 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
             }
           },
           items: [
-            _NavItem(icon: Icons.home_rounded, label: 'Home', selected: _currentIndex == 0),
-            _NavItem(icon: Icons.search_rounded, label: 'Search', selected: _currentIndex == 1),
-            _NavItem(
-              icon: Icons.receipt_long_rounded,
-              label: 'Orders',
-              badge: orders.activeCount,
-              selected: _currentIndex == 2,
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home_rounded),
+              label: 'Home',
             ),
-            _NavItem(icon: Icons.description_rounded, label: 'Prescriptions', selected: _currentIndex == 3),
-            _NavItem(icon: Icons.person_rounded, label: 'Profile', selected: _currentIndex == 4),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.search_rounded),
+              activeIcon: Icon(Icons.search_rounded),
+              label: 'Search',
+            ),
+            BottomNavigationBarItem(
+              icon: _BadgedIcon(
+                icon: Icons.local_shipping_outlined,
+                count: orders.activeCount,
+                color: AppTheme.mutedText,
+              ),
+              activeIcon: _BadgedIcon(
+                icon: Icons.local_shipping_rounded,
+                count: orders.activeCount,
+                color: AppTheme.primary,
+              ),
+              label: 'Orders',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.description_outlined),
+              activeIcon: Icon(Icons.description_rounded),
+              label: 'Rx Vault',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline_rounded),
+              activeIcon: Icon(Icons.person_rounded),
+              label: 'Profile',
+            ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -198,35 +246,35 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
 class _BadgedIcon extends StatelessWidget {
   final IconData icon;
   final int count;
-  final double size;
+  final Color color;
 
   const _BadgedIcon({
     required this.icon,
     required this.count,
-    this.size = 28,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (count == 0) return Icon(icon, color: Colors.white, size: size);
+    if (count == 0) return Icon(icon, color: color);
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Icon(icon, color: Colors.white, size: size),
+        Icon(icon, color: color),
         Positioned(
-          right: -6,
-          top: -4,
+          right: -7,
+          top: -5,
           child: Container(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: const BoxDecoration(
-              color: Colors.red,
-              shape: BoxShape.circle,
+              color: AppTheme.error,
+              borderRadius: BorderRadius.all(Radius.circular(10)),
             ),
             child: Text(
               '$count',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 9,
+                fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -235,23 +283,4 @@ class _BadgedIcon extends StatelessWidget {
       ],
     );
   }
-}
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({required this.icon, required this.label, required this.selected, this.badge = 0});
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: badge > 0 ? '$label, $badge active orders' : label,
-        button: true,
-        selected: selected,
-        child: ExcludeSemantics(
-          child: _BadgedIcon(icon: icon, count: badge, size: 28),
-        ),
-      );
 }

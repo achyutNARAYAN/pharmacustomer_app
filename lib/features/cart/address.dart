@@ -90,8 +90,9 @@ class _AddressState extends State<Address> {
     } catch (_) {}
   }
 
-  String get _selectedLabel =>
-      _addresses.isNotEmpty ? _addresses[_selected.clamp(0, _addresses.length - 1)].label : 'Address';
+  String get _selectedLabel => _addresses.isNotEmpty
+      ? _addresses[_selected.clamp(0, _addresses.length - 1)].label
+      : '';
 
   Future<void> _deleteAddress(int index) async {
     if (index >= _addresses.length) return;
@@ -155,6 +156,7 @@ class _AddressState extends State<Address> {
       if (index == null || result.id.isEmpty) {
         final saved = await provider.addAddress(result);
         if (saved == null) throw Exception(provider.error ?? 'Failed to save address.');
+        provider.selectAddress(saved);
         final idx = _addresses.indexOf(result);
         if (mounted && idx >= 0) {
           setState(() => _addresses[idx] = saved);
@@ -194,16 +196,18 @@ class _AddressState extends State<Address> {
         child: Text('Select Delivery Address', maxLines: 1),
       ),
       actions: [
-        TextButton.icon(
-          onPressed: () => _editAddress(),
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            minimumSize: const Size(0, 40),
+        if (_addresses.isNotEmpty) ...[
+          TextButton.icon(
+            onPressed: () => _editAddress(),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 40),
+            ),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Add new'),
           ),
-          icon: const Icon(Icons.add, size: 18),
-          label: const Text('Add new'),
-        ),
-        const SizedBox(width: 4),
+          const SizedBox(width: 4),
+        ],
       ],
     ),
     body: ListView(
@@ -270,87 +274,88 @@ class _AddressState extends State<Address> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.location_on, size: 18, color: AppTheme.primary),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  'Delivering to: $_selectedLabel',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+          if (_addresses.isNotEmpty) ...[
+            Row(
+              children: [
+                const Icon(Icons.location_on, size: 18, color: AppTheme.primary),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Delivering to: $_selectedLabel',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           SizedBox(
             width: double.infinity,
             height: 58,
             child: ElevatedButton(
-              onPressed: _allocating
+              onPressed: (_allocating || _addresses.isEmpty)
                   ? null
                   : () async {
-                      if (_addresses.isNotEmpty && _selected < _addresses.length) {
-                        final sel = _addresses[_selected];
-                        // 1. Update ProfileNotifier with chosen delivery address
-                        context.read<ProfileNotifier>().setAddress(sel.displayDetails);
+                      if (_addresses.isEmpty || _selected >= _addresses.length) {
+                        return;
+                      }
+                      final sel = _addresses[_selected];
+                      // 1. Update ProfileNotifier with chosen delivery address
+                      context.read<ProfileNotifier>().setAddress(sel.displayDetails);
 
-                        // 2. Sync with CustomerAddressProvider
-                        try {
-                          final cap = Provider.of<CustomerAddressProvider>(context, listen: false);
-                          CustomerAddress? matched;
-                          for (final a in cap.addresses) {
-                            if (a.id == sel.id || a.displayDetails == sel.displayDetails) {
-                              matched = a;
-                              break;
-                            }
+                      // 2. Sync with CustomerAddressProvider
+                      try {
+                        final cap = Provider.of<CustomerAddressProvider>(context, listen: false);
+                        CustomerAddress? matched;
+                        for (final a in cap.addresses) {
+                          if (a.id == sel.id || a.displayDetails == sel.displayDetails) {
+                            matched = a;
+                            break;
                           }
-                          if (matched != null) {
-                            cap.selectAddress(matched);
-                          } else {
-                            final newAddr = CustomerAddress(
-                              id: sel.id,
-                              addressLine1: sel.addressLine1,
-                              addressLine2: sel.addressLine2,
-                              landmark: sel.landmark,
-                              city: sel.city,
-                              state: sel.state,
-                              pinCode: sel.pincode,
-                              contactName: sel.contactName,
-                              contactMobile: sel.contactMobile,
-                              addressType: AddressType.fromString(sel.label),
-                              isDefault: sel.isDefault,
-                              latitude: sel.latitude,
-                              longitude: sel.longitude,
-                              eta: sel.eta,
-                            );
-                            cap.selectAddress(newAddr);
-                          }
-                        } catch (_) {}
+                        }
+                        if (matched != null) {
+                          cap.selectAddress(matched);
+                        } else {
+                          final newAddr = CustomerAddress(
+                            id: sel.id,
+                            addressLine1: sel.addressLine1,
+                            addressLine2: sel.addressLine2,
+                            landmark: sel.landmark,
+                            city: sel.city,
+                            state: sel.state,
+                            pinCode: sel.pincode,
+                            contactName: sel.contactName,
+                            contactMobile: sel.contactMobile,
+                            addressType: AddressType.fromString(sel.label),
+                            isDefault: sel.isDefault,
+                            latitude: sel.latitude,
+                            longitude: sel.longitude,
+                            eta: sel.eta,
+                          );
+                          cap.selectAddress(newAddr);
+                        }
+                      } catch (_) {}
 
-                        final cart = context.read<CartNotifier>();
-                        final addrId = sel.id;
-                        if (addrId.isNotEmpty && ApiService.token != null) {
-                          setState(() => _allocating = true);
-                          final ok = await cart.allocateStore(addrId);
-                          if (!context.mounted) return;
-                          setState(() => _allocating = false);
+                      final cart = context.read<CartNotifier>();
+                      final addrId = sel.id;
+                      if (addrId.isNotEmpty && ApiService.token != null) {
+                        setState(() => _allocating = true);
+                        final ok = await cart.allocateStore(addrId);
+                        if (!context.mounted) return;
+                        setState(() => _allocating = false);
 
-                          if (!ok && cart.actionError != null) {
-                            AppToast.error(context, cart.actionError!);
-                            return;
-                          }
-                        } else if (ApiService.token != null) {
-                          AppToast.error(context, 'Save this address before checking delivery availability.');
+                        if (!ok && cart.actionError != null) {
+                          AppToast.error(context, cart.actionError!);
                           return;
                         }
+                      } else if (ApiService.token != null) {
+                        AppToast.error(context, 'Save this address before checking delivery availability.');
+                        return;
                       }
                       if (!context.mounted) return;
-                      final selectedAddressModel = (_addresses.isNotEmpty && _selected < _addresses.length)
-                          ? _addresses[_selected]
-                          : null;
+                      final selectedAddressModel = _addresses[_selected];
 
                       if (widget.popOnSelect == true) {
                         Navigator.pop(context, selectedAddressModel);
@@ -374,10 +379,10 @@ class _AddressState extends State<Address> {
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         ),
                         SizedBox(width: 12),
-                        Text('Allocating 4km Pharmacy...'),
+                        Text('Checking Pharmacy Availability'),
                       ],
                     )
-                  : const Text('Deliver to this Address  →'),
+                  : const Text('Deliver to this Address'),
             ),
           ),
         ],

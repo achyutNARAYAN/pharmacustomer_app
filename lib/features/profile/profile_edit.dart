@@ -56,8 +56,8 @@ class _ProfileEditState extends State<ProfileEdit> {
   }
 
   void _save() {
-    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty || _address.text.trim().isEmpty) {
-      AppToast.error(context, 'Name, phone, and address are required.');
+    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
+      AppToast.error(context, 'Name and phone number are required.');
       return;
     }
     Navigator.pop(context, ProfileDetails(

@@ -160,6 +160,15 @@ class _CouponOffersState extends State<CouponOffers> {
                   label: const Text('Remove applied coupon', style: TextStyle(color: AppTheme.error)),
                 ),
               ),
+            ] else if (itemsTotalPaise < 30000) ...[
+              const SizedBox(height: 14),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
+                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+                  label: const Text('Shop items to unlock offers'),
+                ),
+              ),
             ],
           ],
         ),
@@ -254,7 +263,11 @@ class _CouponCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Add ₹${((minOrderPaise - currentTotalPaise) / 100).toStringAsFixed(0)} more to unlock',
-                    style: TextStyle(fontSize: 11, color: Colors.amber.shade900, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF92400E),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ],

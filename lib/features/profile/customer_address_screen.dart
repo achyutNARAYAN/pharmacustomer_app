@@ -278,16 +278,22 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
           );
         },
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: ElevatedButton.icon(
-          onPressed: _openAddAddress,
-          icon: const Icon(Icons.add_location_alt_rounded),
-          label: const Text(
-            'Add New Address',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
+      bottomNavigationBar: Consumer<CustomerAddressProvider>(
+        builder: (context, provider, _) {
+          final filtered = provider.filterByType(_selectedFilter);
+          if (filtered.isEmpty) return const SizedBox.shrink();
+          return SafeArea(
+            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: ElevatedButton.icon(
+              onPressed: _openAddAddress,
+              icon: const Icon(Icons.add_location_alt_rounded),
+              label: const Text(
+                'Add New Address',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
