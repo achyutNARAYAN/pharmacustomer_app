@@ -397,7 +397,7 @@ class _OrderReviewState extends State<OrderReview> {
                                       ? 'Serviceable'
                                       : 'Unserviceable PIN',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: isServiceable
                                         ? const Color(0xFF2E7D32)

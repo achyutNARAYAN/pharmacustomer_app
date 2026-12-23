@@ -128,7 +128,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: 12,
             fontWeight: isActive || isCompleted ? FontWeight.bold : FontWeight.w500,
             color: isActive
                 ? AppTheme.primaryDark
@@ -174,7 +174,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
             Text(
               text,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected ? Colors.white : AppTheme.text,
               ),
@@ -460,7 +460,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                     Text(
                       'LIVE ORDER STATUS',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppTheme.mutedText,
                         letterSpacing: 0.5,
@@ -527,7 +527,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                     Text(
                       'DELIVERY INSTRUCTIONS FOR RIDER',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppTheme.mutedText,
                         letterSpacing: 0.5,
@@ -579,7 +579,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                           Text(
                             'Verified Partner Chemist',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF16A34A),
                             ),
@@ -604,7 +604,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                         const Text(
                           'Store Allocated',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF16A34A),
                           ),
@@ -634,7 +634,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                         children: [
                           const Text(
                             'Fulfilling Pharmacy',
-                            style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                            style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
                           ),
                           const SizedBox(height: 1),
                           Text(
@@ -683,7 +683,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                         children: [
                           const Text(
                             'Delivering To',
-                            style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                            style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
                           ),
                           const SizedBox(height: 1),
                           Text(
@@ -767,7 +767,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                         child: Text(
                           isCod ? 'TO PAY ₹${paid.toStringAsFixed(0)}' : 'PAID',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: isCod ? const Color(0xFFB45309) : const Color(0xFF16A34A),
                           ),
@@ -822,7 +822,7 @@ class _OrderPlacedState extends State<OrderPlaced> {
                                 Text(
                                   '${item.pack.isNotEmpty ? item.pack : "Unit"} · ${item.quantity} unit${item.quantity > 1 ? "s" : ""}',
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: AppTheme.mutedText,
                                   ),
                                 ),

@@ -631,7 +631,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                                   Text(
                                     'PHARMACY ACCEPTANCE SLA',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.5,
                                       color: Color(0xFFB45309),
@@ -699,7 +699,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                                   const Text(
                                     'ORDER ACCEPTED BY PHARMACY',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.5,
                                       color: Color(0xFF15803D),
@@ -730,7 +730,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                               child: const Text(
                                 'VERIFIED',
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF15803D),
                                 ),
@@ -769,7 +769,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                                   const Text(
                                     'DOORSTEP DELIVERY OTP',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.5,
                                       color: AppTheme.primaryDark,
@@ -790,7 +790,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                             ),
                             const Text(
                               'Share with rider',
-                              style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                              style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
                             ),
                           ],
                         ),
@@ -965,7 +965,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                                           Text(
                                             tracking.driverRating.toStringAsFixed(1),
                                             style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.bold,
                                               color: Color(0xFFB45309),
                                             ),
@@ -1142,7 +1142,7 @@ class _LiveTrackingState extends State<LiveTracking> {
                                 const Text(
                                   'DELIVERY ADDRESS · DESTINATION',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 0.5,
                                     color: AppTheme.primaryDark,

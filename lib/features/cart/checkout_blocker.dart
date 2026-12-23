@@ -17,8 +17,8 @@ CheckoutBlocker? resolveCheckoutBlocker({
   required bool requiresRx,
   required bool hasRxAttached,
 }) {
-  if (isLocked) return null;
   if (!hasValidAddress) return CheckoutBlocker.noAddress;
+  if (isLocked) return null;
   if (requiresRx && !hasRxAttached) return CheckoutBlocker.prescriptionMissing;
   return null;
 }

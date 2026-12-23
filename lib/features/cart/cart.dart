@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../../core/providers/load_status.dart';
 import '../../core/models/cart_item.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/medicine_image.dart';
@@ -31,7 +32,6 @@ class Cart extends StatelessWidget {
   Widget build(BuildContext context) {
     final cart = context.watch<CartNotifier>();
     final rxProvider = context.watch<PrescriptionProvider?>();
-    final rxStatus = rxProvider?.latestStatus ?? PrescriptionStatus.noneAttached;
     final isHydrating = cart.status == LoadStatus.hydrating;
     final profile = context.watch<ProfileNotifier?>();
     final addressProvider = context.watch<CustomerAddressProvider?>();
@@ -52,7 +52,7 @@ class Cart extends StatelessWidget {
             ? profile.address
             : 'Select delivery address');
 
-    final freeDeliveryThresholdPaise = 50000; // ₹500.00
+    final freeDeliveryThresholdPaise = cart.freeDeliveryThresholdPaise;
     final currentPaise = cart.itemsTotalPaise;
     final isFreeDelivery = currentPaise >= freeDeliveryThresholdPaise || cart.items.isEmpty;
     final neededForFreeDelivery = (freeDeliveryThresholdPaise - currentPaise).clamp(0, freeDeliveryThresholdPaise);
@@ -83,7 +83,8 @@ class Cart extends StatelessWidget {
           };
 
     String? attachedRxName = cart.attachedPrescriptionName;
-    if (attachedRxName == null && cart.prescriptionId != null && rxProvider != null) {
+    PrescriptionStatus? attachedRxStatus;
+    if (cart.prescriptionId != null && rxProvider != null) {
       final targetId = cart.prescriptionId!;
       for (final p in rxProvider.prescriptions) {
         final matchesId = p.id == targetId;
@@ -91,13 +92,15 @@ class Cart extends StatelessWidget {
         final matchesSubstring = (p.id.length >= 8 && targetId.contains(p.id)) ||
             (targetId.length >= 8 && p.id.contains(targetId));
         if (matchesId || matchesLocalId || matchesSubstring) {
-          attachedRxName = (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
+          attachedRxStatus = p.status;
+          attachedRxName ??= (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
               ? p.doctorName!.trim()
               : p.fileName;
           break;
         }
       }
     }
+    final rxStatus = attachedRxStatus ?? PrescriptionStatus.noneAttached;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -152,6 +155,7 @@ class Cart extends StatelessWidget {
                       // 1. Unified Delivery Address + Ordering For Context Card
                       _DeliveryContextCard(
                         addressText: displayAddress,
+                        hasValidAddress: hasValidAddress,
                         selectedPatient: cart.selectedPatient,
                         fallbackSelfName: (profile?.name.isNotEmpty ?? false)
                             ? profile!.name
@@ -224,7 +228,7 @@ class Cart extends StatelessWidget {
                                     child: Text(
                                       '${cart.totalCount} ${cart.totalCount == 1 ? 'item' : 'items'}',
                                       style: const TextStyle(
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: AppTheme.primaryDark,
                                       ),
@@ -456,31 +460,47 @@ class Cart extends StatelessWidget {
                         ),
                         minimumSize: const Size(double.infinity, 54),
                       ),
-                      onPressed: () {
-                        if (cart.isLocked) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => const Payment(),
-                            ),
-                          );
-                          return;
-                        }
-                        if (blocker == CheckoutBlocker.noAddress) {
-                          _handleMissingAddress(context);
-                          return;
-                        }
-                        if (blocker == CheckoutBlocker.prescriptionMissing) {
-                          _openPrescriptionPicker(context, cart);
-                          return;
-                        }
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const Address(),
-                          ),
-                        );
-                      },
+                      onPressed: cart.isStoreAllocating
+                          ? null
+                          : () async {
+                              if (cart.isLocked) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const Payment(),
+                                  ),
+                                );
+                                return;
+                              }
+                              if (blocker == CheckoutBlocker.noAddress) {
+                                _handleMissingAddress(context);
+                                return;
+                              }
+                              if (blocker == CheckoutBlocker.prescriptionMissing) {
+                                _openPrescriptionPicker(context, cart);
+                                return;
+                              }
+                              final addrId = activeAddress?.id ?? '';
+                              if (addrId.isNotEmpty &&
+                                  ApiService.token != null &&
+                                  !cart.isStoreAllocatedFor(addrId)) {
+                                final ok = await cart.allocateStore(addrId);
+                                if (!context.mounted) return;
+                                if (!ok) {
+                                  if (cart.actionError != null) {
+                                    AppToast.error(context, cart.actionError!);
+                                  }
+                                  return;
+                                }
+                              }
+                              if (!context.mounted) return;
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const Payment(),
+                                ),
+                              );
+                            },
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -508,10 +528,10 @@ class Cart extends StatelessWidget {
                                   'TOTAL PAYABLE',
                                   maxLines: 1,
                                   style: TextStyle(
-                                    fontSize: 9.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                    color: Colors.white.withValues(alpha: 0.85),
+                                    letterSpacing: 0.4,
+                                    color: Colors.white.withValues(alpha: 0.9),
                                   ),
                                 ),
                               ],
@@ -521,16 +541,36 @@ class Cart extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                ctaLabel,
-                                maxLines: 1,
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
+                              if (cart.isStoreAllocating) ...[
+                                const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(Icons.arrow_forward_rounded, size: 18),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Checking availability…',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ] else ...[
+                                Text(
+                                  ctaLabel,
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(Icons.arrow_forward_rounded, size: 18),
+                              ],
                             ],
                           ),
                         ],
@@ -652,6 +692,7 @@ class Cart extends StatelessWidget {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Close',
                         icon: const Icon(
                           Icons.close_rounded,
                           color: AppTheme.mutedText,
@@ -762,7 +803,7 @@ class Cart extends StatelessWidget {
                                   child: Text(
                                     patient.relationName,
                                     style: const TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: AppTheme.primaryDark,
                                     ),
@@ -776,7 +817,7 @@ class Cart extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12,
                                       color: AppTheme.warningText,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -787,7 +828,7 @@ class Cart extends StatelessWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontSize: 11.5,
+                                          fontSize: 12,
                                           color: AppTheme.mutedText,
                                         ),
                                       )
@@ -1068,6 +1109,7 @@ class Cart extends StatelessWidget {
                                 ),
                               ),
                               IconButton(
+                                tooltip: 'Close',
                                 onPressed: () => Navigator.pop(ctx),
                                 icon: const Icon(
                                   Icons.close_rounded,
@@ -1235,7 +1277,7 @@ class Cart extends StatelessWidget {
                                             if (p.patientName?.trim().isNotEmpty == true)
                                               Text(
                                                 'For ${p.patientName}',
-                                                style: const TextStyle(color: AppTheme.mutedText, fontSize: 11),
+                                                style: const TextStyle(color: AppTheme.mutedText, fontSize: 12),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -1322,7 +1364,7 @@ class Cart extends StatelessWidget {
                                                 style: TextStyle(
                                                   color: isUnderReview ? const Color(0xFF92400E) : AppTheme.mutedText,
                                                   fontWeight: FontWeight.w700,
-                                                  fontSize: 11,
+                                                  fontSize: 12,
                                                 ),
                                               ),
                                             ],
@@ -1405,6 +1447,7 @@ class Cart extends StatelessWidget {
 
 class _DeliveryContextCard extends StatelessWidget {
   final String addressText;
+  final bool hasValidAddress;
   final PatientProfile? selectedPatient;
   final String fallbackSelfName;
   final bool isLocked;
@@ -1413,6 +1456,7 @@ class _DeliveryContextCard extends StatelessWidget {
 
   const _DeliveryContextCard({
     required this.addressText,
+    required this.hasValidAddress,
     required this.selectedPatient,
     required this.fallbackSelfName,
     required this.isLocked,
@@ -1432,7 +1476,11 @@ class _DeliveryContextCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDCECF0)),
+        border: Border.all(
+          color: hasValidAddress
+              ? const Color(0xFFDCECF0)
+              : const Color(0xFFFCD34D),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.025),
@@ -1443,67 +1491,86 @@ class _DeliveryContextCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Row 1: Express Delivery Address
-          InkWell(
-            onTap: onChangeAddress,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: const Icon(
-                      Icons.bolt_rounded,
-                      color: AppTheme.primary,
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+          // Row 1: Express Delivery Address (or warning-tinted Add action)
+          Material(
+            color: hasValidAddress ? Colors.transparent : AppTheme.warningBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+            child: InkWell(
+              onTap: onChangeAddress,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: hasValidAddress
+                              ? AppTheme.primaryContainer
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(
+                          hasValidAddress
+                              ? Icons.bolt_rounded
+                              : Icons.add_location_alt_outlined,
+                          color: hasValidAddress
+                              ? AppTheme.primary
+                              : AppTheme.warningTextStrong,
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Express Delivery',
+                            Text(
+                              hasValidAddress
+                                  ? 'Express Delivery'
+                                  : 'Add delivery address',
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
-                                color: AppTheme.text,
+                                color: hasValidAddress
+                                    ? AppTheme.text
+                                    : AppTheme.warningTextStrong,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              hasValidAddress
+                                  ? addressText
+                                  : 'Required to check availability & checkout',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: hasValidAddress
+                                    ? AppTheme.mutedText
+                                    : AppTheme.warningTextStrong,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          addressText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppTheme.mutedText,
-                          ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        hasValidAddress ? 'Change' : 'Add',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: hasValidAddress
+                              ? AppTheme.primary
+                              : AppTheme.warningTextStrong,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Change',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.primary,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1563,7 +1630,7 @@ class _DeliveryContextCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: AppTheme.warningText,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1812,7 +1879,7 @@ class _CartItemTile extends StatelessWidget {
                         child: const Text(
                           'Rx',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.error,
                           ),
@@ -1825,52 +1892,68 @@ class _CartItemTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          // Blinkit / Zepto solid primary stepper
-          Container(
-            height: 34,
-            decoration: BoxDecoration(
-              color: isLocked ? AppTheme.mutedBg : AppTheme.primary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                InkWell(
-                  onTap: isLocked ? null : () => cart.remove(item.id),
-                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                    child: Icon(
-                      Icons.remove_rounded,
-                      size: 16,
-                      color: isLocked ? AppTheme.mutedText : Colors.white,
-                    ),
-                  ),
+          // Blinkit / Zepto solid primary stepper with accessible adjustable semantics
+          Semantics(
+            label: '${item.name} quantity',
+            value: '${item.quantity}',
+            increasedValue: item.quantity < 50 ? '${item.quantity + 1}' : null,
+            decreasedValue: item.quantity > 0 ? '${item.quantity - 1}' : null,
+            onIncrease: !isLocked && item.quantity < 50
+                ? () => cart.add(item)
+                : null,
+            onDecrease: isLocked ? null : () => cart.remove(item.id),
+            child: ExcludeSemantics(
+              child: Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  color: isLocked ? AppTheme.mutedBg : AppTheme.primary,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    '${item.quantity}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: isLocked ? AppTheme.mutedText : Colors.white,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: isLocked ? null : () => cart.remove(item.id),
+                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+                        child: Center(
+                          child: Icon(
+                            Icons.remove_rounded,
+                            size: 18,
+                            color: isLocked ? AppTheme.mutedText : Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                InkWell(
-                  onTap: !isLocked && item.quantity < 50 ? () => cart.add(item) : null,
-                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(10)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 16,
-                      color: isLocked ? AppTheme.mutedText : Colors.white,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text(
+                        '${item.quantity}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: isLocked ? AppTheme.mutedText : Colors.white,
+                        ),
+                      ),
                     ),
-                  ),
+                    InkWell(
+                      onTap: !isLocked && item.quantity < 50 ? () => cart.add(item) : null,
+                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(10)),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+                        child: Center(
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 18,
+                            color: isLocked ? AppTheme.mutedText : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ],
@@ -1961,7 +2044,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                   SizedBox(height: 2),
                   Text(
                     'All items in your cart are over-the-counter wellness products.',
-                    style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                    style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
                   ),
                 ],
               ),
@@ -1973,12 +2056,65 @@ class _PrescriptionComplianceCard extends StatelessWidget {
 
     if (hasPrescriptionAttached) {
       final displayTitle = _cleanRxDisplayName();
+      final isApproved = rxStatus == PrescriptionStatus.approved;
+      final isInReview = rxStatus == PrescriptionStatus.underReview ||
+          rxStatus == PrescriptionStatus.queued ||
+          rxStatus == PrescriptionStatus.uploading;
+      final isInvalid = rxStatus == PrescriptionStatus.rejected ||
+          rxStatus == PrescriptionStatus.expired;
+
+      final badgeText = isApproved
+          ? 'VERIFIED'
+          : isInReview
+              ? 'IN REVIEW'
+              : rxStatus == PrescriptionStatus.rejected
+                  ? 'REJECTED'
+                  : rxStatus == PrescriptionStatus.expired
+                      ? 'EXPIRED'
+                      : 'ATTACHED';
+      final badgeIcon = isApproved
+          ? Icons.check_rounded
+          : isInReview
+              ? Icons.schedule_rounded
+              : isInvalid
+                  ? Icons.error_outline_rounded
+                  : Icons.attach_file_rounded;
+      final badgeBg = isApproved
+          ? AppTheme.successBg
+          : isInReview
+              ? AppTheme.warningBg
+              : isInvalid
+                  ? AppTheme.errorBg
+                  : AppTheme.surfaceLow;
+      final badgeBorder = isApproved
+          ? const Color(0xFFBBF7D0)
+          : isInReview
+              ? const Color(0xFFFDE68A)
+              : isInvalid
+                  ? const Color(0xFFFECACA)
+                  : AppTheme.outlineBorder;
+      final badgeFg = isApproved
+          ? AppTheme.successText
+          : isInReview
+              ? const Color(0xFFB45309)
+              : isInvalid
+                  ? AppTheme.error
+                  : AppTheme.primaryDark;
+      final subtitleText = isApproved
+          ? 'Active for this order • Verified Rx'
+          : isInReview
+              ? 'Pending pharmacist verification'
+              : rxStatus == PrescriptionStatus.rejected
+                  ? 'Rejected — please attach a valid prescription'
+                  : rxStatus == PrescriptionStatus.expired
+                      ? 'Expired — please attach a current prescription'
+                      : 'Active for this order • Checking status';
 
       return Container(
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFC7EBE3), width: 1.2),
+          border: Border.all(color: badgeBorder, width: 1.2),
           boxShadow: [
             BoxShadow(
               color: AppTheme.primary.withValues(alpha: 0.05),
@@ -1992,17 +2128,23 @@ class _PrescriptionComplianceCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Bar: Shield Badge + Title + VERIFIED pill
+              // Top Bar: Shield Badge + Title + Status pill
               Row(
                 children: [
                   Container(
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE6F7F5),
+                      color: badgeBg,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.verified_user_rounded, color: AppTheme.primary, size: 18),
+                    child: Icon(
+                      isApproved
+                          ? Icons.verified_user_rounded
+                          : Icons.description_outlined,
+                      color: badgeFg,
+                      size: 18,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   const Expanded(
@@ -2023,21 +2165,21 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppTheme.successBg,
+                      color: badgeBg,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: badgeBorder),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check_rounded, color: AppTheme.successText, size: 12),
-                        SizedBox(width: 3),
+                        Icon(badgeIcon, color: badgeFg, size: 12),
+                        const SizedBox(width: 3),
                         Text(
-                          'VERIFIED',
+                          badgeText,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: AppTheme.successText,
+                            color: badgeFg,
                             letterSpacing: 0.4,
                           ),
                         ),
@@ -2084,10 +2226,10 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 2),
-                          const Text(
-                            'Active for this order • Verified Rx',
-                            style: TextStyle(
-                              fontSize: 11,
+                          Text(
+                            subtitleText,
+                            style: const TextStyle(
+                              fontSize: 12,
                               color: AppTheme.mutedText,
                             ),
                           ),
@@ -2138,7 +2280,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                       SizedBox(width: 4),
                       Text(
                         'Dispensed after pharmacist review',
-                        style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                        style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
                       ),
                     ],
                   ),
@@ -2150,7 +2292,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                       child: Text(
                         'Remove',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.mutedText,
                           decoration: TextDecoration.underline,
@@ -2222,7 +2364,7 @@ class _PrescriptionComplianceCard extends StatelessWidget {
                   child: const Text(
                     'REQUIRED',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFFB45309),
                       letterSpacing: 0.4,
@@ -2322,7 +2464,7 @@ class _CouponPromoCard extends StatelessWidget {
                           ),
                           Text(
                             'Saved ₹${(discountPaise / 100).toStringAsFixed(0)} on this order',
-                            style: const TextStyle(fontSize: 11.5, color: AppTheme.successText, fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontSize: 12, color: AppTheme.successText, fontWeight: FontWeight.w600),
                           ),
                         ],
                       )

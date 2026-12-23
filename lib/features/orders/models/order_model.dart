@@ -250,7 +250,7 @@ class OrderItemModel {
     required this.mrpPaise,
     required this.lineTotalPaise,
     required this.isPrescriptionRequired,
-    this.pack = '1 Unit',
+    this.pack = '',
     this.batchNumber,
   });
 
@@ -264,7 +264,7 @@ class OrderItemModel {
     final mrpPaise = (json['mrpPaise'] as num?)?.toInt() ?? pricePaise;
     final lineTotalPaise = (json['lineTotalPaise'] as num?)?.toInt() ?? (pricePaise * qty);
     final isRx = json['isPrescriptionRequired'] == true || json['requiresPrescription'] == true;
-    final pack = json['pack']?.toString() ?? '1 Unit';
+    final pack = json['pack']?.toString().trim() ?? '';
     final batchNumber = json['batchNumber']?.toString();
 
     return OrderItemModel(

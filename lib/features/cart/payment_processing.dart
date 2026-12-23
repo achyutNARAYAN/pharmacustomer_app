@@ -1466,7 +1466,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
         children: [
           const Text(
             'MERCHANT ENTITY',
-            style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+            style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
           ),
           const Text(
             'pharmaCustomer Health Technologies Ltd.',
@@ -1491,7 +1491,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
                 const Text(
                   'PhonePe v2 Secure',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.mutedText,
                   ),

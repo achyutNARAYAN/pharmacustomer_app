@@ -30,7 +30,7 @@ class HealthChip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: allergy ? AppTheme.warningText : AppTheme.primaryDark,
             ),
           ),

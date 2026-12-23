@@ -55,10 +55,10 @@ class ClinicalInstructionsCard extends StatelessWidget {
           const SizedBox(height: 14),
           const Text('THERAPEUTIC INDICATION',
               style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppTheme.mutedText,
-                  letterSpacing: 0.8)),
+                  letterSpacing: 0.6)),
           const SizedBox(height: 4),
           Text(effectiveIndication,
               style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
@@ -104,7 +104,7 @@ class ClinicalInstructionsCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             const Text('Authorized by Registered Pharmacist • Follow meal schedule strictly',
-                style: TextStyle(fontSize: 10, color: AppTheme.mutedText)),
+                style: TextStyle(fontSize: 12, color: AppTheme.mutedText)),
           ],
         ),
       );
@@ -121,12 +121,12 @@ class ClinicalInstructionsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Icon(Icons.warning_amber_rounded,
-                size: 16, color: AppTheme.warningText),
+                size: 16, color: AppTheme.warningTextStrong),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Precaution: $precautionText',
-                style: const TextStyle(fontSize: 11, color: AppTheme.warningText),
+                style: const TextStyle(fontSize: 12, color: AppTheme.warningTextStrong),
               ),
             ),
           ],

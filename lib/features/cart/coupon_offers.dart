@@ -246,7 +246,7 @@ class _CouponCard extends StatelessWidget {
                       child: Text(
                         title,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: AppTheme.primaryDark,
                         ),
@@ -276,7 +276,7 @@ class _CouponCard extends StatelessWidget {
           const SizedBox(width: 8),
           if (isApplied)
             const Chip(
-              label: Text('Applied ✓', style: TextStyle(color: Colors.white, fontSize: 11)),
+              label: Text('Applied ✓', style: TextStyle(color: Colors.white, fontSize: 12)),
               backgroundColor: AppTheme.primary,
               visualDensity: VisualDensity.compact,
             )

@@ -880,7 +880,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                           const Text(
                             'SELECT DELIVERY LOCATION',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.9,
                               color: AppTheme.mutedText,

@@ -8,9 +8,8 @@ import '../cart/cart_add_helper.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
-import '../../core/widgets/app_toast.dart';
-import '../prescriptions/providers/prescription_provider.dart';
-import '../prescriptions/repositories/prescription_repository.dart';
+import '../../core/widgets/cart_icon_button.dart';
+import '../../core/widgets/medicine_image.dart';
 import 'widgets/delivery_banner.dart';
 import 'widgets/medicine_hero_card.dart';
 import 'widgets/prescription_required_banner.dart';
@@ -64,55 +63,9 @@ class _MedicineDetailState extends State<MedicineDetail> {
             color: AppTheme.text,
           ),
         ),
-        actions: [
-          Consumer<CartNotifier>(
-            builder: (context, cart, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton(
-                  tooltip: cart.totalCount > 0
-                      ? 'Cart, ${cart.totalCount} items'
-                      : 'Cart',
-                  icon: const Icon(
-                    Icons.shopping_bag_outlined,
-                    color: AppTheme.text,
-                  ),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => const Cart()),
-                  ),
-                ),
-                if (cart.totalCount > 0)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: ExcludeSemantics(
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: AppTheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 18,
-                          minHeight: 18,
-                        ),
-                        child: Text(
-                          '${cart.totalCount}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
+        actions: const [
+          CartIconButton(iconColor: AppTheme.text),
+          SizedBox(width: 4),
         ],
       ),
       body: SingleChildScrollView(
@@ -159,11 +112,240 @@ class _MedicineDetailState extends State<MedicineDetail> {
               const SizedBox(height: 16),
               const PrescriptionRequiredBanner(),
             ],
-            const SizedBox(height: 80),
+            ..._buildInfoSections(),
+            if (_medicine.substitutes.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _buildSubstitutesSection(),
+            ],
+            const SizedBox(height: 24),
           ],
         ),
       ),
       bottomNavigationBar: _buildBottomBar(context),
+    );
+  }
+
+  List<Widget> _buildInfoSections() {
+    final entries = <({IconData icon, String title, String content, bool collapsible})>[
+      if ((_medicine.uses ?? '').isNotEmpty)
+        (
+          icon: Icons.healing_outlined,
+          title: 'Uses',
+          content: _medicine.uses!,
+          collapsible: true,
+        ),
+      if ((_medicine.sideEffects ?? '').isNotEmpty)
+        (
+          icon: Icons.info_outline_rounded,
+          title: 'Side Effects',
+          content: _medicine.sideEffects!,
+          collapsible: true,
+        ),
+      if ((_medicine.storage ?? '').isNotEmpty)
+        (
+          icon: Icons.thermostat_outlined,
+          title: 'Storage',
+          content: _medicine.storage!,
+          collapsible: false,
+        ),
+      if ((_medicine.expiry ?? '').isNotEmpty)
+        (
+          icon: Icons.event_outlined,
+          title: 'Expiry',
+          content: _medicine.expiry!,
+          collapsible: false,
+        ),
+      if ((_medicine.soldBy ?? '').isNotEmpty && _medicine.soldBy != _medicine.expiry)
+        (
+          icon: Icons.storefront_outlined,
+          title: 'Sold By',
+          content: _medicine.soldBy!,
+          collapsible: false,
+        ),
+    ];
+
+    if (entries.isEmpty) return const [];
+
+    return [
+      const SizedBox(height: 16),
+      Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.outlineBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0)
+                const Divider(height: 1, color: AppTheme.outlineBorder),
+              if (entries[i].collapsible)
+                Theme(
+                  data: Theme.of(context)
+                      .copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    leading: Icon(
+                      entries[i].icon,
+                      size: 20,
+                      color: AppTheme.primary,
+                    ),
+                    title: Text(
+                      entries[i].title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.text,
+                      ),
+                    ),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          entries[i].content,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.45,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        entries[i].icon,
+                        size: 20,
+                        color: AppTheme.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entries[i].title,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.text,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              entries[i].content,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                height: 1.4,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildSubstitutesSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Substitutes & Generics',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.text,
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 172 +
+              ((MediaQuery.textScalerOf(context).scale(14) / 14) - 1.0)
+                  .clamp(0.0, 1.0) *
+                  48,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _medicine.substitutes.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final sub = _medicine.substitutes[index];
+              return SizedBox(
+                width: 148,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => MedicineDetail(medicine: sub),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppTheme.outlineBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            height: 76,
+                            width: double.infinity,
+                            child: MedicineImage(
+                              id: sub.id,
+                              name: sub.name,
+                              imageUrl: sub.imageUrl,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            sub.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.text,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '₹${sub.price}',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.primaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -273,55 +455,14 @@ class _MedicineDetailState extends State<MedicineDetail> {
                           }
 
                           final addedQty = _quantity;
-                          final cartNotifier = context.read<CartNotifier>();
-                          final wasPromptEligible =
-                              _medicine.requiresPrescription &&
-                              cartNotifier.shouldPromptForRx;
-                          cartNotifier.addMedicine(
-                            cartId,
-                            quantity: addedQty,
-                            localFallback: cartItem,
-                          );
                           if (_quantity != 1) {
                             setState(() => _quantity = 1);
                           }
-
-                          if (_medicine.requiresPrescription &&
-                              !cartNotifier.hasPrescriptionAttached) {
-                            final rxProv =
-                                context.read<PrescriptionProvider?>();
-                            final approved = rxProv?.prescriptions
-                                .where(
-                                  (p) =>
-                                      p.status == PrescriptionStatus.approved,
-                                )
-                                .toList();
-                            if (approved != null && approved.isNotEmpty) {
-                              cartNotifier.attachPrescriptionId(
-                                approved.first.id,
-                              );
-                            }
-                          }
-
-                          AppToast.cart(
+                          addMedicineToCartWithFeedback(
                             context,
-                            '$addedQty × ${_medicine.name} added to cart',
-                            onViewCart: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const Cart(),
-                              ),
-                            ),
+                            cartItem.copyWith(quantity: addedQty),
+                            useImmediateSync: true,
                           );
-
-                          if (wasPromptEligible &&
-                              !cartNotifier.hasPrescriptionAttached &&
-                              context.mounted) {
-                            showRxPromptSheet(
-                              context,
-                              medicineName: _medicine.name,
-                            );
-                          }
                         },
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(0, 50),

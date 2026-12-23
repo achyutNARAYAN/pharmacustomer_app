@@ -118,7 +118,7 @@ class MedicineListCard extends StatelessWidget {
                     ],
                     if (deliveryNote != null) ...[
                       const SizedBox(height: 6),
-                      Text(deliveryNote!, style: const TextStyle(fontSize: 11, color: AppTheme.mutedText)),
+                      Text(deliveryNote!, style: const TextStyle(fontSize: 12, color: AppTheme.mutedText)),
                     ],
                   ],
                 ),
@@ -269,7 +269,7 @@ class _MedicineInfo extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(color: AppTheme.errorBg, borderRadius: BorderRadius.circular(7)),
-                child: Text(badge, style: const TextStyle(fontSize: 11, color: AppTheme.error, fontWeight: FontWeight.w700)),
+                child: Text(badge, style: const TextStyle(fontSize: 12, color: AppTheme.error, fontWeight: FontWeight.w700)),
               ),
           ],
         ),
@@ -288,17 +288,57 @@ class _PriceRow extends StatelessWidget {
   final String discount;
   const _PriceRow({required this.price, required this.mrp, required this.discount});
 
+  static double _parseAmount(String raw) =>
+      double.tryParse(raw.replaceAll('₹', '').replaceAll(',', '').trim()) ?? 0;
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(mainAxisAlignment: MainAxisAlignment.start, children: [
-        Flexible(child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppTheme.text))),
-        const SizedBox(width: 6),
-        Text(discount, style: const TextStyle(color: AppTheme.successText, fontWeight: FontWeight.w700, fontSize: 12)),
-      ]),
-      const SizedBox(height: 3),
-      Text(mrp, style: const TextStyle(decoration: TextDecoration.lineThrough, color: AppTheme.mutedText, fontSize: 12)),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final sellingVal = _parseAmount(price);
+    final mrpVal = _parseAmount(mrp);
+    final hasDiscount = mrpVal > sellingVal && sellingVal > 0;
+    final showDiscountBadge =
+        hasDiscount && discount.trim().isNotEmpty && discount != 'Best Price';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(mainAxisAlignment: MainAxisAlignment.start, children: [
+          Flexible(
+            child: Text(
+              price,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                color: AppTheme.text,
+              ),
+            ),
+          ),
+          if (showDiscountBadge) ...[
+            const SizedBox(width: 6),
+            Text(
+              discount,
+              style: const TextStyle(
+                color: AppTheme.successText,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ]),
+        if (hasDiscount) ...[
+          const SizedBox(height: 3),
+          Text(
+            mrp,
+            style: const TextStyle(
+              decoration: TextDecoration.lineThrough,
+              color: AppTheme.mutedText,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }

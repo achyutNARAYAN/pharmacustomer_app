@@ -111,7 +111,7 @@ class CustomerAddressCard extends StatelessWidget {
                               Text(
                                 hasPin ? 'Location pinned' : 'Pin missing',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: hasPin ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
                                 ),
@@ -270,7 +270,7 @@ class CustomerAddressCard extends StatelessWidget {
                           Text(
                             'DEFAULT',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFFE65100),
                             ),

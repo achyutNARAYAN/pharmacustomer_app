@@ -399,7 +399,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                       child: Text(
                         order.status.displayTitle,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: _statusTextColor(order.status),
                         ),
@@ -484,7 +484,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                 const Text(
                   'ITEMS ORDERED',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.6,
                     color: AppTheme.mutedText,
@@ -532,7 +532,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                                       Text(
                                         '${item.pack} • Qty: ${item.quantity}',
                                         style: const TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           color: AppTheme.mutedText,
                                         ),
                                       ),
@@ -607,7 +607,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                   const Text(
                     'DELIVERY ADDRESS',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.6,
                       color: AppTheme.mutedText,
@@ -658,7 +658,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                                   child: Text(
                                     'Mobile: ${order.contactMobile}',
                                     style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: AppTheme.mutedText,
                                     ),
                                   ),
@@ -1056,7 +1056,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                           Text(
                             'ACTIVE ORDERS (${activeOrders.length})',
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.6,
                               color: AppTheme.primaryDark,
@@ -1084,7 +1084,7 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
                         const Text(
                           'PAST ORDERS',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.6,
                             color: AppTheme.mutedText,
@@ -1173,7 +1173,7 @@ class _ActiveOrderCard extends StatelessWidget {
                         ),
                         Text(
                           '#${order.orderId}',
-                          style: const TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                          style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
                         ),
                       ],
                     ),
@@ -1187,7 +1187,7 @@ class _ActiveOrderCard extends StatelessWidget {
                     child: Text(
                       order.status.displayTitle,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: statusColor,
                       ),
@@ -1247,7 +1247,7 @@ class _ActiveOrderCard extends StatelessWidget {
                   if (order.items.length > 2)
                     Text(
                       '+ ${order.items.length - 2} more medicines',
-                      style: const TextStyle(fontSize: 11, color: AppTheme.mutedText, fontStyle: FontStyle.italic),
+                      style: const TextStyle(fontSize: 12, color: AppTheme.mutedText, fontStyle: FontStyle.italic),
                     ),
                 ],
               ),
@@ -1263,7 +1263,7 @@ class _ActiveOrderCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Total Bill', style: TextStyle(fontSize: 10, color: AppTheme.mutedText)),
+                      const Text('Total Bill', style: TextStyle(fontSize: 12, color: AppTheme.mutedText)),
                       Text(
                         order.formattedTotal,
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.text),
@@ -1399,7 +1399,7 @@ class _PastOrderCard extends StatelessWidget {
                         ),
                         Text(
                           '#${order.orderId} • ${_formatDate(order.createdAt)}',
-                          style: const TextStyle(fontSize: 11, color: AppTheme.mutedText),
+                          style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
                         ),
                       ],
                     ),
@@ -1413,7 +1413,7 @@ class _PastOrderCard extends StatelessWidget {
                     child: Text(
                       order.status.displayTitle,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: statusColor,
                       ),
@@ -1439,14 +1439,14 @@ class _PastOrderCard extends StatelessWidget {
                   if (order.items.length > 2)
                     Text(
                       '+ ${order.items.length - 2} more items',
-                      style: const TextStyle(fontSize: 11, color: AppTheme.mutedText, fontStyle: FontStyle.italic),
+                      style: const TextStyle(fontSize: 12, color: AppTheme.mutedText, fontStyle: FontStyle.italic),
                     ),
                   if (order.rejectionReason != null && order.rejectionReason!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         'Reason: ${order.rejectionReason}',
-                        style: TextStyle(fontSize: 11, color: Colors.amber.shade900),
+                        style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
                       ),
                     ),
                   if (order.cancellationReason != null && order.cancellationReason!.isNotEmpty)
@@ -1454,7 +1454,7 @@ class _PastOrderCard extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         'Reason: ${order.cancellationReason}',
-                        style: TextStyle(fontSize: 11, color: Colors.red.shade700),
+                        style: TextStyle(fontSize: 12, color: Colors.red.shade700),
                       ),
                     ),
                   if (order.hasRefundActivity)
@@ -1467,7 +1467,7 @@ class _PastOrderCard extends StatelessWidget {
                                 ? 'Refund issue — contact support'
                                 : 'Refund in progress'),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: order.isRefunded
                               ? const Color(0xFF16A34A)
@@ -1514,7 +1514,7 @@ class _PastOrderCard extends StatelessWidget {
                       );
                     },
                     icon: const Icon(Icons.description_outlined, size: 14, color: AppTheme.text),
-                    label: const Text('Invoice', style: TextStyle(fontSize: 11, color: AppTheme.text)),
+                    label: const Text('Invoice', style: TextStyle(fontSize: 12, color: AppTheme.text)),
                   ),
                   const SizedBox(width: 8),
                   if (isDelivered)
@@ -1529,7 +1529,7 @@ class _PastOrderCard extends StatelessWidget {
                       ),
                       onPressed: onReorder,
                       icon: const Icon(Icons.replay_rounded, size: 14),
-                      label: const Text('Reorder', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      label: const Text('Reorder', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     )
                   else
                     OutlinedButton.icon(
@@ -1542,7 +1542,7 @@ class _PastOrderCard extends StatelessWidget {
                       ),
                       onPressed: () => showCustomerSupportSheet(context, orderId: order.orderId),
                       icon: const Icon(Icons.support_agent_rounded, size: 14, color: AppTheme.primary),
-                      label: const Text('Help', style: TextStyle(fontSize: 11, color: AppTheme.primaryDark)),
+                      label: const Text('Help', style: TextStyle(fontSize: 12, color: AppTheme.primaryDark)),
                     ),
                 ],
               ),

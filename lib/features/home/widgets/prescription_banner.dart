@@ -50,7 +50,7 @@ class PrescriptionBanner extends StatelessWidget {
               SizedBox(height: 4),
               Text(
                 'Pharmacist review required before dispensing',
-                style: TextStyle(color: Colors.white70, fontSize: 11),
+                style: TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ],
           );

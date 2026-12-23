@@ -28,6 +28,10 @@ class DeliveryBanner extends StatelessWidget {
       }
     }
 
+    if (addressProvider?.hasLoaded == true) {
+      return null;
+    }
+
     final profile = context.watch<ProfileNotifier?>();
     final raw = profile?.address.trim() ?? '';
     if (raw.isNotEmpty &&
@@ -57,45 +61,50 @@ class DeliveryBanner extends StatelessWidget {
             context,
             MaterialPageRoute<void>(builder: (_) => const Address()),
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  hasLocation
-                      ? Icons.location_on_outlined
-                      : Icons.add_location_alt_outlined,
-                  size: 16,
-                  color: hasLocation
-                      ? AppTheme.primaryDark
-                      : const Color(0xFFB45309),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    hasLocation
-                        ? 'Delivering to $locationLabel'
-                        : 'Set delivery location to check availability',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: ExcludeSemantics(
+                child: Row(
+                  children: [
+                    Icon(
+                      hasLocation
+                          ? Icons.location_on_outlined
+                          : Icons.add_location_alt_outlined,
+                      size: 16,
                       color: hasLocation
                           ? AppTheme.primaryDark
-                          : const Color(0xFF92400E),
-                      fontWeight: FontWeight.w600,
+                          : AppTheme.warningTextStrong,
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        hasLocation
+                            ? 'Delivering to $locationLabel'
+                            : 'Set delivery location to check availability',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: hasLocation
+                              ? AppTheme.primaryDark
+                              : AppTheme.warningTextStrong,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: hasLocation
+                          ? AppTheme.primaryDark
+                          : AppTheme.warningTextStrong,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: hasLocation
-                      ? AppTheme.primaryDark
-                      : const Color(0xFF92400E),
-                ),
-              ],
+              ),
             ),
           ),
         ),

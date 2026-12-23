@@ -212,7 +212,14 @@ class CartNotifier extends ChangeNotifier {
   /// Whole integer paise fields (1 INR = 100 paise)
   int get itemsTotalPaise => _remoteCart?.itemsTotalPaise ?? (totalPrice * 100).round();
   int get discountPaise => _remoteCart?.discountPaise ?? 0;
-  int get deliveryFeePaise => _remoteCart?.deliveryFeePaise ?? (items.isEmpty || itemsTotalPaise >= 50000 ? 0 : 4000);
+  int get freeDeliveryThresholdPaise =>
+      _remoteCart?.freeDeliveryThresholdPaise ??
+      CartModel.defaultFreeDeliveryThresholdPaise;
+  int get deliveryFeePaise =>
+      _remoteCart?.deliveryFeePaise ??
+      (items.isEmpty || itemsTotalPaise >= freeDeliveryThresholdPaise
+          ? 0
+          : 4000);
   int get totalPayablePaise => _remoteCart?.totalPayablePaise ?? (itemsTotalPaise - discountPaise + deliveryFeePaise);
 
   String? get couponCode => _remoteCart?.couponCode;
@@ -392,7 +399,10 @@ class CartNotifier extends ChangeNotifier {
     }
 
     final itemsTotal = items.fold<int>(0, (sum, i) => sum + (i.pricePaise * i.quantity));
-    final deliveryFee = (items.isEmpty || itemsTotal >= 50000) ? 0 : 4000;
+    final deliveryFee =
+        (items.isEmpty || itemsTotal >= baseCart.freeDeliveryThresholdPaise)
+            ? 0
+            : 4000;
     final totalPayable = (itemsTotal - baseCart.discountPaise + deliveryFee).clamp(0, 999999999);
 
     return baseCart.copyWith(
@@ -531,10 +541,7 @@ class CartNotifier extends ChangeNotifier {
       _localItems.remove(key);
       _localItems.remove(cleanKey);
       if (mapped != null) _localItems.remove(mapped);
-      _localItems.removeWhere((k, v) =>
-          v.id == key ||
-          v.id == cleanKey ||
-          (v is CartLineItem && (v.medicineId == key || v.medicineId == cleanKey)));
+      _localItems.removeWhere((k, v) => v.id == key || v.id == cleanKey);
     }
 
     if (_remoteCart != null) {
@@ -592,7 +599,8 @@ class CartNotifier extends ChangeNotifier {
       }
 
       final itemsTotal = items.fold<int>(0, (sum, i) => sum + (i.pricePaise * i.quantity));
-      final deliveryFee = (items.isEmpty || itemsTotal >= 50000) ? 0 : 4000;
+      final deliveryFee =
+          (items.isEmpty || itemsTotal >= freeDeliveryThresholdPaise) ? 0 : 4000;
       final totalPayable = (itemsTotal - _remoteCart!.discountPaise + deliveryFee).clamp(0, 999999999);
 
       _remoteCart = _remoteCart!.copyWith(
@@ -866,7 +874,7 @@ class CartNotifier extends ChangeNotifier {
         _pendingFallbackItems[cleanKey] ??
         _localItems[key] ??
         _localItems[cleanKey] ??
-        CartItem(id: key, name: key, pack: '1 Unit', price: 0, quantity: targetQty);
+        CartItem(id: key, name: key, pack: '', price: 0, quantity: targetQty);
 
     _pendingQuantities[key] = targetQty;
     _pendingFallbackItems[key] = fallback;

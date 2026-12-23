@@ -67,7 +67,7 @@ class TrendingCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppTheme.text)),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          Text(subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.mutedText)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -102,50 +102,70 @@ class TrendingCard extends StatelessWidget {
                   child: const Text('+ Add', style: TextStyle(fontSize: 12)),
                 )
               else
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Decrease quantity, $title',
-                        icon: const Icon(Icons.remove, size: 14, color: AppTheme.primary),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => context.read<CartNotifier>().remove(_cartId),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 100),
-                          transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-                          child: Text('$qty',
-                              key: ValueKey(qty),
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary, fontSize: 12)),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Increase quantity, $title',
-                        icon: const Icon(Icons.add, size: 14, color: AppTheme.primary),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => context.read<CartNotifier>().add(
-                              CartItem(
-                                id: _cartId,
-                                name: title,
-                                pack: subtitle,
-                                price: _parsedPrice,
-                                requiresPrescription: requiresPrescription,
-                              ),
+                Semantics(
+                  label: '$title quantity',
+                  value: '$qty',
+                  increasedValue: qty < 50 ? '${qty + 1}' : null,
+                  decreasedValue: '${qty - 1}',
+                  onIncrease: qty < 50
+                      ? () => context.read<CartNotifier>().add(
+                            CartItem(
+                              id: _cartId,
+                              name: title,
+                              pack: subtitle,
+                              price: _parsedPrice,
+                              requiresPrescription: requiresPrescription,
                             ),
+                          )
+                      : null,
+                  onDecrease: () => context.read<CartNotifier>().remove(_cartId),
+                  child: ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Decrease quantity, $title',
+                            icon: const Icon(Icons.remove, size: 15, color: AppTheme.primary),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => context.read<CartNotifier>().remove(_cartId),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 100),
+                              transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                              child: Text('$qty',
+                                  key: ValueKey(qty),
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary, fontSize: 12)),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Increase quantity, $title',
+                            icon: const Icon(Icons.add, size: 15, color: AppTheme.primary),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => context.read<CartNotifier>().add(
+                                  CartItem(
+                                    id: _cartId,
+                                    name: title,
+                                    pack: subtitle,
+                                    price: _parsedPrice,
+                                    requiresPrescription: requiresPrescription,
+                                  ),
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -202,7 +222,7 @@ class _ImagePlaceholder extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(color: tagColor, borderRadius: BorderRadius.circular(4)),
               child: Text(tag,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: tagTextColor)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: tagTextColor)),
             ),
           ),
         ],

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
@@ -266,9 +267,11 @@ class _OtpState extends State<Otp> {
                     const Text('Code sent to ', style: TextStyle(color: Colors.grey)),
                     Text(phoneDisplay, style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(width: 4),
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: const Icon(Icons.edit, size: 16, color: AppTheme.primary),
+                    IconButton(
+                      tooltip: 'Change mobile number',
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.edit, size: 18, color: AppTheme.primary),
                     ),
                   ],
                 ),
@@ -321,7 +324,7 @@ class _OtpState extends State<Otp> {
                           child: const Text(
                             'Tap to fill',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,
                             ),
@@ -401,10 +404,10 @@ class _OtpState extends State<Otp> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.chat, size: 14, color: AppTheme.primary),
+                                const Icon(Icons.sms_outlined, size: 14, color: AppTheme.primary),
                                 const SizedBox(width: 8),
                                 const Text(
-                                  'Auto-reading OTP from SMS...',
+                                  'Enter the 6-digit code sent via SMS',
                                   style: TextStyle(fontSize: 12, color: AppTheme.primary),
                                 ),
                               ],
@@ -423,6 +426,11 @@ class _OtpState extends State<Otp> {
                         focusNode: _focusNode,
                         readOnly: _isVerifying,
                         keyboardType: TextInputType.number,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(6),
+                        ],
                         maxLength: 6,
                         autofocus: true,
                         onChanged: (val) {
@@ -472,27 +480,29 @@ class _OtpState extends State<Otp> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    GestureDetector(
-                      onTap: _resendOtp,
-                      child: Text(
+                    TextButton(
+                      onPressed: _secondsLeft == 0 ? _resendOtp : null,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        foregroundColor: AppTheme.primary,
+                      ),
+                      child: const Text(
                         'Resend via SMS',
-                        style: TextStyle(
-                          color: _secondsLeft == 0 ? AppTheme.primary : Colors.grey,
-                          fontWeight: _secondsLeft == 0 ? FontWeight.bold : FontWeight.normal,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
                 )
               else
-                GestureDetector(
-                  onTap: _resendOtp,
-                  child: Text(
+                TextButton(
+                  onPressed: _secondsLeft == 0 ? _resendOtp : null,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: AppTheme.primary,
+                  ),
+                  child: const Text(
                     'Resend OTP',
-                    style: TextStyle(
-                      color: _secondsLeft == 0 ? AppTheme.primary : Colors.grey,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
               const SizedBox(height: 20),

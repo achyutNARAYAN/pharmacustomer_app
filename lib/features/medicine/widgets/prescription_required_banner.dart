@@ -56,7 +56,7 @@ class PrescriptionRequiredBanner extends StatelessWidget {
               Text(
                 'Pharmacist review required before dispensing',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: AppTheme.error,
                 ),

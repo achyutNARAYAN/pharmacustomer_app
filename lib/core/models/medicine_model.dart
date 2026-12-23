@@ -46,6 +46,14 @@ class Medicine {
   final int? mrpPaise;
   final String? schedule;
   final String? imageUrl;
+  final List<String> images;
+  final List<String?> imageAlts;
+  final String? uses;
+  final String? sideEffects;
+  final String? storage;
+  final String? expiry;
+  final String? soldBy;
+  final List<Medicine> substitutes;
   final bool isAvailable;
   final int? stockQuantity;
   final bool isActive;
@@ -72,28 +80,69 @@ class Medicine {
     this.mrpPaise,
     this.schedule,
     this.imageUrl,
+    this.images = const [],
+    this.imageAlts = const [],
+    this.uses,
+    this.sideEffects,
+    this.storage,
+    this.expiry,
+    this.soldBy,
+    this.substitutes = const [],
     this.isAvailable = true,
     this.stockQuantity,
     this.isActive = true,
   });
+
+  /// Returns up to 8 ordered product images, falling back to [imageUrl] when
+  /// the backend has not yet migrated to the `images` array contract.
+  List<String> get resolvedImages {
+    final valid = images
+        .map((u) => u.trim())
+        .where((u) => u.isNotEmpty)
+        .take(8)
+        .toList();
+    if (valid.isNotEmpty) return valid;
+    final single = imageUrl?.trim();
+    if (single != null && single.isNotEmpty) return [single];
+    return const [];
+  }
+
+  /// True when numeric MRP is strictly higher than the selling price.
+  bool get hasDiscount {
+    final s = double.tryParse(price.replaceAll('₹', '').replaceAll(',', '').trim()) ?? 0;
+    final m = double.tryParse(mrp.replaceAll('₹', '').replaceAll(',', '').trim()) ?? 0;
+    return m > s && s > 0;
+  }
 
   bool get isInjectable =>
       isInjectableDosageForm(dosageForm) || isInjectableDosageForm(name);
 
   /// Canonical price in integer paise for exact filtering and sorting.
   int get effectivePricePaise {
+    final parsed = double.tryParse(
+      price.replaceAll('₹', '').replaceAll(',', '').trim(),
+    );
+    if (parsed != null && parsed > 0) return (parsed * 100).round();
     if (mrpPaise != null && mrpPaise! > 0) return mrpPaise!;
-    final cleaned = price.replaceAll('₹', '').replaceAll(',', '').trim();
-    final parsed = double.tryParse(cleaned);
-    if (parsed == null || parsed <= 0) return 0;
-    return (parsed * 100).round();
+    return 0;
+  }
+
+  static String? _nonEmptyString(dynamic value) {
+    final s = value?.toString().trim();
+    return (s != null && s.isNotEmpty) ? s : null;
   }
 
   factory Medicine.fromJson(Map<String, dynamic> json) {
     final mrpPaiseVal = (json['mrpPaise'] as num?)?.toInt() ?? 0;
-    final priceRupees = (mrpPaiseVal > 0)
-        ? (mrpPaiseVal / 100).toStringAsFixed(2)
+    final sellingPaiseVal = (json['sellingPricePaise'] as num?)?.toInt() ??
+        (json['pricePaise'] as num?)?.toInt() ??
+        mrpPaiseVal;
+    final priceRupees = (sellingPaiseVal > 0)
+        ? (sellingPaiseVal / 100).toStringAsFixed(2)
         : (json['price']?.toString() ?? '0.00');
+    final mrpRupees = (mrpPaiseVal > 0)
+        ? (mrpPaiseVal / 100).toStringAsFixed(2)
+        : (json['mrp']?.toString() ?? priceRupees);
     final isRx = json['isPrescriptionRequired'] as bool? ?? false;
     final scheduleVal = json['schedule'] as String? ?? (isRx ? 'SCHEDULE_H' : 'OTC');
     final generic = json['genericName']?.toString();
@@ -117,6 +166,31 @@ class Medicine {
     final backendImg = json['imageUrl']?.toString() ??
         json['image']?.toString() ??
         json['thumbnail']?.toString();
+    final rawImages = json['images'];
+    final parsedImages = <String>[
+      if (rawImages is List)
+        for (final entry in rawImages)
+          if (entry != null && entry.toString().trim().isNotEmpty)
+            entry.toString().trim(),
+    ].take(8).toList();
+    final rawAlts = json['image_alts'] ?? json['imageAlts'];
+    final parsedAlts = <String?>[
+      if (rawAlts is List)
+        for (final entry in rawAlts) _nonEmptyString(entry),
+    ];
+    final rawSubs = json['substitutes'];
+    final parsedSubs = <Medicine>[
+      if (rawSubs is List)
+        for (final entry in rawSubs)
+          if (entry is Map<String, dynamic>) Medicine.fromJson(entry),
+    ];
+
+    final resolvedSingleImage = MedicineImages.resolve(
+      backendUrl: backendImg ?? (parsedImages.isNotEmpty ? parsedImages.first : null),
+      medicineCode: parsedCode,
+      id: parsedIdStr,
+      name: parsedName,
+    );
 
     final parsedIsActive =
         json['isActive'] is bool ? json['isActive'] as bool : true;
@@ -131,17 +205,21 @@ class Medicine {
         (parsedInStock ?? true) &&
         (parsedStockQty == null || parsedStockQty > 0);
 
+    final rawPack = json['packSize']?.toString().trim() ??
+        json['tag']?.toString().trim() ??
+        '';
+
     return Medicine(
       id: parsedIdStr,
       medicineCode: parsedCode,
       name: parsedName,
       description: desc,
       price: priceRupees,
-      mrp: priceRupees,
+      mrp: mrpRupees,
       discount: json['discount']?.toString() ?? 'Best Price',
       badge: isRx ? formatScheduleLabel(scheduleVal) : 'OTC',
       requiresPrescription: isRx,
-      tag: json['packSize']?.toString() ?? json['tag']?.toString() ?? '1 Unit',
+      tag: rawPack,
       category: json['category']?.toString(),
       subCategory: json['subCategory']?.toString(),
       brand: brandVal,
@@ -151,12 +229,15 @@ class Medicine {
       manufacturer: json['manufacturer']?.toString(),
       mrpPaise: mrpPaiseVal,
       schedule: scheduleVal,
-      imageUrl: MedicineImages.resolve(
-        backendUrl: backendImg,
-        medicineCode: parsedCode,
-        id: parsedIdStr,
-        name: parsedName,
-      ),
+      imageUrl: resolvedSingleImage,
+      images: parsedImages,
+      imageAlts: parsedAlts,
+      uses: _nonEmptyString(json['uses'] ?? json['indication']),
+      sideEffects: _nonEmptyString(json['sideEffects'] ?? json['side_effects']),
+      storage: _nonEmptyString(json['storage'] ?? json['storageInstructions']),
+      expiry: _nonEmptyString(json['expiry'] ?? json['expiryDate']),
+      soldBy: _nonEmptyString(json['soldBy'] ?? json['sold_by'] ?? json['sellerName']),
+      substitutes: parsedSubs,
       isAvailable: effectiveAvailable,
       stockQuantity: parsedStockQty,
       isActive: parsedIsActive,

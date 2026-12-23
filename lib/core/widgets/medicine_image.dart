@@ -1,10 +1,13 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 
 import '../constants/medicine_images.dart';
 import '../theme.dart';
 
-/// Displays a medicine image from a network URL (`https://...`) or local asset path,
-/// falling back cleanly to a themed icon when unavailable or on error.
+/// Displays a medicine image from a network URL (`https://...`) or local asset
+/// path with disk/memory caching, a shimmer loading placeholder, and a clean
+/// icon fallback when unavailable or on error.
 class MedicineImage extends StatelessWidget {
   final String? imageUrl;
   final String? medicineCode;
@@ -42,13 +45,31 @@ class MedicineImage extends StatelessWidget {
       size: fallbackIconSize,
       color: fallbackIconColor,
     );
-    if (fallbackBackgroundColor == null) return icon;
+    if (fallbackBackgroundColor == null) {
+      return SizedBox(
+        width: _finiteWidth,
+        height: _finiteHeight,
+        child: Center(child: icon),
+      );
+    }
     return Container(
       width: _finiteWidth,
       height: _finiteHeight,
       color: fallbackBackgroundColor,
       alignment: Alignment.center,
       child: icon,
+    );
+  }
+
+  Widget _shimmer() {
+    return Shimmer.fromColors(
+      baseColor: const Color(0xFFE9EEF1),
+      highlightColor: const Color(0xFFF7F9FA),
+      child: Container(
+        width: _finiteWidth,
+        height: _finiteHeight,
+        color: Colors.white,
+      ),
     );
   }
 
@@ -75,12 +96,20 @@ class MedicineImage extends StatelessWidget {
       );
     }
 
-    return Image.network(
-      resolved,
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final memCacheWidth = _finiteWidth != null
+        ? (_finiteWidth! * dpr).round().clamp(1, 2048)
+        : (MediaQuery.sizeOf(context).width * dpr).round().clamp(1, 2048);
+
+    return CachedNetworkImage(
+      imageUrl: resolved,
       width: _finiteWidth,
       height: _finiteHeight,
       fit: fit,
-      errorBuilder: (_, _, _) => _fallback(),
+      memCacheWidth: memCacheWidth,
+      fadeInDuration: const Duration(milliseconds: 150),
+      placeholder: (_, _) => _shimmer(),
+      errorWidget: (_, _, _) => _fallback(),
     );
   }
 }

@@ -268,7 +268,6 @@ class _ProfileHomeState extends State<ProfileHome> {
     final displayName = _formatDisplayName(
       liveProfileName.isNotEmpty ? liveProfileName : widget.name,
     );
-    final firstName = displayName.split(' ').first;
 
     final selfProfile = providerProfiles.cast<PatientProfile?>().firstWhere(
           (p) => p?.isSelf == true,
@@ -318,7 +317,7 @@ class _ProfileHomeState extends State<ProfileHome> {
               context,
               MaterialPageRoute<void>(
                 builder: (_) => CustomerAddressManagementScreen(
-                  userName: widget.name,
+                  userName: displayName,
                   userPhone: widget.phoneNumber,
                 ),
               ),
@@ -333,23 +332,32 @@ class _ProfileHomeState extends State<ProfileHome> {
               const Text(
                 'MANAGING CARE FOR',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.mutedText,
                   letterSpacing: 0.8,
                 ),
               ),
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => _openPatientSheet(context, existingMembers: familyMembers),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  child: Text(
-                    '+ Add Member',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primary,
+              Semantics(
+                button: true,
+                label: 'Add family member',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _openPatientSheet(context, existingMembers: familyMembers),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      child: Center(
+                        child: Text(
+                          '+ Add Member',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -363,7 +371,7 @@ class _ProfileHomeState extends State<ProfileHome> {
             child: Row(
               children: [
                 _FamilyPill(
-                  label: firstName,
+                  label: displayName,
                   tag: 'Self',
                   icon: Icons.person_rounded,
                   isSelected: true,
@@ -378,7 +386,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: _FamilyPill(
-                      label: m.name.split(' ').first,
+                      label: m.name,
                       tag: m.relationName,
                       icon: Icons.people_rounded,
                       isSelected: false,
@@ -425,7 +433,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                       context,
                       MaterialPageRoute<void>(
                         builder: (_) => PrescriptionVault(
-                          patientName: widget.name,
+                          patientName: displayName,
                         ),
                       ),
                     ).then((_) => _refreshBackendData(silent: true)),
@@ -440,7 +448,7 @@ class _ProfileHomeState extends State<ProfileHome> {
           const Text(
             'ACCOUNT & PREFERENCES',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               color: AppTheme.mutedText,
               letterSpacing: 0.8,
@@ -461,7 +469,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                   context,
                   MaterialPageRoute<void>(
                     builder: (_) => SavedPatientProfilesScreen(
-                      userName: widget.name,
+                      userName: displayName,
                     ),
                   ),
                 ).then((_) => _refreshBackendData(silent: true)),
@@ -476,7 +484,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                   context,
                   MaterialPageRoute<void>(
                     builder: (_) => CustomerAddressManagementScreen(
-                      userName: widget.name,
+                      userName: displayName,
                       userPhone: widget.phoneNumber,
                     ),
                   ),
@@ -535,6 +543,7 @@ class _ProfileHomeState extends State<ProfileHome> {
           context,
           'A profile with this name and relation already exists.',
         );
+        return;
       }
       final occupiedRelation = existingMembers.any(
         (p) =>
@@ -937,7 +946,7 @@ class _HeroCard extends StatelessWidget {
                           child: const Text(
                             'CHANGE',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFFA7F3D0),
                               letterSpacing: 0.5,
@@ -978,7 +987,7 @@ class _StatItem extends StatelessWidget {
         Text(
           label.toUpperCase(),
           style: TextStyle(
-            fontSize: 9,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             color: Colors.white.withValues(alpha: 0.65),
             letterSpacing: 0.4,
@@ -1052,12 +1061,17 @@ class _FamilyPill extends StatelessWidget {
               color: isSelected ? Colors.white : AppTheme.primary,
             ),
             const SizedBox(width: 7),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? Colors.white : AppTheme.text,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : AppTheme.text,
+                ),
               ),
             ),
             if (tag != null && tag!.isNotEmpty) ...[
@@ -1073,7 +1087,7 @@ class _FamilyPill extends StatelessWidget {
                 child: Text(
                   tag!,
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: isSelected ? Colors.white : AppTheme.primary,
                   ),
@@ -1153,7 +1167,7 @@ class _QuickAction extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: AppTheme.text,
               ),
@@ -1174,7 +1188,7 @@ class _QuickAction extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: b.fg,
                     ),
@@ -1285,7 +1299,7 @@ class _SettingsRow extends StatelessWidget {
                   Text(
                     data.subtitle,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: AppTheme.mutedText,
                       fontWeight: FontWeight.w500,
                     ),

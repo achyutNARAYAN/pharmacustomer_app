@@ -15,37 +15,54 @@ import 'providers/cart_notifier.dart';
 ///
 /// Ensures consistent feedback (`Added to cart · VIEW CART`) and prompts
 /// once per cart when the first prescription-required medicine is added.
-void addMedicineToCartWithFeedback(
+Future<void> addMedicineToCartWithFeedback(
   BuildContext context,
-  CartItem item,
-) {
+  CartItem item, {
+  bool useImmediateSync = false,
+}) async {
   final cart = context.read<CartNotifier>();
   final wasPromptEligible = item.requiresPrescription && cart.shouldPromptForRx;
-  cart.add(item);
+  if (useImmediateSync) {
+    cart.addMedicine(
+      item.id,
+      quantity: item.quantity.clamp(1, 50),
+      localFallback: item,
+    );
+  } else {
+    cart.add(item);
+  }
 
+  final label = item.quantity > 1
+      ? '${item.quantity} × ${item.name} added to cart'
+      : '${item.name} added to cart';
+
+  if (wasPromptEligible && context.mounted) {
+    final attached = await showRxPromptSheet(context, medicineName: item.name);
+    if (!context.mounted || attached) return;
+  }
+
+  if (!context.mounted) return;
   AppToast.cart(
     context,
-    '${item.name} added to cart',
+    label,
     onViewCart: () => Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => const Cart()),
     ),
   );
-
-  if (wasPromptEligible && context.mounted) {
-    showRxPromptSheet(context, medicineName: item.name);
-  }
 }
 
 /// Shows the once-per-cart prompt when an Rx medicine is added without an
 /// attached prescription. Choosing "Later" suppresses further prompts until
 /// the cart is cleared or emptied.
-Future<void> showRxPromptSheet(
+///
+/// Returns `true` if a prescription was uploaded and attached to the cart.
+Future<bool> showRxPromptSheet(
   BuildContext context, {
   required String medicineName,
 }) async {
   final cart = context.read<CartNotifier>();
-  if (!cart.shouldPromptForRx) return;
+  if (!cart.shouldPromptForRx) return false;
 
   final uploadNow = await showModalBottomSheet<bool>(
     context: context,
@@ -133,14 +150,17 @@ Future<void> showRxPromptSheet(
     ),
   );
 
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   if (uploadNow != true) {
     cart.dismissRxPrompt();
-    return;
+    return false;
   }
 
   final file = await showPrescriptionUploadSheet(context, fromCart: true);
-  if (file == null || !context.mounted) return;
+  if (file == null || !context.mounted) {
+    if (context.mounted) cart.dismissRxPrompt();
+    return false;
+  }
 
   final profile = context.read<ProfileNotifier?>();
   final pName = (profile?.name.isNotEmpty ?? false) ? profile!.name : 'Customer';
@@ -163,9 +183,12 @@ Future<void> showRxPromptSheet(
       uploadedRx.id,
       prescriptionName: uploadName,
     );
-    if (!context.mounted) return;
+    if (!context.mounted) return attached;
     if (attached) {
       AppToast.success(context, 'Prescription attached to your cart.');
+      return true;
     }
   }
+  if (context.mounted) cart.dismissRxPrompt();
+  return false;
 }

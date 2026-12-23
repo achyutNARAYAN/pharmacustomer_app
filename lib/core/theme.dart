@@ -22,6 +22,7 @@ class AppTheme {
 
   // ── Status — Warning ─────────────────────────────────────────────────────────
   static const Color warningText = Color(0xFFD97706);
+  static const Color warningTextStrong = Color(0xFF92400E);
   static const Color warningBg = Color(0xFFFEF3C7);
 
   // ── Status — Error ───────────────────────────────────────────────────────────
@@ -64,7 +65,7 @@ class AppTheme {
       bodySmall: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.normal, color: mutedText),
       labelLarge: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600, color: text),
       labelMedium: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w500, color: mutedText),
-      labelSmall: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w500, color: mutedText, letterSpacing: 0.3),
+      labelSmall: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w500, color: mutedText, letterSpacing: 0.3),
     );
 
     return ThemeData(
@@ -103,8 +104,8 @@ class AppTheme {
         backgroundColor: background,
         selectedItemColor: primary,
         unselectedItemColor: mutedText,
-        selectedLabelStyle: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w600),
-        unselectedLabelStyle: GoogleFonts.dmSans(fontSize: 11),
+        selectedLabelStyle: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600),
+        unselectedLabelStyle: GoogleFonts.dmSans(fontSize: 12),
         elevation: 8,
         type: BottomNavigationBarType.fixed,
       ),

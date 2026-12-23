@@ -26,6 +26,7 @@ import 'app/app.dart';
 import 'features/onboarding/splash.dart';
 
 class AppDependencies {
+  final KeyValueStore store;
   final AuthRepository authRepository;
   final CartRepository cartRepository;
   final OrdersRepository ordersRepository;
@@ -37,6 +38,7 @@ class AppDependencies {
   final UserProfile? initialProfile;
 
   AppDependencies({
+    required this.store,
     required this.authRepository,
     required this.cartRepository,
     required this.ordersRepository,
@@ -108,6 +110,7 @@ class AppDependencies {
     }
 
     return AppDependencies(
+      store: store,
       authRepository: authRepo,
       cartRepository: cartRepo,
       ordersRepository: ordersRepo,
@@ -164,6 +167,7 @@ class _BootstrapGateState extends State<BootstrapGate> {
 
     return MultiProvider(
       providers: [
+        Provider<KeyValueStore>.value(value: deps.store),
         ChangeNotifierProvider(
           create: (_) => AuthProvider(
             deps.authRepository,

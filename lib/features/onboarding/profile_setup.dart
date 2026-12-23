@@ -106,11 +106,12 @@ class _ProfileSetupState extends State<ProfileSetup> {
     final dobIso = _selectedDobDate != null
         ? '${_selectedDobDate!.year}-${_selectedDobDate!.month.toString().padLeft(2, '0')}-${_selectedDobDate!.day.toString().padLeft(2, '0')}'
         : '';
-    final gender = _selectedGender == 'Female'
-        ? 'FEMALE'
-        : _selectedGender == 'Male'
-            ? 'MALE'
-            : 'OTHER';
+    final gender = switch (_selectedGender) {
+      'Female' => 'FEMALE',
+      'Male' => 'MALE',
+      'Prefer not to say' => 'PREFER_NOT_TO_SAY',
+      _ => 'OTHER',
+    };
 
     setState(() => _isSaving = true);
 
@@ -259,21 +260,25 @@ class _ProfileSetupState extends State<ProfileSetup> {
                     runSpacing: 12,
                     children: _genders.map((gender) {
                       final isSelected = _selectedGender == gender;
-                      return SizedBox(
-                        width: (MediaQuery.of(context).size.width - 60) / 2,
-                        child: OutlinedButton(
-                          onPressed: () => setState(() {
-                            _selectedGender = gender;
-                            _showGenderError = false;
-                          }),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: isSelected ? AppTheme.primary : Colors.white,
-                            foregroundColor: isSelected ? Colors.white : AppTheme.text,
-                            side: BorderSide(color: isSelected ? AppTheme.primary : Colors.grey.shade300),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                      return Semantics(
+                        selected: isSelected,
+                        button: true,
+                        child: SizedBox(
+                          width: (MediaQuery.of(context).size.width - 60) / 2,
+                          child: OutlinedButton(
+                            onPressed: () => setState(() {
+                              _selectedGender = gender;
+                              _showGenderError = false;
+                            }),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: isSelected ? AppTheme.primary : Colors.white,
+                              foregroundColor: isSelected ? Colors.white : AppTheme.text,
+                              side: BorderSide(color: isSelected ? AppTheme.primary : Colors.grey.shade300),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            child: Text(gender),
                           ),
-                          child: Text(gender),
                         ),
                       );
                     }).toList(),

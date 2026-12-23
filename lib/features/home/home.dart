@@ -6,10 +6,11 @@ import '../../core/theme.dart';
 import '../../core/models/medicine_model.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../../core/services/medicine_catalog_service.dart';
+import '../../core/storage/key_value_store.dart';
+import '../../core/widgets/cart_icon_button.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import 'search.dart';
 import '../cart/address.dart';
-import '../cart/cart.dart';
 import '../medicine/medicine_detail.dart';
 import 'widgets/condition_item.dart';
 import 'widgets/prescription_banner.dart';
@@ -32,6 +33,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  static const String _locationPromptKey = 'home.location_prompt_shown';
   List<Medicine> _trendingMedicines = [];
   bool _isLoadingTrending = false;
 
@@ -46,8 +48,119 @@ class _HomeState extends State<Home> {
         if (cart.remoteCart == null && !cart.isHydrating) {
           cart.syncRemoteCart(force: false);
         }
+        _maybeShowFirstLaunchLocationPrompt();
       }
     });
+  }
+
+  Future<void> _maybeShowFirstLaunchLocationPrompt() async {
+    final isUnset = widget.location.trim().isEmpty ||
+        widget.location.trim() == 'Set delivery location';
+    if (!isUnset) return;
+
+    KeyValueStore? store;
+    try {
+      store = context.read<KeyValueStore?>();
+    } catch (_) {}
+    if (store == null) return;
+
+    final alreadyShown = await store.read(_locationPromptKey);
+    if (alreadyShown == 'true' || !mounted) return;
+    await store.write(_locationPromptKey, 'true');
+    if (!mounted) return;
+
+    final setNow = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.outlineBorder,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.add_location_alt_outlined,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Set your delivery location',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Add your delivery address to see real medicine availability and accurate delivery fees.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppTheme.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Not now'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      icon: const Icon(Icons.location_on_outlined, size: 18),
+                      label: const Text('Set location'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (setNow == true && mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const Address()),
+      );
+    }
   }
 
   Future<void> _handleRefresh() async {
@@ -172,46 +285,7 @@ class _HomeState extends State<Home> {
           tooltip: 'Help & Support',
           onPressed: () => showCustomerSupportSheet(context),
         ),
-        Consumer<CartNotifier>(
-          builder: (context, cart, _) => Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.shopping_bag_outlined),
-                tooltip: 'Cart',
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const Cart()),
-                ),
-              ),
-              if (cart.totalCount > 0)
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: AppTheme.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    constraints: const BoxConstraints(
-                      minWidth: 18,
-                      minHeight: 18,
-                    ),
-                    child: Text(
-                      '${cart.totalCount}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        const CartIconButton(),
         const SizedBox(width: 4),
       ],
     );
@@ -263,61 +337,63 @@ class _HomeState extends State<Home> {
               MaterialPageRoute<void>(builder: (_) => const Address()),
             );
           },
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 50),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isUnset ? AppTheme.primary : AppTheme.outlineBorder,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  isUnset
-                      ? Icons.add_location_alt_outlined
-                      : Icons.location_on_rounded,
-                  size: 20,
-                  color: AppTheme.primary,
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 50),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isUnset ? AppTheme.primary : AppTheme.outlineBorder,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        isUnset ? 'Set delivery location' : 'Delivering to',
-                        style: TextStyle(
-                          fontSize: isUnset ? 13 : 11,
-                          fontWeight:
-                              isUnset ? FontWeight.w700 : FontWeight.w600,
-                          color: isUnset
-                              ? AppTheme.primaryDark
-                              : AppTheme.mutedText,
-                        ),
-                      ),
-                      if (!isUnset)
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isUnset
+                        ? Icons.add_location_alt_outlined
+                        : Icons.location_on_rounded,
+                    size: 20,
+                    color: AppTheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         Text(
-                          widget.location,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.text,
+                          isUnset ? 'Set delivery location' : 'Delivering to',
+                          style: TextStyle(
+                            fontSize: isUnset ? 13 : 12,
+                            fontWeight:
+                                isUnset ? FontWeight.w700 : FontWeight.w600,
+                            color: isUnset
+                                ? AppTheme.primaryDark
+                                : AppTheme.mutedText,
                           ),
                         ),
-                    ],
+                        if (!isUnset)
+                          Text(
+                            widget.location,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.text,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: AppTheme.primaryDark,
-                  size: 22,
-                ),
-              ],
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: AppTheme.primaryDark,
+                    size: 22,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -354,7 +430,7 @@ class _HomeState extends State<Home> {
                 'Search medicines, brands, generics...',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: AppTheme.textDisabled, fontSize: 14),
+                style: TextStyle(color: AppTheme.mutedText, fontSize: 14),
               ),
             ),
           ],
@@ -470,8 +546,10 @@ class _HomeState extends State<Home> {
       );
     }
 
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final cardHeight = 240 + (textScale - 1.0).clamp(0.0, 1.0) * 64;
     return SizedBox(
-      height: 240,
+      height: cardHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: _trendingMedicines.length,

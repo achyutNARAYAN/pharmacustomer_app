@@ -148,6 +148,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
             icon: const Icon(Icons.support_agent_rounded, color: AppTheme.primary),
           ),
           IconButton(
+            tooltip: 'Prescription info',
             onPressed: _showInfo,
             icon: const Icon(Icons.info_outline, color: AppTheme.textSecondary),
           ),
@@ -517,8 +518,8 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 44,
-                  height: 48,
+                  constraints: const BoxConstraints(minWidth: 54, minHeight: 50),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   decoration: BoxDecoration(
                     color: AppTheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
@@ -539,12 +540,16 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                         ),
                       ),
                       const SizedBox(height: 1),
-                      Text(
-                        date.split(' ').take(2).join(' ').toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primary,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          date.split(' ').take(2).join(' ').toUpperCase(),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryDark,
+                          ),
                         ),
                       ),
                     ],
@@ -570,7 +575,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                       Text(
                         'For ${widget.patientName}',
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppTheme.mutedText,
                         ),
                         maxLines: 1,
@@ -580,7 +585,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                       Text(
                         subtitle,
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 12,
                           color: Color(0xFF94A3B8),
                         ),
                         maxLines: 1,
@@ -614,7 +619,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                       Text(
                         status.toUpperCase(),
                         style: TextStyle(
-                          fontSize: 9,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: isApproved ? const Color(0xFF065F46) : const Color(0xFF92400E),
                           letterSpacing: 0.3,
@@ -863,7 +868,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                   Text(
                     'Prescribed medicines',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: AppTheme.textSecondary,
                       fontWeight: FontWeight.w700,
                     ),
@@ -894,7 +899,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                     child: Text(
                       detail,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         height: 1.35,
                         color: AppTheme.textSecondary,
                       ),
@@ -1165,7 +1170,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
     ),
     child: Text(
       text,
-      style: TextStyle(fontSize: 10, color: fg, fontWeight: FontWeight.w600),
+      style: TextStyle(fontSize: 12, color: fg, fontWeight: FontWeight.w600),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     ),

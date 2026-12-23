@@ -21,18 +21,6 @@ class App extends StatelessWidget {
           ? PaymentReturnConfirmation(orderId: returnOrderId.trim())
           : const Splash(),
       debugShowCheckedModeBanner: false,
-      builder: (context, widget) {
-        final mediaQuery = MediaQuery.of(context);
-        return MediaQuery(
-          data: mediaQuery.copyWith(
-            textScaler: mediaQuery.textScaler.clamp(
-              minScaleFactor: 0.85,
-              maxScaleFactor: 1.15,
-            ),
-          ),
-          child: widget ?? const SizedBox.shrink(),
-        );
-      },
     );
   }
 }

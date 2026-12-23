@@ -597,7 +597,7 @@ class _AddEditAddressSheetState extends State<AddEditAddressSheet> {
       child: Text(
         text,
         style: const TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
           color: AppTheme.mutedText,

@@ -21,7 +21,7 @@ class _PaymentState extends State<Payment> {
   String method = 'UPI';
   String? upiApp;
   bool _openingReview = false;
-  bool _redirectingToAddress = false;
+  bool _redirecting = false;
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +41,34 @@ class _PaymentState extends State<Payment> {
     );
 
     if (!hasAddress) {
-      if (!_redirectingToAddress) {
-        _redirectingToAddress = true;
+      if (!_redirecting) {
+        _redirecting = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute<void>(builder: (_) => const Address()),
+            MaterialPageRoute<void>(
+              builder: (_) => const Address(popOnSelect: false),
+            ),
           );
+        });
+      }
+      return const Scaffold(
+        backgroundColor: AppTheme.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final isRxSatisfied =
+        cart.isLocked || !cart.hasRxLines || cart.hasPrescriptionAttached;
+    if (!isRxSatisfied) {
+      if (!_redirecting) {
+        _redirecting = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (Navigator.canPop(context)) {
+            Navigator.pop(context);
+          }
         });
       }
       return const Scaffold(
@@ -59,12 +79,12 @@ class _PaymentState extends State<Payment> {
 
     final payable = cart.totalPrice;
     final hasCoupon = cart.couponCode != null;
-    final isRxSatisfied = !cart.hasRxLines || cart.hasPrescriptionAttached;
     final isOrderReady = hasAddress && isRxSatisfied;
     final deliverToLabel = activeAddress?.displayDetails ??
-        ((profile?.address.trim().isNotEmpty ?? false)
+        ((addressProvider?.hasLoaded != true &&
+                (profile?.address.trim().isNotEmpty ?? false))
             ? profile!.address.trim()
-            : 'Selected address');
+            : 'Locked delivery address');
     final patientLabel = cart.isOrderingForFamilyMember
         ? cart.orderingForDisplay
         : ((profile?.name.trim().isNotEmpty ?? false)
@@ -189,14 +209,14 @@ class _PaymentState extends State<Payment> {
                           TextButton(
                             onPressed: () => Navigator.pop(context),
                             style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 32),
+                              minimumSize: const Size(48, 40),
                               padding: const EdgeInsets.symmetric(horizontal: 8),
                             ),
                             child: const Text('Change', style: TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Row(
                         children: [
                           const Icon(Icons.person_outline_rounded, size: 16, color: AppTheme.primaryDark),
@@ -208,6 +228,14 @@ class _PaymentState extends State<Payment> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                             ),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 40),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            child: const Text('Change', style: TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),

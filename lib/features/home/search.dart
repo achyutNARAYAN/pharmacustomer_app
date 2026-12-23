@@ -2,12 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../cart/providers/cart_notifier.dart';
 import '../../core/models/medicine_model.dart';
 import '../../core/models/cart_item.dart';
-import '../cart/cart.dart';
 import '../cart/cart_add_helper.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/cart_icon_button.dart';
 import '../../core/widgets/medicine_image.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../../core/services/api_service.dart';
@@ -278,44 +277,9 @@ class _SearchState extends State<Search> {
             ),
           ),
         ),
-        actions: [
-          Consumer<CartNotifier>(
-            builder: (context, cart, child) => Stack(
-              children: [
-                IconButton(
-                  tooltip: 'View cart',
-                  icon: const Icon(
-                    Icons.shopping_cart_outlined,
-                    color: AppTheme.primary,
-                  ),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => const Cart()),
-                  ),
-                ),
-                if (cart.totalCount > 0)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.red,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '${cart.totalCount}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        actions: const [
+          CartIconButton(iconColor: AppTheme.primary),
+          SizedBox(width: 4),
         ],
       ),
       body: _buildBody(query),
@@ -473,11 +437,14 @@ class _SearchState extends State<Search> {
                 itemCount: _categories.length,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 1.45,
+                  mainAxisExtent: 74 +
+                      ((MediaQuery.textScalerOf(context).scale(14) / 14) - 1.0)
+                          .clamp(0.0, 1.0) *
+                          34,
                 ),
                 itemBuilder: (context, index) {
                   final item = _categories[index];
@@ -518,64 +485,61 @@ class _SearchState extends State<Search> {
                 ),
               ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppTheme.primary.withValues(alpha: 0.15),
-                          width: 1,
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppTheme.primary.withValues(alpha: 0.15),
+                      width: 1,
+                    ),
+                  ),
+                  child: Icon(
+                    item.icon,
+                    color: AppTheme.primaryDark,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.text,
+                          letterSpacing: -0.2,
                         ),
                       ),
-                      child: Icon(
-                        item.icon,
-                        color: AppTheme.primaryDark,
-                        size: 20,
+                      const SizedBox(height: 2),
+                      Text(
+                        item.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.mutedText,
+                          height: 1.2,
+                        ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 11,
-                      color: Color(0xFF94A3B8),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.text,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      item.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppTheme.mutedText,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 12,
+                  color: AppTheme.mutedText,
                 ),
               ],
             ),
@@ -628,7 +592,7 @@ class _SearchState extends State<Search> {
                 ),
                 const Text(
                   'Availability depends on your delivery location',
-                  style: TextStyle(color: Colors.grey, fontSize: 11),
+                  style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -731,7 +695,7 @@ class _SearchState extends State<Search> {
                                         ? 'Rx Required'
                                         : 'OTC'),
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 color: medicine.requiresPrescription
                                     ? Colors.red.shade700
                                     : Colors.green.shade700,
@@ -753,7 +717,7 @@ class _SearchState extends State<Search> {
                             child: Text(
                               medicine.isAvailable ? 'In Stock' : 'Out of Stock',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 color: medicine.isAvailable
                                     ? AppTheme.successText
                                     : AppTheme.mutedText,
@@ -776,7 +740,7 @@ class _SearchState extends State<Search> {
                         medicine.description,
                         style: const TextStyle(
                           color: Colors.grey,
-                          fontSize: 11,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -836,7 +800,7 @@ class _SearchState extends State<Search> {
                                 medicine.medicineCode ??
                                 'search_${medicine.name}',
                             name: medicine.name,
-                            pack: medicine.tag ?? '1 Unit',
+                            pack: medicine.tag ?? '',
                             price: parsedPrice,
                             requiresPrescription: medicine.requiresPrescription,
                           ),
@@ -868,7 +832,7 @@ class _SearchState extends State<Search> {
               const SizedBox(height: 6),
               Text(
                 footer,
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ],
           ],
@@ -958,7 +922,7 @@ class _SearchState extends State<Search> {
                   const SizedBox(height: 4),
                   const Text(
                     'Upload a prescription for pharmacist review. Availability will be checked before dispensing.',
-                    style: TextStyle(color: Colors.black54, fontSize: 11),
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(

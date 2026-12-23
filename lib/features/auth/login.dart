@@ -194,7 +194,7 @@ class _LoginState extends State<Login> {
                         Icon(Icons.info_outline, size: 12, color: AppTheme.primary),
                         Text(
                           "We'll send a 6-digit verification code via SMS",
-                          style: TextStyle(fontSize: 11, color: Colors.grey),
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                       ],
                     ),

@@ -98,11 +98,17 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
     try {
       final launched = await launchUrl(url, mode: LaunchMode.externalApplication);
       if (!launched && mounted) {
-        _fallbackCopy('WhatsApp support number copied: +$_whatsappNumber');
+        _fallbackCopy(
+          'WhatsApp support number copied: +$_whatsappNumber',
+          '+$_whatsappNumber',
+        );
       }
     } catch (_) {
       if (mounted) {
-        _fallbackCopy('Support WhatsApp: +$_whatsappNumber');
+        _fallbackCopy(
+          'Support WhatsApp: +$_whatsappNumber',
+          '+$_whatsappNumber',
+        );
       }
     }
   }
@@ -112,11 +118,11 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
     try {
       final launched = await launchUrl(url);
       if (!launched && mounted) {
-        _fallbackCopy('Toll-Free Phone: $_displayTollFree');
+        _fallbackCopy('Toll-Free Phone: $_displayTollFree', _displayTollFree);
       }
     } catch (_) {
       if (mounted) {
-        _fallbackCopy('Toll-Free Phone: $_displayTollFree');
+        _fallbackCopy('Toll-Free Phone: $_displayTollFree', _displayTollFree);
       }
     }
   }
@@ -133,17 +139,17 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
     try {
       final launched = await launchUrl(url);
       if (!launched && mounted) {
-        _fallbackCopy('Support Email: $_supportEmail');
+        _fallbackCopy('Support Email: $_supportEmail', _supportEmail);
       }
     } catch (_) {
       if (mounted) {
-        _fallbackCopy('Support Email: $_supportEmail');
+        _fallbackCopy('Support Email: $_supportEmail', _supportEmail);
       }
     }
   }
 
-  void _fallbackCopy(String message) {
-    Clipboard.setData(const ClipboardData(text: _displayTollFree));
+  void _fallbackCopy(String message, String copyValue) {
+    Clipboard.setData(ClipboardData(text: copyValue));
     AppToast.show(
       context,
       message,
@@ -207,10 +213,11 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
+                  IconButton(
+                    tooltip: 'Close',
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    onPressed: () => Navigator.pop(context),
+                    icon: Container(
                       width: 32,
                       height: 32,
                       decoration: const BoxDecoration(
@@ -268,7 +275,7 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
                             const Text(
                               'Order details will be shared automatically',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: AppTheme.textSecondary,
                               ),
                             ),
@@ -318,7 +325,7 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
                             const Text(
                               'Pharmacist will review your Rx query',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: AppTheme.textSecondary,
                               ),
                             ),
@@ -526,7 +533,7 @@ class _CustomerSupportModalState extends State<_CustomerSupportModal> {
                   Text(
                     'Instant answers',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.primary,
                     ),

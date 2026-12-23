@@ -48,7 +48,7 @@ class PrescriptionProgressStep extends StatelessWidget {
           const Text(
             'IN PROGRESS',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: AppTheme.primary,
               fontWeight: FontWeight.bold,
             ),

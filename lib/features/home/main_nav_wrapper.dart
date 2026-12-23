@@ -257,30 +257,35 @@ class _BadgedIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (count == 0) return Icon(icon, color: color);
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Icon(icon, color: color),
-        Positioned(
-          right: -7,
-          top: -5,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: const BoxDecoration(
-              color: AppTheme.error,
-              borderRadius: BorderRadius.all(Radius.circular(10)),
-            ),
-            child: Text(
-              '$count',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
+    return Semantics(
+      label: '$count active ${count == 1 ? 'order' : 'orders'}',
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(icon, color: color),
+          Positioned(
+            right: -7,
+            top: -5,
+            child: ExcludeSemantics(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: const BoxDecoration(
+                  color: AppTheme.error,
+                  borderRadius: BorderRadius.all(Radius.circular(10)),
+                ),
+                child: Text(
+                  '$count',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

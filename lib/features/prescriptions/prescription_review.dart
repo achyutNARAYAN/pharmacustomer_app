@@ -104,7 +104,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
         Text(
           'Page ${_selectedPage + 1} of ${_files.length}',
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.normal,
             color: AppTheme.mutedText,
           ),
@@ -183,7 +183,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                     Text(
                       'File ${_selectedPage + 1} of ${_files.length} • ${_formatBytes(_files[_selectedPage].size)}',
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: AppTheme.mutedText,
                       ),
                     ),
@@ -199,7 +199,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                 child: const Text(
                   '✓  Uploaded',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.successText,
                   ),
@@ -247,7 +247,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
             child: Text(
               '${_files.length}',
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.primary,
               ),
@@ -313,7 +313,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                 Text(
                   'Pg ${i + 1}',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: selected ? AppTheme.primary : AppTheme.mutedText,
                   ),
@@ -376,7 +376,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
           Text(
             'Add Page',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppTheme.primary,
             ),
@@ -555,7 +555,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
                           const Text(
                             'Swipe left/right • All pages submitted together',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: AppTheme.mutedText,
                             ),
                           ),
@@ -635,7 +635,7 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
         SizedBox(height: 4),
         Text(
           'Preview not available for this file type',
-          style: TextStyle(fontSize: 11, color: AppTheme.mutedText),
+          style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
         ),
       ],
     ),
@@ -894,7 +894,7 @@ class PrescriptionSubmitted extends StatelessWidget {
                           Text(
                             'Rx Ref: $prescriptionId',
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.primaryDark,
                             ),
@@ -1093,7 +1093,7 @@ class _TrackerStep extends StatelessWidget {
                       child: const Text(
                         'In Progress',
                         style: TextStyle(
-                          fontSize: 9,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppTheme.primary,
                           letterSpacing: 0.3,

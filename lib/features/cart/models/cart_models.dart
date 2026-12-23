@@ -20,7 +20,7 @@ class CartLineItem extends CartItem {
     this.brand,
     this.batchNumber,
   }) : super(
-          pack: packSize.isNotEmpty ? packSize : '1 Unit',
+          pack: packSize.trim(),
           price: pricePaise / 100.0,
           requiresPrescription: isPrescriptionRequired,
         );
@@ -246,6 +246,9 @@ class CartWarning {
 
 /// Comprehensive model for MDP Customer Shopping Cart.
 class CartModel {
+  /// Fallback free-delivery threshold used when the server does not return one.
+  static const int defaultFreeDeliveryThresholdPaise = 50000;
+
   final String id;
   final String cartCode;
   final String? customer;
@@ -259,6 +262,7 @@ class CartModel {
   final int discountPaise;
   final int deliveryFeePaise;
   final int totalPayablePaise;
+  final int freeDeliveryThresholdPaise;
   final String? couponCode;
   final String? prescriptionId;
   final String? prescriptionDoctorName;
@@ -281,6 +285,7 @@ class CartModel {
     this.discountPaise = 0,
     this.deliveryFeePaise = 0,
     this.totalPayablePaise = 0,
+    this.freeDeliveryThresholdPaise = defaultFreeDeliveryThresholdPaise,
     this.couponCode,
     this.prescriptionId,
     this.prescriptionDoctorName,
@@ -444,8 +449,10 @@ class CartModel {
         ((map['subtotal'] as num?) != null ? ((map['subtotal'] as num) * 100).round() : 0);
     final discount = (map['discountPaise'] as num?)?.toInt() ??
         ((map['discount'] as num?) != null ? ((map['discount'] as num) * 100).round() : 0);
+    final threshold = (map['freeDeliveryThresholdPaise'] as num?)?.toInt() ??
+        defaultFreeDeliveryThresholdPaise;
     final deliveryFee = (map['deliveryFeePaise'] as num?)?.toInt() ??
-        ((map['deliveryFee'] as num?) != null ? ((map['deliveryFee'] as num) * 100).round() : (items.isEmpty || itemsTotal >= 50000 ? 0 : 4000));
+        ((map['deliveryFee'] as num?) != null ? ((map['deliveryFee'] as num) * 100).round() : (items.isEmpty || itemsTotal >= threshold ? 0 : 4000));
     final totalPayable = (map['totalPayablePaise'] as num?)?.toInt() ??
         ((map['totalPayable'] as num?) != null ? ((map['totalPayable'] as num) * 100).round() : (itemsTotal - discount + deliveryFee).clamp(0, 999999999));
 
@@ -491,6 +498,7 @@ class CartModel {
       discountPaise: discount,
       deliveryFeePaise: deliveryFee,
       totalPayablePaise: totalPayable,
+      freeDeliveryThresholdPaise: threshold,
       couponCode: coupon,
       prescriptionId: rxId,
       prescriptionDoctorName: rxDoctorName,

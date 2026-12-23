@@ -112,6 +112,7 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
                 ),
               ),
               IconButton(
+                tooltip: 'Close',
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close, color: AppTheme.textSecondary),
               ),
@@ -131,42 +132,45 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
           const Text(
             'SELECT METHOD',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: AppTheme.textSecondary,
               letterSpacing: .6,
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _method(
-                  Icons.camera_alt_outlined,
-                  'Take Photo',
-                  'Use camera',
-                  () => _pick(camera: true),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _method(
+                    Icons.camera_alt_outlined,
+                    'Take Photo',
+                    'Use camera',
+                    () => _pick(camera: true),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _method(
-                  Icons.photo_library_outlined,
-                  'Upload Gallery',
-                  'PNG, JPG supported',
-                  () => _pick(),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _method(
+                    Icons.photo_library_outlined,
+                    'Upload Gallery',
+                    'PNG, JPG supported',
+                    () => _pick(),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _method(
-                  Icons.description_outlined,
-                  'Upload PDF',
-                  'Multi-page · Max 10 MB',
-                  () => _pick(pdf: true),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _method(
+                    Icons.description_outlined,
+                    'Upload PDF',
+                    'Multi-page · Max 10 MB',
+                    () => _pick(pdf: true),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           _guidelines(),
@@ -191,7 +195,7 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
     onTap: _picking ? null : onTap,
     borderRadius: BorderRadius.circular(16),
     child: Container(
-      height: 132,
+      constraints: const BoxConstraints(minHeight: 132),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
       decoration: BoxDecoration(
         color: const Color(0xFFF0FBFD),
@@ -220,7 +224,7 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10, color: AppTheme.textSecondary),
+            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
           ),
         ],
       ),

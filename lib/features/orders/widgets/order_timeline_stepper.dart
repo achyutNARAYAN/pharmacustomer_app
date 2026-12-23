@@ -207,7 +207,7 @@ class OrderTimelineStepper extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: isTerminal ? Colors.red.shade700 : AppTheme.primaryDark,
                   ),
@@ -272,7 +272,7 @@ class OrderTimelineStepper extends StatelessWidget {
                               : Text(
                                   '$stepNum',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: AppTheme.subsidyTeal.withValues(alpha: 0.65),
                                   ),
@@ -318,7 +318,7 @@ class OrderTimelineStepper extends StatelessWidget {
                             Text(
                               _formatTime(time),
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: AppTheme.mutedText,
                                 fontWeight: FontWeight.w500,
                               ),

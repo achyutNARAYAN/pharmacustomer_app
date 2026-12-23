@@ -73,7 +73,7 @@ class PatientProfileCard extends StatelessWidget {
                           child: Text(
                             profile.relationName,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: AppTheme.primaryDark,
                             ),
                           ),
