@@ -120,19 +120,80 @@ class PatientProfileCard extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 tooltip: 'Profile actions',
+                color: Colors.white,
+                surfaceTintColor: Colors.white,
+                elevation: 8,
+                shadowColor: const Color(0xFF0A2E36).withValues(alpha: 0.14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: AppTheme.outlineBorder),
+                ),
+                offset: const Offset(0, 8),
+                icon: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF1F5F9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.more_horiz_rounded,
+                    size: 18,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
                 onSelected: (v) {
                   if (v == 'edit') onEdit();
                   if (v == 'default') onDefault();
                   if (v == 'delete') onDelete();
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 18, color: AppTheme.primary),
+                        SizedBox(width: 10),
+                        Text(
+                          'Edit profile',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                        ),
+                      ],
+                    ),
+                  ),
                   const PopupMenuItem(
                     value: 'default',
-                    child: Text('Set as default'),
+                    child: Row(
+                      children: [
+                        Icon(Icons.star_outline_rounded, size: 19, color: AppTheme.warningText),
+                        SizedBox(width: 10),
+                        Text(
+                          'Set as default',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                        ),
+                      ],
+                    ),
                   ),
-                  if (!profile.isSelf)
-                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  if (!profile.isSelf) ...[
+                    const PopupMenuDivider(height: 8),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline_rounded, size: 18, color: AppTheme.coralCta),
+                          SizedBox(width: 10),
+                          Text(
+                            'Delete',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                              color: AppTheme.coralCta,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const Padding(

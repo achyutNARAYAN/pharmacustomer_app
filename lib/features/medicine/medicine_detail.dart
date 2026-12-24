@@ -8,7 +8,9 @@ import '../cart/cart_add_helper.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/atmospheric_background.dart';
 import '../../core/widgets/cart_icon_button.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../../core/widgets/medicine_image.dart';
 import 'widgets/delivery_banner.dart';
 import 'widgets/medicine_hero_card.dart';
@@ -49,77 +51,73 @@ class _MedicineDetailState extends State<MedicineDetail> {
 
   @override
   Widget build(BuildContext context) {
+    final hPad = AppTheme.horizontalPadding(context);
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        backgroundColor: AppTheme.background,
-        elevation: 0,
-        leading: const BackButton(color: AppTheme.text),
-        title: const Text(
-          'Medicine Details',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: AppTheme.text,
+      body: Column(
+        children: [
+          const PharmaSubpageHeader(
+            title: 'Medicine Details',
+            trailing: CartIconButton(circular: true),
           ),
-        ),
-        actions: const [
-          CartIconButton(iconColor: AppTheme.text),
-          SizedBox(width: 4),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const DeliveryBanner(),
-            const SizedBox(height: 16),
-            MedicineHeroCard(medicine: _medicine),
-            if (_medicine.isInjectable) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppTheme.warningBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFCD34D)),
-                ),
-                child: const Row(
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 24),
+              child: AppTheme.constrainWidth(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.medical_information_outlined,
-                      size: 16,
-                      color: Color(0xFFB45309),
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'For administration by a healthcare professional',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF92400E),
+                    const DeliveryBanner(),
+                    const SizedBox(height: 16),
+                    MedicineHeroCard(medicine: _medicine),
+                    if (_medicine.isInjectable) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.warningBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFFCD34D)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.medical_information_outlined,
+                              size: 16,
+                              color: Color(0xFFB45309),
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'For administration by a healthcare professional',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF92400E),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
+                    ],
+                    if (_medicine.requiresPrescription) ...[
+                      const SizedBox(height: 16),
+                      const PrescriptionRequiredBanner(),
+                    ],
+                    ..._buildInfoSections(),
+                    if (_medicine.substitutes.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      _buildSubstitutesSection(),
+                    ],
+                    const SizedBox(height: 12),
                   ],
                 ),
               ),
-            ],
-            if (_medicine.requiresPrescription) ...[
-              const SizedBox(height: 16),
-              const PrescriptionRequiredBanner(),
-            ],
-            ..._buildInfoSections(),
-            if (_medicine.substitutes.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              _buildSubstitutesSection(),
-            ],
-            const SizedBox(height: 24),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: _buildBottomBar(context),
     );
@@ -375,119 +373,110 @@ class _MedicineDetailState extends State<MedicineDetail> {
       requiresPrescription: _medicine.requiresPrescription,
     );
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppTheme.outlineBorder)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return PharmaFloatingBottomBar(
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppTheme.outlineBorder),
-                  borderRadius: BorderRadius.circular(10),
+          Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F7F8),
+              border: Border.all(color: AppTheme.outlineBorder),
+              borderRadius: BorderRadius.circular(25),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Decrease quantity',
+                  icon: const Icon(
+                    Icons.remove_rounded,
+                    size: 18,
+                    color: AppTheme.primary,
+                  ),
+                  onPressed: () {
+                    if (isInCart) {
+                      context.read<CartNotifier>().remove(cartId);
+                    } else {
+                      setState(
+                        () => _quantity = (_quantity - 1).clamp(1, 50),
+                      );
+                    }
+                  },
                 ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Decrease quantity',
-                      icon: const Icon(
-                        Icons.remove,
-                        size: 18,
-                        color: AppTheme.primary,
-                      ),
-                      onPressed: () {
-                        if (isInCart) {
-                          context.read<CartNotifier>().remove(cartId);
-                        } else {
-                          setState(
-                            () => _quantity = (_quantity - 1).clamp(1, 50),
-                          );
-                        }
-                      },
-                    ),
-                    Text(
-                      '$displayQty',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: AppTheme.text,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Increase quantity',
-                      icon: const Icon(
-                        Icons.add,
-                        size: 18,
-                        color: AppTheme.primary,
-                      ),
-                      onPressed: () {
-                        if (isInCart) {
-                          context.read<CartNotifier>().add(cartItem);
-                        } else {
-                          setState(
-                            () => _quantity = (_quantity + 1).clamp(1, 50),
-                          );
-                        }
-                      },
-                    ),
-                  ],
+                Text(
+                  '$displayQty',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: AppTheme.text,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: !_medicine.isAvailable && !isInCart
-                      ? null
-                      : () {
-                          if (isInCart) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const Cart(),
-                              ),
-                            );
-                            return;
-                          }
+                IconButton(
+                  tooltip: 'Increase quantity',
+                  icon: const Icon(
+                    Icons.add_rounded,
+                    size: 18,
+                    color: AppTheme.primary,
+                  ),
+                  onPressed: () {
+                    if (isInCart) {
+                      context.read<CartNotifier>().add(cartItem);
+                    } else {
+                      setState(
+                        () => _quantity = (_quantity + 1).clamp(1, 50),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: !_medicine.isAvailable && !isInCart
+                  ? null
+                  : () {
+                      if (isInCart) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const Cart(),
+                          ),
+                        );
+                        return;
+                      }
 
-                          final addedQty = _quantity;
-                          if (_quantity != 1) {
-                            setState(() => _quantity = 1);
-                          }
-                          addMedicineToCartWithFeedback(
-                            context,
-                            cartItem.copyWith(quantity: addedQty),
-                            useImmediateSync: true,
-                          );
-                        },
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      isInCart
-                          ? 'View Cart  ₹${(price * displayQty).toStringAsFixed(0)}'
-                          : (!_medicine.isAvailable
-                              ? 'Out of Stock'
-                              : 'Add to Cart  ₹${(price * displayQty).toStringAsFixed(0)}'),
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
+                      final addedQty = _quantity;
+                      if (_quantity != 1) {
+                        setState(() => _quantity = 1);
+                      }
+                      addMedicineToCartWithFeedback(
+                        context,
+                        cartItem.copyWith(quantity: addedQty),
+                        useImmediateSync: true,
+                      );
+                    },
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(0, 52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(26),
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  isInCart
+                      ? 'View Cart  ₹${(price * displayQty).toStringAsFixed(0)}'
+                      : (!_medicine.isAvailable
+                          ? 'Out of Stock'
+                          : 'Add to Cart  ₹${(price * displayQty).toStringAsFixed(0)}'),
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ],
       ),

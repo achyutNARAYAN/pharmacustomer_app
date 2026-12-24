@@ -7,6 +7,8 @@ import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../profile/providers/customer_address_provider.dart';
 import '../prescriptions/providers/prescription_provider.dart';
 import 'address.dart';
@@ -60,43 +62,23 @@ class _OrderReviewState extends State<OrderReview> {
     }
 
     if (!isServiceable) {
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
-              SizedBox(width: 8),
-              Text('Unserviceable Address'),
-            ],
-          ),
-          content: Text(
-            'Delivery availability has not been confirmed for this address. '
-            'Select it again to check nearby pharmacy availability.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const Address(popOnSelect: true),
-                  ),
-                );
-              },
-              child: const Text('Change Address'),
-            ),
-          ],
-        ),
+      final change = await showPharmaConfirmSheet(
+        context,
+        title: 'Unserviceable Address',
+        message:
+            'Delivery availability has not been confirmed for this address. Select it again to check nearby pharmacy availability.',
+        confirmLabel: 'Change Address',
+        icon: Icons.warning_amber_rounded,
+        destructive: true,
       );
+      if (change && mounted) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => const Address(popOnSelect: true),
+          ),
+        );
+      }
       return;
     }
 
@@ -277,22 +259,22 @@ class _OrderReviewState extends State<OrderReview> {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        leading: const BackButton(),
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Review & Confirm Order'),
-            Text(
-              'Express Checkout',
-              style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
-            ),
-          ],
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      body: Column(
         children: [
+          const PharmaSubpageHeader(
+            title: 'Review & Confirm Order',
+            subtitle: 'Express Checkout',
+          ),
+          Expanded(
+            child: AppTheme.constrainWidth(
+              ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.horizontalPadding(context),
+                  8,
+                  AppTheme.horizontalPadding(context),
+                  24,
+                ),
+                children: [
           if (cart.isLocked) ...[
             Container(
               padding: const EdgeInsets.all(12),
@@ -705,55 +687,58 @@ class _OrderReviewState extends State<OrderReview> {
               ),
             ],
           ),
+              ],
+            ),
+          ),
+          ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-          child: ElevatedButton.icon(
-            onPressed: _isSubmitting
-                ? null
-                : () => _handlePay(
-                    cart: cart,
-                    isServiceable: isServiceable,
-                    activeAddressId: activeAddressId,
+      bottomNavigationBar: PharmaFloatingBottomBar(
+        child: ElevatedButton.icon(
+          onPressed: _isSubmitting
+              ? null
+              : () => _handlePay(
+                  cart: cart,
+                  isServiceable: isServiceable,
+                  activeAddressId: activeAddressId,
+                ),
+          icon: _isSubmitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
                   ),
-            icon: _isSubmitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Icon(
-                    isServiceable
-                        ? Icons.verified_user_outlined
-                        : Icons.lock_outline_rounded,
-                  ),
-            label: Text(
-              _isSubmitting
-                  ? 'Confirming Payment…'
-                  : isServiceable
-                  ? 'Pay  $displayedAmountLabel'
-                  : (activeAddress == null
-                        ? 'Choose Delivery Address'
-                        : 'Check Delivery Availability'),
-            ),
-            style: _isSubmitting
-                ? ElevatedButton.styleFrom(
-                    disabledBackgroundColor: AppTheme.primary.withValues(
-                      alpha: 0.7,
-                    ),
-                    disabledForegroundColor: Colors.white,
-                  )
+                )
+              : Icon(
+                  isServiceable
+                      ? Icons.verified_user_outlined
+                      : Icons.lock_outline_rounded,
+                ),
+          label: Text(
+            _isSubmitting
+                ? 'Confirming Payment…'
                 : isServiceable
-                ? null
-                : ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey.shade600,
-                  ),
+                ? 'Pay  $displayedAmountLabel'
+                : (activeAddress == null
+                      ? 'Choose Delivery Address'
+                      : 'Check Delivery Availability'),
           ),
+          style: (_isSubmitting
+              ? ElevatedButton.styleFrom(
+                  disabledBackgroundColor: AppTheme.primary.withValues(alpha: 0.7),
+                  disabledForegroundColor: Colors.white,
+                )
+              : isServiceable
+              ? ElevatedButton.styleFrom()
+              : ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade600))
+              .copyWith(
+                minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 54)),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(27)),
+                ),
+              ),
         ),
       ),
     );

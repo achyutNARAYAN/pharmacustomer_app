@@ -201,3 +201,79 @@ class _SplashWavePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+/// Consistent floating bottom CTA dock with SafeArea and max width constraint.
+class PharmaFloatingBottomBar extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  const PharmaFloatingBottomBar({
+    super.key,
+    required this.child,
+    this.padding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hPad = AppTheme.horizontalPadding(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: AppTheme.outlineBorder.withValues(alpha: 0.7)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0A2E36).withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: AppTheme.constrainWidth(
+          Padding(
+            padding: padding ?? EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared modern rounded input decoration for forms across Auth, Profile & Sheets.
+InputDecoration pharmaInputDecoration({
+  required String label,
+  String? hint,
+  Widget? prefixIcon,
+  Widget? suffixIcon,
+  Color fillColor = Colors.white,
+}) {
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    prefixIcon: prefixIcon,
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: fillColor,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppTheme.outlineBorder),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppTheme.outlineBorder),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppTheme.error),
+    ),
+  );
+}

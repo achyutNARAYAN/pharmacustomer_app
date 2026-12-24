@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_assets.dart';
 import '../../core/theme.dart';
 import '../../core/errors/failures.dart';
 import '../../core/services/api_service.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import 'models/auth_session.dart';
 import 'providers/auth_provider.dart';
 import '../home/main_nav_wrapper.dart';
@@ -229,53 +232,86 @@ class _OtpState extends State<Otp> {
     final phoneDisplay = raw.isNotEmpty ? masked : '+91 ••••••••••';
     final timerText = '00:${_secondsLeft.toString().padLeft(2, '0')}';
 
+    final hPad = AppTheme.horizontalPadding(context);
+    final compact = AppTheme.isCompactWidth(context);
+
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: const BackButton(color: AppTheme.text),
-        title: hasError ? const Text('Verification', style: TextStyle(color: AppTheme.text, fontSize: 16)) : null,
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (!hasError) ...[
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)],
-                  ),
-                  child: const Center(child: Text('✉️', style: TextStyle(fontSize: 24))),
-                ),
-                const SizedBox(height: 24),
-              ],
-              Text(
-                'Verify Mobile Number',
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.text),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      backgroundColor: AppTheme.background,
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AtmosphericHeaderBackdrop(height: 230),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 24),
+              child: AppTheme.constrainWidth(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const Text('Code sent to ', style: TextStyle(color: Colors.grey)),
-                    Text(phoneDisplay, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      tooltip: 'Change mobile number',
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.edit, size: 18, color: AppTheme.primary),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: CircleActionButton(
+                        icon: Icons.arrow_back_ios_new_rounded,
+                        tooltip: 'Back',
+                        size: 40,
+                        iconSize: 18,
+                        onTap: () => Navigator.pop(context),
+                      ),
                     ),
-                  ],
-                ),
-              const SizedBox(height: 20),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: compact ? 76 : 88,
+                      height: compact ? 76 : 88,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: AppTheme.softCardShadow,
+                      ),
+                      padding: const EdgeInsets.all(14),
+                      child: Image.asset(
+                        AppAssets.rxShieldDoc,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.mark_email_read_outlined,
+                          color: AppTheme.primary,
+                          size: 38,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Verify Mobile Number',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: compact ? 22 : 25,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.text,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Code sent to ', style: TextStyle(color: AppTheme.mutedText)),
+                        Text(
+                          phoneDisplay,
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.text),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Change mobile number',
+                          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.edit_outlined, size: 17, color: AppTheme.primary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
               if (_devOtp != null && _devOtp!.isNotEmpty) ...[
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
@@ -506,26 +542,38 @@ class _OtpState extends State<Otp> {
                   ),
                 ),
               const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: _isVerifying ? null : _verifyOtp,
-                child: _isVerifying
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('Verify & Continue'),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward, size: 18),
-                        ],
-                      ),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: ElevatedButton(
+                  onPressed: _isVerifying ? null : _verifyOtp,
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(27),
+                    ),
+                  ),
+                  child: _isVerifying
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('Verify & Continue'),
+                            SizedBox(width: 8),
+                            Icon(Icons.arrow_forward_rounded, size: 18),
+                          ],
+                        ),
+                ),
               ),
             ],
           ),
         ),
+      ),
+    ),
+        ],
       ),
     );
   }

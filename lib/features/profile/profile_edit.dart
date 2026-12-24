@@ -3,6 +3,8 @@ import 'customer_address_screen.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 
 class ProfileDetails {
   const ProfileDetails({
@@ -72,27 +74,31 @@ class _ProfileEditState extends State<ProfileEdit> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      centerTitle: true,
-      title: const Text('Edit profile'),
-    ),
-    body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+    backgroundColor: AppTheme.background,
+    body: Column(
+      children: [
+        const PharmaSubpageHeader(
+          title: 'Edit profile',
+          subtitle: 'Keep your contact and delivery information up to date',
+        ),
+        Expanded(
+          child: AppTheme.constrainWidth(
+            ListView(
+              padding: EdgeInsets.fromLTRB(
+                AppTheme.horizontalPadding(context),
+                8,
+                AppTheme.horizontalPadding(context),
+                24,
+              ),
               children: [
                 Text('Personal details', style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 4),
-                Text('Keep your contact and delivery information up to date.', style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 22),
+                const SizedBox(height: 16),
                 _field(_name, 'Full name', Icons.person_outline, textCapitalization: TextCapitalization.words),
                 const SizedBox(height: 14),
                 _field(_phone, 'Phone number', Icons.phone_outlined, keyboardType: TextInputType.phone),
                 const SizedBox(height: 14),
                 _field(_email, 'Email address (optional)', Icons.mail_outline, keyboardType: TextInputType.emailAddress),
-                const SizedBox(height: 14),
+                const SizedBox(height: 20),
                 Text('Delivery addresses', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Row(
@@ -124,22 +130,19 @@ class _ProfileEditState extends State<ProfileEdit> {
               ],
             ),
           ),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppTheme.outlineBorder.withValues(alpha: .7))),
-            ),
-            child: ElevatedButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('Save changes'),
-              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+        ),
+        PharmaFloatingBottomBar(
+          child: ElevatedButton.icon(
+            onPressed: _save,
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Save changes'),
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 52),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 

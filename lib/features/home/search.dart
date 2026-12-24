@@ -235,11 +235,13 @@ class _SearchState extends State<Search> {
           const AtmosphericHeaderBackdrop(height: 220),
           SafeArea(
             bottom: false,
-            child: Column(
-              children: [
-                _buildTopSearchHeader(context),
-                Expanded(child: _buildBody(query)),
-              ],
+            child: AppTheme.constrainWidth(
+              Column(
+                children: [
+                  _buildTopSearchHeader(context),
+                  Expanded(child: _buildBody(query)),
+                ],
+              ),
             ),
           ),
         ],
@@ -248,8 +250,9 @@ class _SearchState extends State<Search> {
   }
 
   Widget _buildTopSearchHeader(BuildContext context) {
+    final hPad = AppTheme.horizontalPadding(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 8),
       child: Row(
         children: [
           CircleActionButton(
@@ -431,6 +434,10 @@ class _SearchState extends State<Search> {
 
   Widget _buildBrowseCategoriesView() {
     final popularTerms = _popularSearchTerms(context);
+    final hPad = AppTheme.horizontalPadding(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final textScale = AppTheme.textScale(context);
+    final gridCols = screenWidth < 305 ? 1 : (screenWidth >= 640 ? 3 : 2);
 
     return RefreshIndicator(
       onRefresh: () => _loadDynamicCategories(forceRefresh: true),
@@ -438,7 +445,7 @@ class _SearchState extends State<Search> {
       child: SingleChildScrollView(
         controller: _browseScrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -519,14 +526,11 @@ class _SearchState extends State<Search> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
+                        crossAxisCount: gridCols,
                         mainAxisSpacing: 11,
                         crossAxisSpacing: 11,
-                        mainAxisExtent: 82 +
-                            ((MediaQuery.textScalerOf(context).scale(14) / 14) -
-                                    1.0)
-                                .clamp(0.0, 1.0) *
-                                36,
+                        mainAxisExtent: 84 +
+                            (textScale - 1.0).clamp(0.0, 1.2) * 48,
                       ),
                       itemBuilder: (context, index) {
                         final item = _categories[index];
@@ -697,8 +701,13 @@ class _SearchState extends State<Search> {
       ),
     ];
 
+    final textScale = AppTheme.textScale(context);
+    final isCompact = AppTheme.isCompactWidth(context);
+    final carouselHeight =
+        (isCompact ? 174.0 : 182.0) + (textScale - 1.0).clamp(0.0, 1.5) * 90;
+
     return SizedBox(
-      height: 176,
+      height: carouselHeight,
       child: PageView.builder(
         controller: _bannerController,
         itemCount: slides.length,
@@ -706,7 +715,7 @@ class _SearchState extends State<Search> {
           final s = slides[index];
           return Container(
             margin: const EdgeInsets.symmetric(horizontal: 2),
-            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            padding: EdgeInsets.fromLTRB(isCompact ? 13 : 16, 13, 8, 13),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Color(0xFFEAF8FA), Color(0xFFC5ECF1)],
@@ -844,108 +853,122 @@ class _SearchState extends State<Search> {
   }
 
   Widget _buildUploadPrescriptionCard() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFE7F7F9), Color(0xFFCDEFF3)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFC2E8EE)),
-        boxShadow: AppTheme.softCardShadow,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 62,
-            height: 62,
-            child: Image.asset(
-              AppAssets.rxClipboard,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Icon(
-                Icons.receipt_long_rounded,
-                size: 42,
-                color: AppTheme.primary,
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow =
+            constraints.maxWidth < 315 || AppTheme.textScale(context) > 1.3;
+        final cta = ElevatedButton(
+          onPressed: _openPrescriptionUpload,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryDark,
+            foregroundColor: Colors.white,
+            minimumSize: Size(isNarrow ? double.infinity : 0, 40),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDDF5EB),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Quick & Easy',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF15803D),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Upload'),
+              SizedBox(width: 4),
+              Icon(Icons.arrow_forward_rounded, size: 15),
+            ],
+          ),
+        );
+
+        final headerRow = Row(
+          children: [
+            SizedBox(
+              width: isNarrow ? 52 : 62,
+              height: isNarrow ? 52 : 62,
+              child: Image.asset(
+                AppAssets.rxClipboard,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.receipt_long_rounded,
+                  size: 42,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDDF5EB),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'Quick & Easy',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF15803D),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Upload Prescription',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.text,
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Upload Prescription',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.text,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Get your medicines with ease',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: AppTheme.textSecondary,
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Get your medicines with ease',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.textSecondary,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton(
-            onPressed: _openPrescriptionUpload,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryDark,
-              foregroundColor: Colors.white,
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+                ],
               ),
             ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Upload'),
-                SizedBox(width: 4),
-                Icon(Icons.arrow_forward_rounded, size: 15),
-              ],
+            if (!isNarrow) ...[const SizedBox(width: 8), cta],
+          ],
+        );
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFE7F7F9), Color(0xFFCDEFF3)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFC2E8EE)),
+            boxShadow: AppTheme.softCardShadow,
           ),
-        ],
-      ),
+          child: isNarrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [headerRow, const SizedBox(height: 10), cta],
+                )
+              : headerRow,
+        );
+      },
     );
   }
 
@@ -1232,46 +1255,47 @@ class _SearchState extends State<Search> {
             ),
             const SizedBox(height: 12),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      medicine.price.startsWith('₹')
-                          ? medicine.price
-                          : '₹${medicine.price}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: AppTheme.text,
-                      ),
-                    ),
-                    if (medicine.mrp.isNotEmpty) ...[
-                      const SizedBox(width: 6),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Text(
-                        medicine.mrp.startsWith('₹')
-                            ? medicine.mrp
-                            : '₹${medicine.mrp}',
+                        medicine.price.startsWith('₹')
+                            ? medicine.price
+                            : '₹${medicine.price}',
                         style: const TextStyle(
-                          decoration: TextDecoration.lineThrough,
-                          color: Colors.grey,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    if (medicine.discount.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        medicine.discount,
-                        style: const TextStyle(
-                          color: Colors.green,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 16,
+                          color: AppTheme.text,
                         ),
                       ),
+                      if (medicine.mrp.isNotEmpty)
+                        Text(
+                          medicine.mrp.startsWith('₹')
+                              ? medicine.mrp
+                              : '₹${medicine.mrp}',
+                          style: const TextStyle(
+                            decoration: TextDecoration.lineThrough,
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
+                        ),
+                      if (medicine.discount.isNotEmpty)
+                        Text(
+                          medicine.discount,
+                          style: const TextStyle(
+                            color: Colors.green,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
                     ],
-                  ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: medicine.isAvailable
                       ? () => addMedicineToCartWithFeedback(

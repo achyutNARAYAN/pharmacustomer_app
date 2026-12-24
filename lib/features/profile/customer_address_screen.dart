@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import 'models/customer_address.dart';
 import 'providers/customer_address_provider.dart';
 import 'repositories/address_repository.dart';
@@ -118,29 +120,17 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
   }
 
   Future<void> _confirmDelete(CustomerAddress address) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Delete Address?'),
-        content: Text(
+    final confirmed = await showPharmaConfirmSheet(
+      context,
+      title: 'Delete Address?',
+      message:
           'Are you sure you want to remove this ${address.typeKey} address?\n\n${address.displayDetails}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete',
+      icon: Icons.delete_outline_rounded,
+      destructive: true,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       final provider = context.read<CustomerAddressProvider>();
       await provider.deleteAddress(address.id);
       if (!mounted) return;
@@ -162,28 +152,36 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        centerTitle: true,
-        title: const Text('Saved Addresses'),
-      ),
-      body: Consumer<CustomerAddressProvider>(
-        builder: (context, provider, _) {
-          if (provider.loading && provider.addresses.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: Column(
+        children: [
+          const PharmaSubpageHeader(title: 'Saved Addresses'),
+          Expanded(
+            child: Consumer<CustomerAddressProvider>(
+              builder: (context, provider, _) {
+                if (provider.loading && provider.addresses.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-          final allAddresses = provider.addresses;
-          final filteredAddresses = provider.filterByType(_selectedFilter);
+                final allAddresses = provider.addresses;
+                final filteredAddresses = provider.filterByType(_selectedFilter);
 
-          return RefreshIndicator(
-            onRefresh: provider.refresh,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              children: [                // Type Filter Chips: ALL | HOME | WORK | OTHER
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
+                return AppTheme.constrainWidth(
+                  RefreshIndicator(
+                    onRefresh: provider.refresh,
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        AppTheme.horizontalPadding(context),
+                        8,
+                        AppTheme.horizontalPadding(context),
+                        24,
+                      ),
+                      children: [
+                        // Type Filter Chips: ALL | HOME | WORK | OTHER
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Row(
+                            children: [
                       _filterChip(
                         label: 'All (${allAddresses.length})',
                         isSelected: _selectedFilter == null,
@@ -274,18 +272,27 @@ class _AddressManagementViewState extends State<_AddressManagementView> {
                     );
                   }),
               ],
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
       bottomNavigationBar: Consumer<CustomerAddressProvider>(
         builder: (context, provider, _) {
           final filtered = provider.filterByType(_selectedFilter);
           if (filtered.isEmpty) return const SizedBox.shrink();
-          return SafeArea(
-            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          return PharmaFloatingBottomBar(
             child: ElevatedButton.icon(
               onPressed: _openAddAddress,
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(26),
+                ),
+              ),
               icon: const Icon(Icons.add_location_alt_rounded),
               label: const Text(
                 'Add New Address',

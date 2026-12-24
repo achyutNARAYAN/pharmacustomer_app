@@ -11,6 +11,7 @@ import '../../core/models/cart_item.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import '../auth/login.dart';
 import '../orders/order_history.dart';
@@ -914,27 +915,16 @@ class _PaymentProcessingState extends State<PaymentProcessing>
       if (mounted) Navigator.pop(context);
       return;
     }
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Leave Payment Screen?'),
-        content: Text(
+    final leave = await showPharmaConfirmSheet(
+      context,
+      title: 'Leave Payment Screen?',
+      message:
           'Order #$_orderKey is saved in Your Orders. You can complete or verify payment anytime from Orders.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Stay'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Go to Orders'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Go to Orders',
+      cancelLabel: 'Stay',
+      icon: Icons.receipt_long_rounded,
     );
-    if (leave == true && mounted) {
+    if (leave && mounted) {
       _goToOrders();
     }
   }
@@ -966,15 +956,7 @@ class _PaymentProcessingState extends State<PaymentProcessing>
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          '✚  pharmaCustomer',
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primary,
-                          ),
-                        ),
+                        child: TwoToneBrandTitle(fontSize: 19),
                       ),
                     ),
                     if (_orderKey.isNotEmpty) ...[

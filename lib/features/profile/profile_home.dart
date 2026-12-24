@@ -451,6 +451,8 @@ class _ProfileHomeState extends State<ProfileHome> {
         ? 'Manage patient & family profiles'
         : 'Self, ${familyMembers.map((m) => m.name.split(' ').first).join(', ')}';
 
+    final hPad = AppTheme.horizontalPadding(context);
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: Stack(
@@ -458,12 +460,13 @@ class _ProfileHomeState extends State<ProfileHome> {
           const AtmosphericHeaderBackdrop(height: 220),
           SafeArea(
             bottom: false,
-            child: RefreshIndicator(
-              onRefresh: () => _refreshBackendData(),
-              color: AppTheme.primary,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+            child: AppTheme.constrainWidth(
+              RefreshIndicator(
+                onRefresh: () => _refreshBackendData(),
+                color: AppTheme.primary,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 32),
                 children: [
                   // ── 0. Greeting & Header Actions ───────────────────────────
                   Row(
@@ -679,42 +682,56 @@ class _ProfileHomeState extends State<ProfileHome> {
                   const SizedBox(height: 16),
 
                   // ── 3. My Orders & Prescriptions 2-Col Cards ───────────────
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _QuickAction(
-                            title: 'My Orders',
-                            leadingWidget:
-                                const MiniScooterIllustration(size: 36),
-                            badges: ordersBadges,
-                            onTap: () => _openOrders(context),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _QuickAction(
-                            title: 'Prescriptions',
-                            leadingWidget: SizedBox(
-                              width: 34,
-                              height: 34,
-                              child: Image.asset(
-                                AppAssets.rxClipboard,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) => const Icon(
-                                  Icons.receipt_long_rounded,
-                                  color: AppTheme.primary,
-                                  size: 28,
-                                ),
-                              ),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final stackCards = constraints.maxWidth < 310 ||
+                          AppTheme.textScale(context) > 1.35;
+                      final ordersCard = _QuickAction(
+                        title: 'My Orders',
+                        leadingWidget: const MiniScooterIllustration(size: 36),
+                        badges: ordersBadges,
+                        onTap: () => _openOrders(context),
+                      );
+                      final rxCard = _QuickAction(
+                        title: 'Prescriptions',
+                        leadingWidget: SizedBox(
+                          width: 34,
+                          height: 34,
+                          child: Image.asset(
+                            AppAssets.rxClipboard,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.receipt_long_rounded,
+                              color: AppTheme.primary,
+                              size: 28,
                             ),
-                            badges: rxBadges,
-                            onTap: () => _openPrescriptions(context, displayName),
                           ),
                         ),
-                      ],
-                    ),
+                        badges: rxBadges,
+                        onTap: () => _openPrescriptions(context, displayName),
+                      );
+
+                      if (stackCards) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ordersCard,
+                            const SizedBox(height: 12),
+                            rxCard,
+                          ],
+                        );
+                      }
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: ordersCard),
+                            const SizedBox(width: 12),
+                            Expanded(child: rxCard),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
 
@@ -832,6 +849,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                   ),
                 ],
               ),
+            ),
             ),
           ),
         ],
@@ -999,25 +1017,15 @@ class _ProfileHomeState extends State<ProfileHome> {
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text('Are you sure you want to log out?'),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppTheme.error),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Log out'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
+    final confirmed = await showPharmaConfirmSheet(
+      context,
+      title: 'Log out of PharmaCustomer?',
+      message: 'You can sign back in anytime with your mobile number.',
+      confirmLabel: 'Yes, Log out',
+      icon: Icons.logout_rounded,
+      destructive: true,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
 
     try {
       await context.read<AuthProvider>().logout();
@@ -1223,8 +1231,8 @@ class _HeroCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     SizedBox(
-                      width: 78,
-                      height: 76,
+                      width: AppTheme.isCompactWidth(context) ? 58 : 78,
+                      height: AppTheme.isCompactWidth(context) ? 58 : 76,
                       child: Image.asset(
                         AppAssets.bottleShieldHero,
                         fit: BoxFit.contain,
@@ -1528,19 +1536,23 @@ class _QuickAction extends StatelessWidget {
               Row(
                 children: [
                   leadingWidget,
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.text,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.text,
+                        ),
                       ),
                     ),
                   ),
+                  const SizedBox(width: 4),
                   Container(
                     width: 24,
                     height: 24,
@@ -1653,69 +1665,97 @@ class _QuickServicesRow extends StatelessWidget {
       ),
     ];
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: List.generate(tiles.length, (i) {
-        final t = tiles[i];
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 7),
-            child: Material(
-              color: Colors.white,
+    Widget buildTile(({
+      String label,
+      IconData icon,
+      Color bg,
+      Color fg,
+      VoidCallback onTap,
+    }) t) {
+      return Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: t.onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 11),
+            decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: t.onTap,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 11,
-                  ),
+              border: Border.all(
+                color: AppTheme.outlineBorder.withValues(alpha: 0.7),
+              ),
+              boxShadow: AppTheme.pillShadow,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: AppTheme.outlineBorder.withValues(alpha: 0.7),
-                    ),
-                    boxShadow: AppTheme.pillShadow,
+                    color: t.bg,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: t.bg,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(t.icon, size: 18, color: t.fg),
+                  child: Icon(t.icon, size: 18, color: t.fg),
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 26),
+                  child: Center(
+                    child: Text(
+                      t.label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        height: 1.15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.text,
                       ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        height: 28,
-                        child: Center(
-                          child: Text(
-                            t.label,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              height: 1.15,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.text,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useHorizontalScroll =
+            constraints.maxWidth < 330 || AppTheme.textScale(context) > 1.22;
+        if (useHorizontalScroll) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: List.generate(tiles.length, (i) {
+                return Padding(
+                  padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 8),
+                  child: SizedBox(width: 78, child: buildTile(tiles[i])),
+                );
+              }),
+            ),
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(tiles.length, (i) {
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 7),
+                child: buildTile(tiles[i]),
+              ),
+            );
+          }),
         );
-      }),
+      },
     );
   }
 }

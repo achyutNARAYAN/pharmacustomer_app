@@ -962,7 +962,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                     AppTheme.surfaceContainerDim,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(26),
                                 ),
                                 elevation: 0,
                               ),

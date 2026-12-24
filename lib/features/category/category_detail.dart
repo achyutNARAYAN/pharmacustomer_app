@@ -5,6 +5,7 @@ import '../../core/models/medicine_model.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/medicine_catalog_service.dart';
 import '../../core/widgets/cart_icon_button.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../home/search.dart';
 import '../medicine/medicine_detail.dart';
 import 'widgets/medicine_list_card.dart';
@@ -103,13 +104,19 @@ class _CategoryDetailState extends State<CategoryDetail>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: _buildAppBar(),
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
         children: [
-          _buildMedicineList(_filterByTab(0)),
-          _buildMedicineList(_filterByTab(1)),
-          _buildMedicineList(_filterByTab(2)),
+          _buildHeader(),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildMedicineList(_filterByTab(0)),
+                _buildMedicineList(_filterByTab(1)),
+                _buildMedicineList(_filterByTab(2)),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -224,60 +231,49 @@ class _CategoryDetailState extends State<CategoryDetail>
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: AppTheme.background,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      leading: const BackButton(color: AppTheme.text),
-      title: Text(
-        widget.categoryName,
-        style: const TextStyle(
-          color: AppTheme.text,
-          fontWeight: FontWeight.bold,
-          fontSize: 16,
-        ),
-        overflow: TextOverflow.ellipsis,
-      ),
-      actions: [
-        IconButton(
-          tooltip: 'Search medicines',
-          icon: const Icon(Icons.search, color: AppTheme.text),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => const Search(autoFocus: true),
+  Widget _buildHeader() {
+    return PharmaSubpageHeader(
+      title: widget.categoryName,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleActionButton(
+            icon: Icons.search_rounded,
+            tooltip: 'Search medicines',
+            size: 38,
+            iconSize: 19,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const Search(autoFocus: true),
+              ),
             ),
           ),
+          const SizedBox(width: 8),
+          const CartIconButton(circular: true),
+        ],
+      ),
+      bottom: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppTheme.outlineBorder.withValues(alpha: 0.8)),
+          boxShadow: AppTheme.pillShadow,
         ),
-        IconButton(
-          tooltip: 'Refresh list',
-          icon: const Icon(Icons.refresh, color: AppTheme.primary),
-          onPressed: _fetchMedicines,
-        ),
-        const CartIconButton(iconColor: AppTheme.text),
-        const SizedBox(width: 4),
-      ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(56),
         child: TabBar(
           controller: _tabController,
           isScrollable: false,
           labelColor: Colors.white,
-          unselectedLabelColor: AppTheme.text,
+          unselectedLabelColor: AppTheme.textSecondary,
           dividerColor: Colors.transparent,
           indicator: BoxDecoration(
             color: AppTheme.primary,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(20),
           ),
           indicatorSize: TabBarIndicatorSize.tab,
-          indicatorPadding: const EdgeInsets.symmetric(
-            horizontal: 4,
-            vertical: 5,
-          ),
           labelPadding: EdgeInsets.zero,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          tabs: _tabs.map((t) => Tab(child: _TabPill(label: t))).toList(),
+          tabs: _tabs.map((t) => Tab(height: 36, child: _TabPill(label: t))).toList(),
         ),
       ),
     );

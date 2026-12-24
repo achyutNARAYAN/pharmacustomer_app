@@ -10,6 +10,7 @@ import '../../core/errors/failures.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../auth/providers/auth_provider.dart';
 import 'prescription_upload_sheet.dart';
 import 'providers/prescription_provider.dart';
@@ -72,61 +73,45 @@ class _PrescriptionReviewState extends State<PrescriptionReview> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _kBg,
-    appBar: _appBar(),
+    backgroundColor: AppTheme.background,
     body: Column(
       children: [
+        PharmaSubpageHeader(
+          title: 'Review Prescription',
+          subtitle: 'Page ${_selectedPage + 1} of ${_files.length}',
+          trailing: TextButton.icon(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              size: 16,
+              color: AppTheme.error,
+            ),
+            label: const Text(
+              'Discard',
+              style: TextStyle(fontSize: 12, color: AppTheme.error),
+            ),
+          ),
+        ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              _documentPreviewCard(),
-              const SizedBox(height: 20),
-              _pageStripSection(),
-            ],
+          child: AppTheme.constrainWidth(
+            ListView(
+              padding: EdgeInsets.fromLTRB(
+                AppTheme.horizontalPadding(context),
+                8,
+                AppTheme.horizontalPadding(context),
+                24,
+              ),
+              children: [
+                _documentPreviewCard(),
+                const SizedBox(height: 20),
+                _pageStripSection(),
+              ],
+            ),
           ),
         ),
         _submitBar(),
       ],
     ),
-  );
-
-  // ── AppBar ─────────────────────────────────────────────────────────────────
-
-  PreferredSizeWidget _appBar() => AppBar(
-    leading: IconButton(
-      onPressed: () => Navigator.pop(context),
-      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-    ),
-    title: Column(
-      children: [
-        const Text('Review Prescription'),
-        Text(
-          'Page ${_selectedPage + 1} of ${_files.length}',
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.normal,
-            color: AppTheme.mutedText,
-          ),
-        ),
-      ],
-    ),
-    centerTitle: true,
-    actions: [
-      TextButton.icon(
-        onPressed: () => Navigator.pop(context),
-        icon: const Icon(
-          Icons.delete_outline_rounded,
-          size: 16,
-          color: AppTheme.error,
-        ),
-        label: const Text(
-          'Discard',
-          style: TextStyle(fontSize: 12, color: AppTheme.error),
-        ),
-      ),
-      const SizedBox(width: 4),
-    ],
   );
 
 

@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/circle_action_button.dart';
 
 /// In-app PhonePe checkout WebView that intercepts the configured [redirectUrl]
 /// (e.g. `https://medplatform.in/payment-status`) before it loads, pops back
@@ -131,10 +132,18 @@ class _PhonePeCheckoutWebViewState extends State<PhonePeCheckoutWebView> {
         backgroundColor: Colors.white,
         foregroundColor: AppTheme.text,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          tooltip: 'Close checkout',
-          onPressed: () => Navigator.of(context).pop(false),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 10),
+          child: Center(
+            child: CircleActionButton(
+              icon: Icons.close_rounded,
+              tooltip: 'Close checkout',
+              size: 36,
+              iconSize: 18,
+              backgroundColor: const Color(0xFFF1F5F9),
+              onTap: () => Navigator.of(context).pop(false),
+            ),
+          ),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

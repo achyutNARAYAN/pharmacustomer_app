@@ -11,6 +11,7 @@ import '../profile/providers/profile_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import '../orders/providers/orders_provider.dart';
 import '../profile/models/customer_address.dart';
@@ -484,19 +485,12 @@ class _LiveTrackingState extends State<LiveTracking> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Align(
                 alignment: Alignment.topLeft,
-                child: Material(
-                  color: Colors.white,
-                  elevation: 4,
-                  shadowColor: Colors.black26,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => Navigator.pop(context),
-                    child: const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Icon(Icons.arrow_back, color: AppTheme.text, size: 22),
-                    ),
-                  ),
+                child: CircleActionButton(
+                  icon: Icons.arrow_back_ios_new_rounded,
+                  tooltip: 'Back',
+                  size: 42,
+                  iconSize: 19,
+                  onTap: () => Navigator.pop(context),
                 ),
               ),
             ),

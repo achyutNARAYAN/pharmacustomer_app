@@ -2,8 +2,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/constants/app_assets.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/circle_action_button.dart';
 
 Future<PlatformFile?> showPrescriptionUploadSheet(
   BuildContext context, {
@@ -83,38 +85,61 @@ class _PrescriptionUploadSheetState extends State<_PrescriptionUploadSheet> {
     expand: false,
     builder: (context, controller) => Material(
       color: Colors.white,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       child: ListView(
         controller: controller,
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
         children: [
           Center(
             child: Container(
-              width: 40,
+              width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFFD8E0E0),
+                color: const Color(0xFFD7E3E5),
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Row(
             children: [
+              Container(
+                width: 44,
+                height: 44,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE3F5F8),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Image.asset(
+                  AppAssets.rxClipboard,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.receipt_long_rounded,
+                    color: AppTheme.primary,
+                    size: 24,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
               const Expanded(
                 child: Text(
                   'Upload Prescription',
                   style: TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                     color: AppTheme.text,
+                    letterSpacing: -0.3,
                   ),
                 ),
               ),
-              IconButton(
+              CircleActionButton(
+                icon: Icons.close_rounded,
                 tooltip: 'Close',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: AppTheme.textSecondary),
+                size: 34,
+                iconSize: 18,
+                backgroundColor: const Color(0xFFF1F5F9),
+                onTap: () => Navigator.pop(context),
               ),
             ],
           ),

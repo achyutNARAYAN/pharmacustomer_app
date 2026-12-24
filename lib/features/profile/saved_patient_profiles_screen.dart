@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../prescriptions/prescription_vault.dart';
 import 'models/patient_profile.dart';
 import 'providers/patient_profiles_provider.dart';
@@ -28,48 +30,55 @@ class _ProfilesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      centerTitle: true,
-      title: const Text('Saved patient profiles'),
-    ),
-    body: Consumer<PatientProfilesProvider>(
-      builder: (context, state, _) {
-        if (state.loading) return const _LoadingProfiles();
-        if (state.error != null) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Could not load patient profiles. Check your connection and try again.'),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: state.refresh,
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          );
-        }
-        final profiles = [...state.profiles]
-          ..sort((a, b) {
-            if (a.isSelf != b.isSelf) return a.isSelf ? -1 : 1;
-            return b.lastUpdated.compareTo(a.lastUpdated);
-          });
-        return RefreshIndicator(
-          onRefresh: state.refresh,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 100),
-            children: [
-              Text(
-                'Prescriptions for your family',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Choose a patient to view their prescription vault.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 20),
+    backgroundColor: AppTheme.background,
+    body: Column(
+      children: [
+        const PharmaSubpageHeader(
+          title: 'Saved Patient Profiles',
+          subtitle: 'Prescriptions for your family',
+        ),
+        Expanded(
+          child: Consumer<PatientProfilesProvider>(
+            builder: (context, state, _) {
+              if (state.loading) return const _LoadingProfiles();
+              if (state.error != null) {
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Could not load patient profiles. Check your connection and try again.'),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: state.refresh,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final profiles = [...state.profiles]
+                ..sort((a, b) {
+                  if (a.isSelf != b.isSelf) return a.isSelf ? -1 : 1;
+                  return b.lastUpdated.compareTo(a.lastUpdated);
+                });
+              return AppTheme.constrainWidth(
+                RefreshIndicator(
+                  onRefresh: state.refresh,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      AppTheme.horizontalPadding(context),
+                      8,
+                      AppTheme.horizontalPadding(context),
+                      24,
+                    ),
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 14),
+                        child: Text(
+                          'Choose a patient to view their prescription vault.',
+                          style: TextStyle(fontSize: 13.5, color: AppTheme.mutedText),
+                        ),
+                      ),
               ...profiles.asMap().entries.map((entry) {
                 final profile = entry.value;
                 return TweenAnimationBuilder<double>(
@@ -126,15 +135,24 @@ class _ProfilesView extends StatelessWidget {
               ],
             ],
           ),
+                ),
         );
       },
     ),
-    bottomNavigationBar: SafeArea(
-      minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        ),
+      ],
+    ),
+    bottomNavigationBar: PharmaFloatingBottomBar(
       child: Consumer<PatientProfilesProvider>(
         builder: (context, state, _) => ElevatedButton.icon(
           onPressed: () => _edit(context),
-          icon: const Icon(Icons.person_add_alt_1),
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(26),
+            ),
+          ),
+          icon: const Icon(Icons.person_add_alt_1_rounded),
           label: const Text('Add family member'),
         ),
       ),
@@ -176,26 +194,16 @@ class _ProfilesView extends StatelessWidget {
 
   Future<void> _delete(BuildContext context, PatientProfile profile) async {
     if (profile.isSelf) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete ${profile.name}?'),
-        content: Text(
+    final confirmed = await showPharmaConfirmSheet(
+      context,
+      title: 'Delete ${profile.name}?',
+      message:
           'This will remove ${profile.name} and their saved prescriptions. This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete',
+      icon: Icons.delete_outline_rounded,
+      destructive: true,
     );
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       await context.read<PatientProfilesProvider>().delete(profile.id);
     }
   }

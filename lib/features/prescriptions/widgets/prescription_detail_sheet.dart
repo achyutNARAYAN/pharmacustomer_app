@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/circle_action_button.dart';
 import '../repositories/prescription_repository.dart';
 
 Future<void> showPrescriptionDetailSheet(
@@ -19,38 +21,17 @@ Future<void> showPrescriptionDetailSheet(
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       Future<void> confirmDelete() async {
-        final confirmed = await showDialog<bool>(
-          context: sheetContext,
-          builder: (dialogCtx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: const Row(
-              children: [
-                Icon(Icons.delete_outline, color: Colors.redAccent),
-                SizedBox(width: 8),
-                Text('Delete Prescription?'),
-              ],
-            ),
-            content: const Text(
-              'Are you sure you want to permanently delete this prescription? '
-              'This document will be removed from your vault and active carts.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogCtx, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                ),
-                onPressed: () => Navigator.pop(dialogCtx, true),
-                child: const Text('Delete Permanently'),
-              ),
-            ],
-          ),
+        final confirmed = await showPharmaConfirmSheet(
+          sheetContext,
+          title: 'Delete Prescription?',
+          message:
+              'Are you sure you want to permanently delete this prescription? This document will be removed from your vault and active carts.',
+          confirmLabel: 'Delete Permanently',
+          icon: Icons.delete_forever_outlined,
+          destructive: true,
         );
 
-        if (confirmed == true && sheetContext.mounted) {
+        if (confirmed && sheetContext.mounted) {
           Navigator.pop(sheetContext);
           if (onDelete != null) {
             await onDelete();
@@ -60,54 +41,77 @@ Future<void> showPrescriptionDetailSheet(
 
       return Material(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD8E0E0),
-                    borderRadius: BorderRadius.circular(8),
+          child: AppTheme.constrainWidth(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD7E3E5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    const _IconTile(Icons.medical_information_outlined, size: 52),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            doc,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE3F5F8),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Image.asset(
+                          AppAssets.rxShieldDoc,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.medical_information_outlined,
+                            color: AppTheme.primary,
+                            size: 26,
                           ),
-                          Text(
-                            doctorSpecialty,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              doc,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.text,
+                              ),
+                            ),
+                            Text(
+                              doctorSpecialty,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      CircleActionButton(
+                        icon: Icons.close_rounded,
+                        tooltip: 'Close',
+                        size: 34,
+                        iconSize: 18,
+                        backgroundColor: const Color(0xFFF1F5F9),
+                        onTap: () => Navigator.pop(sheetContext),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                 if (status == PrescriptionStatus.approved) ...[
                   ListTile(
                     leading: const _IconTile(Icons.shopping_bag_outlined),
@@ -150,12 +154,21 @@ Future<void> showPrescriptionDetailSheet(
                 const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
-                  child: TextButton(
+                  height: 48,
+                  child: OutlinedButton(
                     onPressed: () => Navigator.pop(sheetContext),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      side: const BorderSide(color: AppTheme.outlineBorder),
+                      foregroundColor: AppTheme.text,
+                    ),
                     child: const Text('Close Sheet'),
                   ),
                 ),
               ],
+            ),
             ),
           ),
         ),
@@ -166,17 +179,16 @@ Future<void> showPrescriptionDetailSheet(
 
 class _IconTile extends StatelessWidget {
   final IconData icon;
-  final double size;
-  const _IconTile(this.icon, {this.size = 44});
+  const _IconTile(this.icon);
 
   @override
   Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
+    width: 44,
+    height: 44,
     decoration: BoxDecoration(
       color: const Color(0xFFDDF6FB),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: Icon(icon, color: AppTheme.primary, size: size * .48),
+    child: Icon(icon, color: AppTheme.primary, size: 21),
   );
 }

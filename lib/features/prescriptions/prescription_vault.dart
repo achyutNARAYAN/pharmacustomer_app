@@ -137,9 +137,10 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
           const AtmosphericHeaderBackdrop(height: 220),
           SafeArea(
             bottom: false,
-            child: Column(
-              children: [
-                _buildHeader(),
+            child: AppTheme.constrainWidth(
+              Column(
+                children: [
+                  _buildHeader(),
                 if (_hasFamilyMemberScope)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -214,14 +215,17 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
               ],
             ),
           ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildHeader() {
+    final isCompact = AppTheme.isCompactWidth(context);
+    final hPad = AppTheme.horizontalPadding(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 6),
       child: Row(
         children: [
           if (!widget.isTabRoot) ...[
@@ -235,8 +239,8 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
             const SizedBox(width: 10),
           ],
           SizedBox(
-            width: 44,
-            height: 44,
+            width: isCompact ? 38 : 44,
+            height: isCompact ? 38 : 44,
             child: Image.asset(
               AppAssets.rxShieldDoc,
               fit: BoxFit.contain,
@@ -252,12 +256,12 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Prescription Vault',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: isCompact ? 18 : 20,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.text,
                     letterSpacing: -0.4,
@@ -268,12 +272,13 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                   onTap: _showInfo,
                   child: const Text(
                     'Your prescriptions, organized & secure',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: AppTheme.mutedText,
                       fontWeight: FontWeight.w500,
+                      height: 1.25,
                     ),
                   ),
                 ),
@@ -344,7 +349,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
   Widget _tabChip(int index, String label, String count, IconData icon) {
     final selected = _tab == index;
     return Padding(
-      padding: const EdgeInsets.only(right: 10),
+      padding: const EdgeInsets.only(right: 8),
       child: Material(
         color: selected ? AppTheme.primary : Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -352,7 +357,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
           onTap: () => setState(() => _tab = index),
           borderRadius: BorderRadius.circular(22),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 11.5, vertical: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
@@ -367,15 +372,15 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
               children: [
                 Icon(
                   icon,
-                  size: 15,
+                  size: 14,
                   color: selected ? Colors.white : AppTheme.textSecondary,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Text(
-                  count.isNotEmpty ? '$label  $count' : label,
+                  count.isNotEmpty ? '$label $count' : label,
                   style: TextStyle(
                     color: selected ? Colors.white : AppTheme.textSecondary,
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -387,36 +392,42 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
     );
   }
 
-  Widget _activeView(List<Prescription> list) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-    children: [
-      ...list.map(
-        (p) {
-          final displayTitle = (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
-              ? p.doctorName!.trim()
-              : (p.fileName.trim().isNotEmpty ? p.fileName.trim() : 'Uploaded Prescription');
-          final subtitle = p.status == PrescriptionStatus.approved
-              ? '${p.id} • Valid 1 month'
-              : '${p.id} • Uploaded ${_formatDate(p.createdAt)}';
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: _prescriptionCard(
-              rxId: p.id,
-              rxStatus: p.status,
-              name: displayTitle,
-              subtitle: subtitle,
-              date: _formatDate(p.createdAt),
-              status: p.status.chipLabel,
-            ),
-          );
-        },
-      ),
-      const SizedBox(height: 6),
-      const PriorityTrustBanner(
-        assetPath: AppAssets.shieldPlusPills,
-      ),
-    ],
-  );
+  Widget _activeView(List<Prescription> list) {
+    final hPad = AppTheme.horizontalPadding(context);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 28),
+      children: [
+        ...list.map(
+          (p) {
+            final displayTitle =
+                (p.doctorName != null && p.doctorName!.trim().isNotEmpty)
+                    ? p.doctorName!.trim()
+                    : (p.fileName.trim().isNotEmpty
+                        ? p.fileName.trim()
+                        : 'Uploaded Prescription');
+            final subtitle = p.status == PrescriptionStatus.approved
+                ? '${p.id} • Valid 1 month'
+                : '${p.id} • Uploaded ${_formatDate(p.createdAt)}';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _prescriptionCard(
+                rxId: p.id,
+                rxStatus: p.status,
+                name: displayTitle,
+                subtitle: subtitle,
+                date: _formatDate(p.createdAt),
+                status: p.status.chipLabel,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 6),
+        const PriorityTrustBanner(
+          assetPath: AppAssets.shieldPlusPills,
+        ),
+      ],
+    );
+  }
 
   Widget _emptyView() => LayoutBuilder(
     builder: (context, constraints) => SingleChildScrollView(
@@ -683,23 +694,22 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              name,
-                              style: const TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.text,
-                                letterSpacing: -0.2,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.text,
+                              letterSpacing: -0.2,
                             ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 9,
@@ -770,59 +780,80 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 6,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _reorderMeds(rxId),
-                    icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
-                    label: const Text('Reorder All Meds'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stackButtons = constraints.maxWidth < 265 ||
+                    AppTheme.textScale(context) > 1.35;
+                final reorderBtn = ElevatedButton.icon(
+                  onPressed: () => _reorderMeds(rxId),
+                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
+                  label: const Text(
+                    'Reorder All Meds',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 5,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _showDocument(rxId, rxStatus),
-                    icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('View Slip'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.text,
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      side: const BorderSide(color: Color(0xFFDDE7EC)),
-                      textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                );
+                final viewSlipBtn = OutlinedButton.icon(
+                  onPressed: () => _showDocument(rxId, rxStatus),
+                  icon: const Icon(Icons.visibility_outlined, size: 16),
+                  label: const Text(
+                    'View Slip',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.text,
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    side: const BorderSide(color: Color(0xFFDDE7EC)),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                ),
-              ],
+                );
+
+                if (stackButtons) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      reorderBtn,
+                      const SizedBox(height: 8),
+                      viewSlipBtn,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(flex: 6, child: reorderBtn),
+                    const SizedBox(width: 10),
+                    Expanded(flex: 5, child: viewSlipBtn),
+                  ],
+                );
+              },
             ),
           ),
         ],

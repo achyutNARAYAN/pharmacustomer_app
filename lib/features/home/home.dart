@@ -228,6 +228,8 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
+    final hPad = AppTheme.horizontalPadding(context);
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: Stack(
@@ -235,33 +237,35 @@ class _HomeState extends State<Home> {
           const AtmosphericHeaderBackdrop(height: 295),
           SafeArea(
             bottom: false,
-            child: RefreshIndicator(
-              onRefresh: _handleRefresh,
-              color: AppTheme.primary,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                children: [
-                  _buildTopBar(context),
-                  const SizedBox(height: 12),
-                  _buildHeroGreetingAndLocation(context),
-                  const SizedBox(height: 14),
-                  _searchBar(context),
-                  const SizedBox(height: 16),
-                  _buildDoorstepHeroBanner(context),
-                  const SizedBox(height: 14),
-                  PrescriptionBanner(
-                    onUploadSelected: widget.onPrescriptionUpload,
-                  ),
-                  const SizedBox(height: 24),
-                  _browseByConcernHeader(context),
-                  const SizedBox(height: 12),
-                  _conditionRow(),
-                  const SizedBox(height: 24),
-                  _trendingHeader(context),
-                  const SizedBox(height: 12),
-                  _trendingRow(),
-                ],
+            child: AppTheme.constrainWidth(
+              RefreshIndicator(
+                onRefresh: _handleRefresh,
+                color: AppTheme.primary,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 28),
+                  children: [
+                    _buildTopBar(context),
+                    const SizedBox(height: 12),
+                    _buildHeroGreetingAndLocation(context),
+                    const SizedBox(height: 14),
+                    _searchBar(context),
+                    const SizedBox(height: 16),
+                    _buildDoorstepHeroBanner(context),
+                    const SizedBox(height: 14),
+                    PrescriptionBanner(
+                      onUploadSelected: widget.onPrescriptionUpload,
+                    ),
+                    const SizedBox(height: 24),
+                    _browseByConcernHeader(context),
+                    const SizedBox(height: 12),
+                    _conditionRow(),
+                    const SizedBox(height: 24),
+                    _trendingHeader(context),
+                    const SizedBox(height: 12),
+                    _trendingRow(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -390,8 +394,8 @@ class _HomeState extends State<Home> {
         ),
         const SizedBox(width: 8),
         SizedBox(
-          width: 92,
-          height: 92,
+          width: AppTheme.isCompactWidth(context) ? 72 : 92,
+          height: AppTheme.isCompactWidth(context) ? 72 : 92,
           child: Image.asset(
             AppAssets.shieldPlusPills,
             fit: BoxFit.contain,
@@ -463,6 +467,7 @@ class _HomeState extends State<Home> {
   }
 
   Widget _buildDoorstepHeroBanner(BuildContext context) {
+    final isCompact = AppTheme.isCompactWidth(context);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -476,7 +481,7 @@ class _HomeState extends State<Home> {
         boxShadow: AppTheme.softCardShadow,
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 10, 14),
+        padding: EdgeInsets.fromLTRB(isCompact ? 13 : 16, 15, 8, 14),
         child: Row(
           children: [
             Expanded(
@@ -502,25 +507,29 @@ class _HomeState extends State<Home> {
                           color: AppTheme.primary,
                         ),
                         SizedBox(width: 3),
-                        Text(
-                          'Fast & Reliable',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.primaryDark,
+                        Flexible(
+                          child: Text(
+                            'Fast & Reliable',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.primaryDark,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text.rich(
+                  Text.rich(
                     TextSpan(
                       children: [
                         TextSpan(
                           text: 'Medicines\n',
                           style: TextStyle(
-                            fontSize: 21,
+                            fontSize: isCompact ? 18 : 21,
                             height: 1.1,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.text,
@@ -530,7 +539,7 @@ class _HomeState extends State<Home> {
                         TextSpan(
                           text: 'at your ',
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: isCompact ? 17 : 20,
                             height: 1.15,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.text,
@@ -540,7 +549,7 @@ class _HomeState extends State<Home> {
                         TextSpan(
                           text: 'Doorstep',
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: isCompact ? 17 : 20,
                             height: 1.15,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.primary,
@@ -567,8 +576,8 @@ class _HomeState extends State<Home> {
                       foregroundColor: Colors.white,
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isCompact ? 11 : 14,
                         vertical: 9,
                       ),
                       shape: RoundedRectangleBorder(
@@ -582,7 +591,13 @@ class _HomeState extends State<Home> {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Shop Medicines'),
+                        Flexible(
+                          child: Text(
+                            'Shop Medicines',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                         SizedBox(width: 5),
                         Icon(Icons.arrow_forward_rounded, size: 15),
                       ],
@@ -591,12 +606,12 @@ class _HomeState extends State<Home> {
                 ],
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Expanded(
-              flex: 10,
+              flex: isCompact ? 8 : 10,
               child: Image.asset(
                 AppAssets.heroScooterRider,
-                height: 138,
+                height: isCompact ? 106 : 138,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const Icon(
                   Icons.moped_rounded,
@@ -656,46 +671,67 @@ class _HomeState extends State<Home> {
       includeAllTile: false,
     ).take(4).toList();
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final cat in dynamicCats) ...[
-          Expanded(
-            child: ConditionItem(
-              icon: cat.icon,
-              label: cat.label,
-              iconColor: cat.iconColor,
-              pastelBgColor: cat.pastelBgColor,
-              visualKind: cat.visualKind,
-              categoryName: cat.categoryQuery,
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-        if (dynamicCats.isEmpty) ...[
-          const Expanded(
-            child: ConditionItem(
-              icon: Icons.medication_outlined,
-              label: 'All Medicines',
-              iconColor: AppTheme.primary,
-              pastelBgColor: Color(0xFFE0F7FA),
-              visualKind: CategoryVisualKind.allMedicines,
-              categoryName: 'All',
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-        Expanded(
-          child: ConditionItem(
-            icon: Icons.grid_view_rounded,
-            label: 'More',
-            iconColor: AppTheme.textSecondary,
-            categoryName: 'All',
-            isMoreTile: true,
-            onTap: () => _navigateToSearch(autoFocus: false),
-          ),
+    final tiles = <Widget>[
+      for (final cat in dynamicCats)
+        ConditionItem(
+          icon: cat.icon,
+          label: cat.label,
+          iconColor: cat.iconColor,
+          pastelBgColor: cat.pastelBgColor,
+          visualKind: cat.visualKind,
+          categoryName: cat.categoryQuery,
         ),
-      ],
+      if (dynamicCats.isEmpty)
+        const ConditionItem(
+          icon: Icons.medication_outlined,
+          label: 'All Medicines',
+          iconColor: AppTheme.primary,
+          pastelBgColor: Color(0xFFE0F7FA),
+          visualKind: CategoryVisualKind.allMedicines,
+          categoryName: 'All',
+        ),
+      ConditionItem(
+        icon: Icons.grid_view_rounded,
+        label: 'More',
+        iconColor: AppTheme.textSecondary,
+        categoryName: 'All',
+        isMoreTile: true,
+        onTap: () => _navigateToSearch(autoFocus: false),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useHorizontalScroll =
+            constraints.maxWidth < 305 || AppTheme.textScale(context) > 1.3;
+        if (useHorizontalScroll) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: List.generate(tiles.length, (i) {
+                return Padding(
+                  padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 10),
+                  child: SizedBox(width: 72, child: tiles[i]),
+                );
+              }),
+            ),
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(tiles.length, (i) {
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 6),
+                child: tiles[i],
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 
@@ -785,8 +821,10 @@ class _HomeState extends State<Home> {
       );
     }
 
-    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final cardHeight = 232 + (textScale - 1.0).clamp(0.0, 1.0) * 56;
+    final textScale = AppTheme.textScale(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final cardWidth = (screenWidth * 0.41).clamp(146.0, 178.0);
+    final cardHeight = 234 + (textScale - 1.0).clamp(0.0, 1.2) * 76;
     return SizedBox(
       height: cardHeight,
       child: ListView.separated(
@@ -796,7 +834,7 @@ class _HomeState extends State<Home> {
         itemBuilder: (context, index) {
           final med = _trendingMedicines[index];
           return SizedBox(
-            width: 154,
+            width: cardWidth,
             child: GestureDetector(
               onTap: () => Navigator.push(
                 context,

@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 
 class CouponOffers extends StatefulWidget {
   const CouponOffers({super.key, required this.onApply, required this.applied});
@@ -79,26 +81,53 @@ class _CouponOffersState extends State<CouponOffers> {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppTheme.outlineBorder,
+                  color: const Color(0xFFD7E3E5),
                   borderRadius: BorderRadius.circular(5),
                 ),
               ),
             ),
-            const SizedBox(height: 18),
-            const Text(
-              'Coupons & Offers',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const Text(
-              'Maximize savings on your prescribed healthcare',
-              style: TextStyle(color: AppTheme.mutedText, fontSize: 13),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Coupons & Offers',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.text,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Maximize savings on your prescribed healthcare',
+                        style: TextStyle(color: AppTheme.mutedText, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                CircleActionButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Close',
+                  size: 34,
+                  iconSize: 18,
+                  backgroundColor: const Color(0xFFF1F5F9),
+                  onTap: () => Navigator.pop(context),
+                ),
+              ],
             ),
             const SizedBox(height: 18),
             TextField(
               controller: controller,
               textCapitalization: TextCapitalization.characters,
-              decoration: InputDecoration(
-                hintText: 'Enter coupon code (e.g. WELCOME50)',
+              decoration: pharmaInputDecoration(
+                label: 'Coupon code',
+                hint: 'Enter coupon code (e.g. WELCOME50)',
+                prefixIcon: const Icon(Icons.local_offer_outlined, color: AppTheme.primary),
                 suffixIcon: _isApplying
                     ? const Padding(
                         padding: EdgeInsets.all(12),
@@ -108,9 +137,23 @@ class _CouponOffersState extends State<CouponOffers> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                       )
-                    : TextButton(
-                        onPressed: () => _handleApply(controller.text),
-                        child: const Text('Apply'),
+                    : Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilledButton(
+                          onPressed: () => _handleApply(controller.text),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            minimumSize: const Size(0, 36),
+                          ),
+                          child: const Text(
+                            'Apply',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
                       ),
               ),
             ),

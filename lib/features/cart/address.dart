@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../profile/models/customer_address.dart';
@@ -131,49 +132,61 @@ class _AddressState extends State<Address> {
     final selectedAddress = _resolveSelected(addresses, addressProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0FAFD),
-      appBar: AppBar(
-        centerTitle: false,
-        titleSpacing: 0,
-        backgroundColor: Colors.white,
-        leading: const BackButton(),
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text('Select Delivery Address', maxLines: 1),
-        ),
-        actions: [
-          if (addresses.isNotEmpty) ...[
-            TextButton.icon(
-              onPressed: () => _editAddress(addressProvider),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(0, 40),
-              ),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add new'),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ],
-      ),
-      body: addressProvider.loading && addresses.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(2, 6, 2, 12),
-                  child: Text(
-                    'SAVED ADDRESSES',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
-                      color: AppTheme.mutedText,
+      backgroundColor: AppTheme.background,
+      body: Column(
+        children: [
+          PharmaSubpageHeader(
+            title: 'Select Delivery Address',
+            trailing: addresses.isNotEmpty
+                ? OutlinedButton.icon(
+                    onPressed: () => _editAddress(addressProvider),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppTheme.primaryDark,
+                      side: BorderSide(
+                        color: AppTheme.primary.withValues(alpha: 0.35),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 36),
                     ),
-                  ),
-                ),
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: const Text(
+                      'Add new',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  )
+                : null,
+          ),
+          Expanded(
+            child: addressProvider.loading && addresses.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : AppTheme.constrainWidth(
+                    ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        AppTheme.horizontalPadding(context),
+                        8,
+                        AppTheme.horizontalPadding(context),
+                        16,
+                      ),
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(2, 4, 2, 10),
+                          child: Text(
+                            'SAVED ADDRESSES',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                              color: AppTheme.mutedText,
+                            ),
+                          ),
+                        ),
                 if (addresses.isEmpty)
                   Center(
                     child: Padding(
@@ -227,6 +240,10 @@ class _AddressState extends State<Address> {
                   }),
               ],
             ),
+          ),
+          ),
+        ],
+      ),
       bottomNavigationBar: selectedAddress == null
           ? null
           : SafeArea(
@@ -255,8 +272,13 @@ class _AddressState extends State<Address> {
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
-                    height: 58,
+                    height: 54,
                     child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(27),
+                        ),
+                      ),
                       onPressed: _allocating
                           ? null
                           : () async {

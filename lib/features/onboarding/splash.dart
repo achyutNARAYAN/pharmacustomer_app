@@ -130,6 +130,11 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final bagSize = (screenSize.shortestSide * 0.42).clamp(112.0, 190.0);
+    final hPad = AppTheme.horizontalPadding(context);
+    final isShort = screenSize.height < 640;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF6FCFD),
       body: Stack(
@@ -151,17 +156,17 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 16),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    _buildHeroBag(),
-                    const SizedBox(height: 18),
+                    _buildHeroBag(bagSize),
+                    SizedBox(height: isShort ? 12 : 18),
                     _buildBrandTitle(),
-                    const SizedBox(height: 24),
+                    SizedBox(height: isShort ? 16 : 24),
                     _buildTrustAndEstimateCards(),
-                    const SizedBox(height: 36),
+                    SizedBox(height: isShort ? 22 : 34),
                     _buildProgressLoader(),
                   ],
                 ),
@@ -173,7 +178,7 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildHeroBag() {
+  Widget _buildHeroBag(double bagSize) {
     return AnimatedBuilder(
       animation: Listenable.merge([_entranceCtrl, _pulseCtrl]),
       builder: (context, child) {
@@ -189,7 +194,7 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
           ),
         );
       },
-      child: const MedicalBagIllustration(size: 186),
+      child: MedicalBagIllustration(size: bagSize),
     );
   }
 
@@ -207,7 +212,10 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
       },
       child: const Column(
         children: [
-          TwoToneBrandTitle(fontSize: 31, showIconBadge: false),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: TwoToneBrandTitle(fontSize: 31, showIconBadge: false),
+          ),
           SizedBox(height: 8),
           Text(
             'Your medicines, delivered fast.',
@@ -239,51 +247,69 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
         constraints: const BoxConstraints(maxWidth: 360),
         child: Column(
           children: [
-            // Trust highlights pill bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: AppTheme.outlineBorder.withValues(alpha: 0.75),
-                ),
-                boxShadow: AppTheme.softCardShadow,
-              ),
-              child: IntrinsicHeight(
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: _TrustPillItem(
-                        icon: Icons.bolt_rounded,
-                        label: 'Fast Delivery',
-                      ),
+            // Trust highlights pill bar (stacks cleanly on ultra-narrow or large text)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textScale = AppTheme.textScale(context);
+                final useWrap = constraints.maxWidth < 295 || textScale > 1.25;
+                const items = [
+                  _TrustPillItem(
+                    icon: Icons.bolt_rounded,
+                    label: 'Fast Delivery',
+                  ),
+                  _TrustPillItem(
+                    icon: Icons.verified_user_rounded,
+                    label: 'Genuine Meds',
+                  ),
+                  _TrustPillItem(
+                    icon: Icons.lock_rounded,
+                    label: 'Secure & Safe',
+                  ),
+                ];
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppTheme.outlineBorder.withValues(alpha: 0.75),
                     ),
-                    VerticalDivider(
-                      width: 10,
-                      thickness: 1,
-                      color: AppTheme.outlineBorder.withValues(alpha: 0.8),
-                    ),
-                    const Expanded(
-                      child: _TrustPillItem(
-                        icon: Icons.verified_user_rounded,
-                        label: 'Genuine Meds',
-                      ),
-                    ),
-                    VerticalDivider(
-                      width: 10,
-                      thickness: 1,
-                      color: AppTheme.outlineBorder.withValues(alpha: 0.8),
-                    ),
-                    const Expanded(
-                      child: _TrustPillItem(
-                        icon: Icons.lock_rounded,
-                        label: 'Secure & Safe',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                    boxShadow: AppTheme.softCardShadow,
+                  ),
+                  child: useWrap
+                      ? Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 14,
+                          runSpacing: 8,
+                          children: items,
+                        )
+                      : IntrinsicHeight(
+                          child: Row(
+                            children: [
+                              Expanded(child: items[0]),
+                              VerticalDivider(
+                                width: 10,
+                                thickness: 1,
+                                color: AppTheme.outlineBorder
+                                    .withValues(alpha: 0.8),
+                              ),
+                              Expanded(child: items[1]),
+                              VerticalDivider(
+                                width: 10,
+                                thickness: 1,
+                                color: AppTheme.outlineBorder
+                                    .withValues(alpha: 0.8),
+                              ),
+                              Expanded(child: items[2]),
+                            ],
+                          ),
+                        ),
+                );
+              },
             ),
             const SizedBox(height: 16),
 

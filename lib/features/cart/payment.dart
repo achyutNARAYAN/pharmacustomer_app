@@ -5,6 +5,8 @@ import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/customer_address_provider.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import 'address.dart';
 import 'checkout_blocker.dart';
 import 'coupon_offers.dart';
@@ -93,17 +95,22 @@ class _PaymentState extends State<Payment> {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text('Payment Options'),
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      body: Column(
         children: [
+          const PharmaSubpageHeader(
+            title: 'Payment Options',
+            subtitle: 'Choose your preferred payment method',
+          ),
+          Expanded(
+            child: AppTheme.constrainWidth(
+              ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.horizontalPadding(context),
+                  8,
+                  AppTheme.horizontalPadding(context),
+                  24,
+                ),
+                children: [
           if (cart.isLocked) ...[
             Container(
               padding: const EdgeInsets.all(12),
@@ -359,30 +366,37 @@ class _PaymentState extends State<Payment> {
               ],
             ),
           ),
+              ],
+            ),
+          ),
+          ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-          child: ElevatedButton.icon(
-            onPressed: (_openingReview || !isOrderReady)
-                ? null
-                : () async {
-                    setState(() => _openingReview = true);
-                    try {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => OrderReview(amount: payable, method: method),
-                        ),
-                      );
-                    } finally {
-                      if (mounted) setState(() => _openingReview = false);
-                    }
-                  },
-            icon: const Icon(Icons.lock_outline),
-            label: Text('Continue · ₹${payable.toStringAsFixed(0)}'),
+      bottomNavigationBar: PharmaFloatingBottomBar(
+        child: ElevatedButton.icon(
+          onPressed: (_openingReview || !isOrderReady)
+              ? null
+              : () async {
+                  setState(() => _openingReview = true);
+                  try {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => OrderReview(amount: payable, method: method),
+                      ),
+                    );
+                  } finally {
+                    if (mounted) setState(() => _openingReview = false);
+                  }
+                },
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(27),
+            ),
           ),
+          icon: const Icon(Icons.lock_outline_rounded),
+          label: Text('Continue · ₹${payable.toStringAsFixed(0)}'),
         ),
       ),
     );

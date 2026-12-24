@@ -7,7 +7,9 @@ import '../../core/models/cart_item.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../../core/widgets/medicine_image.dart';
+import '../../core/widgets/pharma_illustrations.dart';
 import 'models/cart_models.dart';
 import '../prescriptions/providers/prescription_provider.dart';
 import '../prescriptions/repositories/prescription_repository.dart';
@@ -104,36 +106,41 @@ class Cart extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        backgroundColor: AppTheme.background,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          'Your Cart (${cart.totalCount})',
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-        ),
-        actions: [
-          if (cart.items.isNotEmpty)
-            IconButton(
-              tooltip: 'Clear Cart',
-              onPressed: cart.isLocked ? null : () => _confirmClearCart(context, cart),
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
-        ],
-      ),
-      body: isHydrating
-          ? const Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
-              ),
-            )
-          : cart.items.isEmpty
-              ? _EmptyCartView()
-              : RefreshIndicator(
-                  onRefresh: () => cart.refresh(),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    children: [
+      body: Column(
+        children: [
+          PharmaSubpageHeader(
+            title: 'Your Cart (${cart.totalCount})',
+            trailing: cart.items.isNotEmpty
+                ? CircleActionButton(
+                    icon: Icons.delete_outline_rounded,
+                    tooltip: 'Clear Cart',
+                    size: 38,
+                    iconSize: 19,
+                    iconColor: cart.isLocked ? AppTheme.textDisabled : AppTheme.text,
+                    onTap: cart.isLocked ? () {} : () => _confirmClearCart(context, cart),
+                  )
+                : null,
+          ),
+          Expanded(
+            child: isHydrating
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
+                    ),
+                  )
+                : cart.items.isEmpty
+                    ? _EmptyCartView()
+                    : AppTheme.constrainWidth(
+                        RefreshIndicator(
+                          onRefresh: () => cart.refresh(),
+                          child: ListView(
+                            padding: EdgeInsets.fromLTRB(
+                              AppTheme.horizontalPadding(context),
+                              8,
+                              AppTheme.horizontalPadding(context),
+                              24,
+                            ),
+                            children: [
                       if (cart.isLocked) ...[
                         Container(
                           margin: const EdgeInsets.only(bottom: 12),
@@ -382,6 +389,10 @@ class Cart extends StatelessWidget {
                     ],
                   ),
                 ),
+                      ),
+          ),
+        ],
+      ),
       bottomNavigationBar: cart.items.isEmpty
           ? null
           : Container(
@@ -452,10 +463,10 @@ class Cart extends StatelessWidget {
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(27),
                         ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                          horizontal: 18,
                           vertical: 10,
                         ),
                         minimumSize: const Size(double.infinity, 54),
@@ -1664,36 +1675,74 @@ class _EmptyCartView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceLow,
-                shape: BoxShape.circle,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: AppTheme.constrainWidth(
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const MedicalBagIllustration(size: 132),
+              const SizedBox(height: 18),
+              const Text(
+                'Your Cart is Empty',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.text,
+                  letterSpacing: -0.3,
+                ),
               ),
-              child: const Icon(Icons.shopping_cart_outlined, size: 64, color: AppTheme.primary),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Your Cart is Empty',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Search for medicines or daily essentials and add them to your cart.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.mutedText),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
-              child: const Text('Browse Medicines'),
-            ),
-          ],
+              const SizedBox(height: 8),
+              const Text(
+                'Looks like you haven’t added any medicines or health products yet.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.mutedText,
+                  fontSize: 13.5,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(26),
+                    ),
+                  ),
+                  child: const Text('Browse Medicines'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton(
+                  onPressed: () {
+                    final profileName = context.read<ProfileNotifier?>()?.name.trim() ?? '';
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => PrescriptionVault(
+                          patientName: profileName.isNotEmpty ? profileName : 'Self',
+                        ),
+                      ),
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF3FBFD),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                  ),
+                  child: const Text('Upload Prescription'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

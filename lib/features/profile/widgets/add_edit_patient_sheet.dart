@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme.dart';  
+import '../../../core/theme.dart';
+import '../../../core/widgets/circle_action_button.dart';
 import '../models/patient_profile.dart';
 
 Future<PatientProfile?> showAddEditPatientSheet(
@@ -94,24 +95,35 @@ class _AddEditPatientSheetState extends State<_AddEditPatientSheet> {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final topSafePadding = MediaQuery.paddingOf(context).top;
     final maxAvailable = (screenHeight - keyboardInset - topSafePadding - 24)
-        .clamp(240.0, screenHeight * 0.5);
-    final sheetHeight = (screenHeight * 0.5).clamp(240.0, maxAvailable);
+        .clamp(260.0, screenHeight * 0.82);
+    final sheetHeight = (screenHeight * 0.78).clamp(260.0, maxAvailable);
 
     return Padding(
       padding: EdgeInsets.only(bottom: keyboardInset),
       child: Container(
         decoration: const BoxDecoration(
-          color: AppTheme.background,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
             child: SizedBox(
               height: sheetHeight,
               child: Column(
             children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD7E3E5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -122,10 +134,13 @@ class _AddEditPatientSheetState extends State<_AddEditPatientSheet> {
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
-                  IconButton(
+                  CircleActionButton(
+                    icon: Icons.close_rounded,
                     tooltip: 'Close',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+                    size: 34,
+                    iconSize: 18,
+                    backgroundColor: const Color(0xFFF1F5F9),
+                    onTap: () => Navigator.pop(context),
                   ),
                 ],
               ),
@@ -266,9 +281,11 @@ class _AddEditPatientSheetState extends State<_AddEditPatientSheet> {
                           style: const TextStyle(color: AppTheme.error),
                         ),
                       ),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
+              const Divider(height: 1, color: AppTheme.outlineBorder),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -276,7 +293,10 @@ class _AddEditPatientSheetState extends State<_AddEditPatientSheet> {
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 52),
+                        minimumSize: const Size(0, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
                       ),
                       child: const Text('Cancel'),
                     ),
@@ -286,7 +306,10 @@ class _AddEditPatientSheetState extends State<_AddEditPatientSheet> {
                     child: ElevatedButton(
                       onPressed: _save,
                       style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, 52),
+                        minimumSize: const Size(0, 50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
                       ),
                       child: Text(
                         widget.profile == null ? 'Add member' : 'Save changes',

@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../orders/providers/orders_provider.dart';
 import '../profile/providers/profile_notifier.dart';
 import 'providers/cart_notifier.dart';
@@ -270,54 +272,72 @@ class TaxInvoice extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text('Tax Invoice'),
-        actions: [
-          IconButton(
-            onPressed: download,
-            icon: const Icon(Icons.share_outlined),
-            tooltip: 'Share Invoice',
-          ),
-          IconButton(
-            onPressed: download,
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            tooltip: 'Download PDF',
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
+      body: Column(
         children: [
-          Card(
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          PharmaSubpageHeader(
+            title: 'Tax Invoice',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleActionButton(
+                  icon: Icons.share_outlined,
+                  tooltip: 'Share Invoice',
+                  size: 38,
+                  iconSize: 19,
+                  onTap: download,
+                ),
+                const SizedBox(width: 8),
+                CircleActionButton(
+                  icon: Icons.picture_as_pdf_outlined,
+                  tooltip: 'Download PDF',
+                  size: 38,
+                  iconSize: 19,
+                  iconColor: AppTheme.primaryDark,
+                  onTap: download,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: AppTheme.constrainWidth(
+              ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.horizontalPadding(context),
+                  8,
+                  AppTheme.horizontalPadding(context),
+                  20,
+                ),
                 children: [
-                  Center(
-                    child: Text(
-                      storeName,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  if (storeAddress.isNotEmpty)
-                    Center(
-                      child: Text(storeAddress, textAlign: TextAlign.center),
-                    ),
-                  if (storeMobile.isNotEmpty)
-                    Center(child: Text('Phone: $storeMobile')),
-                  if (storeGstin.isNotEmpty)
-                    Center(child: Text('GSTIN: $storeGstin')),
-                  const Divider(height: 28),
-                  const Center(
-                    child: Text(
-                      'TAX INVOICE',
-                      style: TextStyle(
+                  Card(
+                    color: Colors.white,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(
+                            child: Text(
+                              storeName,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          if (storeAddress.isNotEmpty)
+                            Center(
+                              child: Text(storeAddress, textAlign: TextAlign.center),
+                            ),
+                          if (storeMobile.isNotEmpty)
+                            Center(child: Text('Phone: $storeMobile')),
+                          if (storeGstin.isNotEmpty)
+                            Center(child: Text('GSTIN: $storeGstin')),
+                          const Divider(height: 28),
+                          const Center(
+                            child: Text(
+                              'TAX INVOICE',
+                              style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -356,18 +376,25 @@ class TaxInvoice extends StatelessWidget {
               ),
             ),
           ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-          child: SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: download,
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Download Invoice'),
+      bottomNavigationBar: PharmaFloatingBottomBar(
+        child: SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: download,
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(26),
+              ),
             ),
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Download Invoice'),
           ),
         ),
       ),

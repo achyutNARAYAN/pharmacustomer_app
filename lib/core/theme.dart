@@ -44,6 +44,33 @@ class AppTheme {
         ),
       ];
 
+  // ── Responsive Helpers (Android/iOS phones, foldables, tablets) ──────────────
+  static const double maxContentWidth = 680.0;
+
+  static double textScale(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+
+  static bool isCompactWidth(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 350.0;
+
+  static double horizontalPadding(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < 340.0) return 12.0;
+    if (width >= 768.0) return 24.0;
+    return 16.0;
+  }
+
+  static Widget constrainWidth(Widget child) {
+    return Align(
+      alignment: Alignment.topCenter,
+      heightFactor: 1.0,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: maxContentWidth),
+        child: child,
+      ),
+    );
+  }
+
   // ── Status — Success ─────────────────────────────────────────────────────────
   static const Color successText = Color(0xFF16A34A);
   static const Color successBg = Color(0xFFDCFCE7);

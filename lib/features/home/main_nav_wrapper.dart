@@ -248,6 +248,8 @@ class _PharmaBottomNavBar extends StatelessWidget {
       ),
     ];
 
+    final clampedTextScale = AppTheme.textScale(context).clamp(1.0, 1.25);
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -264,60 +266,82 @@ class _PharmaBottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 62,
-          child: Row(
-            children: List.generate(items.length, (i) {
-              final item = items[i];
-              final selected = currentIndex == i;
-              final color = selected ? AppTheme.primary : AppTheme.mutedText;
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(clampedTextScale),
+          ),
+          child: Center(
+            heightFactor: 1.0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppTheme.maxContentWidth,
+                minHeight: 60,
+              ),
+              child: Row(
+                children: List.generate(items.length, (i) {
+                  final item = items[i];
+                  final selected = currentIndex == i;
+                  final color =
+                      selected ? AppTheme.primary : AppTheme.mutedText;
 
-              return Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: selected,
-                  label: item.badge > 0
-                      ? '${item.label}, ${item.badge} active'
-                      : item.label,
-                  child: InkWell(
-                    onTap: () => onTap(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _BadgedIcon(
-                          icon: selected ? item.activeIcon : item.icon,
-                          count: item.badge,
-                          color: color,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w500,
-                            color: color,
+                  return Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: selected,
+                      label: item.badge > 0
+                          ? '${item.label}, ${item.badge} active'
+                          : item.label,
+                      child: InkWell(
+                        onTap: () => onTap(i),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 2,
+                            vertical: 7,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _BadgedIcon(
+                                icon: selected ? item.activeIcon : item.icon,
+                                count: item.badge,
+                                color: color,
+                              ),
+                              const SizedBox(height: 3),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: color,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                curve: Curves.easeOutCubic,
+                                height: 3,
+                                width: selected ? 22 : 0,
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primary,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          height: 3,
-                          width: selected ? 22 : 0,
-                          decoration: BoxDecoration(
-                            color: AppTheme.primary,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              );
-            }),
+                  );
+                }),
+              ),
+            ),
           ),
         ),
       ),

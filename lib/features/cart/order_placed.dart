@@ -7,6 +7,8 @@ import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../../core/widgets/customer_support_sheet.dart';
 import '../profile/providers/customer_address_provider.dart';
 import 'live_tracking.dart';
@@ -224,67 +226,59 @@ class _OrderPlacedState extends State<OrderPlaced> {
         effectiveMethod.toUpperCase().contains('CASH');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Colors.white,
-        centerTitle: false,
-        // Clean close button preventing confusing cart back-navigation
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded, color: AppTheme.text, size: 22),
-          tooltip: 'Back to Home',
-          onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
-        ),
-        // Clean, non-redundant title
-        title: const Text(
-          'Order Status',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.text,
-          ),
-        ),
-        actions: [
-          // Quick Support / Help
-          TextButton.icon(
-            onPressed: () => showCustomerSupportSheet(context, orderId: widget.orderId),
-            icon: const Icon(Icons.help_outline_rounded, size: 16, color: AppTheme.primaryDark),
-            label: const Text(
-              'Help',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primaryDark,
-              ),
-            ),
-          ),
-          // Tax Invoice
-          IconButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => TaxInvoice(
-                  orderId: widget.orderId,
-                  items: items,
-                  totalPaid: paid,
-                  orderDate: DateTime.now(),
-                  itemsTotal: effectiveItemsTotal,
-                  discount: effectiveDiscount,
-                  deliveryFee: effectiveDeliveryFee,
-                  couponCode: effectiveCoupon,
-                  allocatedStore: effectiveStore,
-                ),
-              ),
-            ),
-            icon: const Icon(Icons.receipt_long_outlined, color: AppTheme.primary),
-            tooltip: 'View Invoice',
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      backgroundColor: AppTheme.background,
+      body: Column(
         children: [
+          PharmaSubpageHeader(
+            title: 'Order Status',
+            onBack: () => Navigator.popUntil(context, (route) => route.isFirst),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleActionButton(
+                  icon: Icons.help_outline_rounded,
+                  tooltip: 'Help',
+                  size: 38,
+                  iconSize: 19,
+                  onTap: () => showCustomerSupportSheet(context, orderId: widget.orderId),
+                ),
+                const SizedBox(width: 8),
+                CircleActionButton(
+                  icon: Icons.receipt_long_outlined,
+                  tooltip: 'View Invoice',
+                  size: 38,
+                  iconSize: 19,
+                  iconColor: AppTheme.primaryDark,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => TaxInvoice(
+                        orderId: widget.orderId,
+                        items: items,
+                        totalPaid: paid,
+                        orderDate: DateTime.now(),
+                        itemsTotal: effectiveItemsTotal,
+                        discount: effectiveDiscount,
+                        deliveryFee: effectiveDeliveryFee,
+                        couponCode: effectiveCoupon,
+                        allocatedStore: effectiveStore,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: AppTheme.constrainWidth(
+              ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.horizontalPadding(context),
+                  8,
+                  AppTheme.horizontalPadding(context),
+                  28,
+                ),
+                children: [
           // ── 1. Hero Celebration Card (Blinkit Style) ───────────────────────
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
@@ -862,69 +856,60 @@ class _OrderPlacedState extends State<OrderPlaced> {
           ),
         ],
       ),
+            ),
+          ),
+        ],
+      ),
 
       // ── Dual Bottom Actions (Track vs Home) ───────────────────────────────
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 10,
-              offset: Offset(0, -3),
+      bottomNavigationBar: PharmaFloatingBottomBar(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Primary Action: Live Tracking
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => LiveTracking(orderId: widget.orderId),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.moped_rounded, size: 20),
+                label: const Text(
+                  'Track Live Delivery',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Secondary Action: Back to Home
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.textSecondary,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                ),
+                onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+                icon: const Icon(Icons.home_outlined, size: 18),
+                label: const Text(
+                  'Back to Home',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
             ),
           ],
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Primary Action: Live Tracking
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => LiveTracking(orderId: widget.orderId),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.moped_rounded, size: 20),
-                  label: const Text(
-                    'Track Live Delivery',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Secondary Action: Back to Home
-              SizedBox(
-                width: double.infinity,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.textSecondary,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
-                  icon: const Icon(Icons.home_outlined, size: 18),
-                  label: const Text(
-                    'Back to Home',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

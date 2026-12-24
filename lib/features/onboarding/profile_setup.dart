@@ -5,6 +5,8 @@ import '../../core/theme.dart';
 import '../../core/services/api_service.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../auth/login.dart';
 import '../auth/models/auth_session.dart';
 import '../auth/providers/auth_provider.dart';
@@ -64,27 +66,16 @@ class _ProfileSetupState extends State<ProfileSetup> {
   }
 
   Future<void> _confirmLeaveSetup() async {
-    final shouldLeave = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Leave profile setup?'),
-        content: const Text(
-          'You\'ll need to complete your profile before continuing. Return to login?',
-        ),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppTheme.error),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Return to login'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Stay'),
-          ),
-        ],
-      ),
+    final shouldLeave = await showPharmaConfirmSheet(
+      context,
+      title: 'Leave profile setup?',
+      message: "You'll need to complete your profile before continuing. Return to login?",
+      confirmLabel: 'Return to login',
+      cancelLabel: 'Stay',
+      icon: Icons.person_outline_rounded,
+      destructive: true,
     );
-    if (shouldLeave == true && mounted) {
+    if (shouldLeave && mounted) {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute<void>(builder: (_) => const Login()),
@@ -181,137 +172,174 @@ class _ProfileSetupState extends State<ProfileSetup> {
         _confirmLeaveSetup();
       },
       child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          leading: IconButton(
-            tooltip: 'Back to login',
-            icon: const Icon(Icons.arrow_back, color: AppTheme.text),
-            onPressed: _confirmLeaveSetup,
-          ),
-        ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Complete Your Profile',
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppTheme.text),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Help us personalize your medicine delivery and order receipts',
-                    style: TextStyle(color: AppTheme.mutedText, fontSize: 14),
-                  ),
-                  const SizedBox(height: 28),
-                  _buildLabel('Full Name *', 'As per Gov ID'),
-                  TextFormField(
-                    controller: _nameController,
-                    textCapitalization: TextCapitalization.words,
-                    validator: (val) => (val == null || val.trim().isEmpty)
-                        ? 'Please enter your full name'
-                        : null,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.badge_outlined),
-                      hintText: 'Enter full name',
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  _buildLabel('Date of Birth *', ''),
-                  TextFormField(
-                    controller: _dobController,
-                    readOnly: true,
-                    onTap: _selectDate,
-                    validator: (val) => (val == null || val.trim().isEmpty)
-                        ? 'Please select your date of birth'
-                        : null,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.calendar_today_outlined),
-                      hintText: 'DD / MM / YYYY',
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  _buildLabel('Email Address (Optional)', ''),
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (val) {
-                      final trimmed = val?.trim() ?? '';
-                      if (trimmed.isEmpty) return null;
-                      if (!trimmed.contains('@') || !trimmed.contains('.')) {
-                        return 'Please enter a valid email address';
-                      }
-                      return null;
-                    },
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.email_outlined),
-                      hintText: 'Enter email address',
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text('Gender *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.text)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: _genders.map((gender) {
-                      final isSelected = _selectedGender == gender;
-                      return Semantics(
-                        selected: isSelected,
-                        button: true,
-                        child: SizedBox(
-                          width: (MediaQuery.of(context).size.width - 60) / 2,
-                          child: OutlinedButton(
-                            onPressed: () => setState(() {
-                              _selectedGender = gender;
-                              _showGenderError = false;
-                            }),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: isSelected ? AppTheme.primary : Colors.white,
-                              foregroundColor: isSelected ? Colors.white : AppTheme.text,
-                              side: BorderSide(color: isSelected ? AppTheme.primary : Colors.grey.shade300),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
+        backgroundColor: AppTheme.background,
+        body: Column(
+          children: [
+            PharmaSubpageHeader(
+              title: 'Complete Profile',
+              subtitle: 'Personalize your medicine delivery & receipts',
+              onBack: _confirmLeaveSetup,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.horizontalPadding(context),
+                  8,
+                  AppTheme.horizontalPadding(context),
+                  28,
+                ),
+                child: AppTheme.constrainWidth(
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: AppTheme.outlineBorder.withValues(alpha: 0.75),
                             ),
-                            child: Text(gender),
+                            boxShadow: AppTheme.softCardShadow,
                           ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  if (_showGenderError) ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Please select a gender option',
-                      style: TextStyle(color: AppTheme.error, fontSize: 12),
-                    ),
-                  ],
-                  const SizedBox(height: 48),
-                  ElevatedButton(
-                    onPressed: _isSaving ? null : _completeProfile,
-                    child: _isSaving
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Complete Profile'),
-                              SizedBox(width: 8),
-                              Icon(Icons.arrow_forward, size: 18),
+                              _buildLabel('Full Name *', 'As per Gov ID'),
+                              TextFormField(
+                                controller: _nameController,
+                                textCapitalization: TextCapitalization.words,
+                                validator: (val) => (val == null || val.trim().isEmpty)
+                                    ? 'Please enter your full name'
+                                    : null,
+                                decoration: pharmaInputDecoration(
+                                  label: 'Full name',
+                                  hint: 'Enter full name',
+                                  prefixIcon: const Icon(Icons.badge_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              _buildLabel('Date of Birth *', ''),
+                              TextFormField(
+                                controller: _dobController,
+                                readOnly: true,
+                                onTap: _selectDate,
+                                validator: (val) => (val == null || val.trim().isEmpty)
+                                    ? 'Please select your date of birth'
+                                    : null,
+                                decoration: pharmaInputDecoration(
+                                  label: 'Date of birth',
+                                  hint: 'DD / MM / YYYY',
+                                  prefixIcon: const Icon(Icons.calendar_today_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              _buildLabel('Email Address (Optional)', ''),
+                              TextFormField(
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                validator: (val) {
+                                  final trimmed = val?.trim() ?? '';
+                                  if (trimmed.isEmpty) return null;
+                                  if (!trimmed.contains('@') || !trimmed.contains('.')) {
+                                    return 'Please enter a valid email address';
+                                  }
+                                  return null;
+                                },
+                                decoration: pharmaInputDecoration(
+                                  label: 'Email address',
+                                  hint: 'Enter email address',
+                                  prefixIcon: const Icon(Icons.email_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                'Gender *',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                  color: AppTheme.text,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: _genders.map((gender) {
+                                  final isSelected = _selectedGender == gender;
+                                  return ChoiceChip(
+                                    label: Text(gender),
+                                    selected: isSelected,
+                                    onSelected: (_) => setState(() {
+                                      _selectedGender = gender;
+                                      _showGenderError = false;
+                                    }),
+                                    selectedColor: AppTheme.primary,
+                                    backgroundColor: const Color(0xFFF8FAFC),
+                                    labelStyle: TextStyle(
+                                      color: isSelected ? Colors.white : AppTheme.text,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(20),
+                                      side: BorderSide(
+                                        color: isSelected
+                                            ? AppTheme.primary
+                                            : AppTheme.outlineBorder,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                              if (_showGenderError) ...[
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Please select a gender option',
+                                  style: TextStyle(color: AppTheme.error, fontSize: 12),
+                                ),
+                              ],
                             ],
                           ),
+                        ),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          height: 54,
+                          child: ElevatedButton(
+                            onPressed: _isSaving ? null : _completeProfile,
+                            style: ElevatedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(27),
+                              ),
+                            ),
+                            child: _isSaving
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text('Complete Profile'),
+                                      SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_rounded, size: 18),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

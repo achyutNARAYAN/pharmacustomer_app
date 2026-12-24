@@ -42,55 +42,72 @@ class ConditionItem extends StatelessWidget {
                     builder: (_) => CategoryDetail(categoryName: categoryName),
                   ),
                 ),
-        child: Column(
-          children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: isMoreTile ? const Color(0xFFF1F5F9) : pastelBgColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: iconColor.withValues(alpha: 0.10),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final tileSize = constraints.maxWidth.isFinite
+                ? (constraints.maxWidth - 4).clamp(44.0, 62.0)
+                : 58.0;
+            final iconSize = (tileSize * 0.54).clamp(22.0, 32.0);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: tileSize,
+                  height: tileSize,
+                  decoration: BoxDecoration(
+                    color:
+                        isMoreTile ? const Color(0xFFF1F5F9) : pastelBgColor,
+                    borderRadius: BorderRadius.circular(tileSize * 0.31),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: iconColor.withValues(alpha: 0.10),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: Center(
-                child: isMoreTile
-                    ? const Icon(
-                        Icons.grid_view_rounded,
-                        color: Color(0xFF475569),
-                        size: 26,
-                      )
-                    : (visualKind != null
-                        ? Category3DIcon(kind: visualKind!, size: 32)
-                        : Icon(icon, color: iconColor, size: 26)),
-              ),
-            ),
-            const SizedBox(height: 7),
-            SizedBox(
-              height: 32,
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.text,
+                  child: Center(
+                    child: isMoreTile
+                        ? Icon(
+                            Icons.grid_view_rounded,
+                            color: const Color(0xFF475569),
+                            size: iconSize * 0.85,
+                          )
+                        : (visualKind != null
+                            ? Category3DIcon(
+                                kind: visualKind!,
+                                size: iconSize,
+                              )
+                            : Icon(
+                                icon,
+                                color: iconColor,
+                                size: iconSize * 0.85,
+                              )),
+                  ),
                 ),
-              ),
-            ),
-          ],
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 28),
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.text,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
