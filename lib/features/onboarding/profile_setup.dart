@@ -86,11 +86,7 @@ class _ProfileSetupState extends State<ProfileSetup> {
 
   Future<void> _completeProfile() async {
     final formValid = _formKey.currentState?.validate() ?? false;
-    final genderMissing = _selectedGender == null;
-    if (genderMissing != _showGenderError) {
-      setState(() => _showGenderError = genderMissing);
-    }
-    if (!formValid || genderMissing) {
+    if (!formValid) {
       return;
     }
     final name = _nameController.text.trim();
@@ -101,7 +97,8 @@ class _ProfileSetupState extends State<ProfileSetup> {
       'Female' => 'FEMALE',
       'Male' => 'MALE',
       'Prefer not to say' => 'PREFER_NOT_TO_SAY',
-      _ => 'OTHER',
+      'Other' => 'OTHER',
+      _ => '',
     };
 
     setState(() => _isSaving = true);
@@ -221,14 +218,11 @@ class _ProfileSetupState extends State<ProfileSetup> {
                                 ),
                               ),
                               const SizedBox(height: 16),
-                              _buildLabel('Date of Birth *', ''),
+                              _buildLabel('Date of Birth (Optional)', ''),
                               TextFormField(
                                 controller: _dobController,
                                 readOnly: true,
                                 onTap: _selectDate,
-                                validator: (val) => (val == null || val.trim().isEmpty)
-                                    ? 'Please select your date of birth'
-                                    : null,
                                 decoration: pharmaInputDecoration(
                                   label: 'Date of birth',
                                   hint: 'DD / MM / YYYY',
@@ -256,7 +250,7 @@ class _ProfileSetupState extends State<ProfileSetup> {
                               ),
                               const SizedBox(height: 16),
                               const Text(
-                                'Gender *',
+                                'Gender (Optional)',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13.5,

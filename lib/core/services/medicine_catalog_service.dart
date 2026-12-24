@@ -96,7 +96,8 @@ class MedicineCatalogService {
     for (final med in medicines) {
       final rawCat = (med.category ?? '').trim();
       if (rawCat.isEmpty) continue;
-      grouped.putIfAbsent(rawCat, () => <Medicine>[]).add(med);
+      final normalized = _canonicalCategory(rawCat);
+      grouped.putIfAbsent(normalized, () => <Medicine>[]).add(med);
     }
 
     final categories = <DynamicMedicineCategory>[];
@@ -259,5 +260,28 @@ class MedicineCatalogService {
       pastelBg: const Color(0xFFE4F7FA),
       kind: CategoryVisualKind.general,
     );
+  }
+
+  /// Normalizes overlapping backend category names (Appendix A) into a single
+  /// canonical label so Search & Filter grids never show duplicate buckets.
+  static String _canonicalCategory(String raw) {
+    final lower = raw.trim().toLowerCase();
+    if (lower == 'gastro' ||
+        lower == 'gastrointestinal' ||
+        lower == 'gastro & acid reflux' ||
+        lower == 'acid reflux') {
+      return 'Gastro & Acid Reflux';
+    }
+    if (lower == 'allergy' ||
+        lower == 'allergy & respiratory' ||
+        lower == 'respiratory') {
+      return 'Allergy & Respiratory';
+    }
+    if (lower == 'cardiac' ||
+        lower == 'cardiovascular' ||
+        lower == 'cardiac & blood pressure') {
+      return 'Cardiac & Blood Pressure';
+    }
+    return raw.trim();
   }
 }

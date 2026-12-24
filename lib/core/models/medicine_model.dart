@@ -163,6 +163,7 @@ class Medicine {
   factory Medicine.fromJson(Map<String, dynamic> json) {
     final mrpPaiseVal = (json['mrpPaise'] as num?)?.toInt() ?? 0;
     final sellingPaiseVal = (json['sellingPricePaise'] as num?)?.toInt() ??
+        (json['platformPricePaise'] as num?)?.toInt() ??
         (json['pricePaise'] as num?)?.toInt() ??
         mrpPaiseVal;
     final priceRupees = (sellingPaiseVal > 0)

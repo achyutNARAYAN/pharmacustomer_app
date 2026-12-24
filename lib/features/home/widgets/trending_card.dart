@@ -153,7 +153,7 @@ class TrendingCard extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: const Color(0xFFF3F8FA),
+              color: Colors.white,
               borderRadius: BorderRadius.circular(12),
             ),
             child: MedicineImage(
@@ -161,10 +161,11 @@ class TrendingCard extends StatelessWidget {
               name: title,
               imageUrl: imageUrl,
               fit: BoxFit.contain,
+              cleanWhiteBackground: true,
               fallbackIcon: Icons.medication,
               fallbackIconSize: 38,
               fallbackIconColor: Colors.grey.shade400,
-              fallbackBackgroundColor: const Color(0xFFF3F8FA),
+              fallbackBackgroundColor: Colors.white,
             ),
           ),
           const SizedBox(height: 9),

@@ -752,7 +752,7 @@ class _SearchState extends State<Search> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: AppTheme.primaryDark,
                                 ),
@@ -794,7 +794,7 @@ class _SearchState extends State<Search> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: AppTheme.textSecondary,
                         ),
                       ),
@@ -915,7 +915,7 @@ class _SearchState extends State<Search> {
                     child: const Text(
                       'Quick & Easy',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF15803D),
                       ),
@@ -938,7 +938,7 @@ class _SearchState extends State<Search> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: AppTheme.textSecondary,
                     ),
                   ),
@@ -1032,7 +1032,7 @@ class _SearchState extends State<Search> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppTheme.mutedText,
                           height: 1.2,
                         ),

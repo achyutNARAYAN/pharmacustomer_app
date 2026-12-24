@@ -20,6 +20,7 @@ class MedicineImage extends StatelessWidget {
   final double fallbackIconSize;
   final Color fallbackIconColor;
   final Color? fallbackBackgroundColor;
+  final bool cleanWhiteBackground;
 
   const MedicineImage({
     super.key,
@@ -34,6 +35,7 @@ class MedicineImage extends StatelessWidget {
     this.fallbackIconSize = 36,
     this.fallbackIconColor = AppTheme.primary,
     this.fallbackBackgroundColor,
+    this.cleanWhiteBackground = false,
   });
 
   double? get _finiteWidth => (width != null && width!.isFinite) ? width : null;
@@ -86,13 +88,28 @@ class MedicineImage extends StatelessWidget {
       return _fallback();
     }
 
+    Widget wrapWhite(Widget child) {
+      if (!cleanWhiteBackground) return child;
+      return ColorFiltered(
+        colorFilter: const ColorFilter.matrix(<double>[
+          1.10, 0, 0, 0, -12,
+          0, 1.10, 0, 0, -12,
+          0, 0, 1.10, 0, -12,
+          0, 0, 0, 1, 0,
+        ]),
+        child: child,
+      );
+    }
+
     if (resolved.startsWith('assets/')) {
-      return Image.asset(
-        resolved,
-        width: _finiteWidth,
-        height: _finiteHeight,
-        fit: fit,
-        errorBuilder: (_, _, _) => _fallback(),
+      return wrapWhite(
+        Image.asset(
+          resolved,
+          width: _finiteWidth,
+          height: _finiteHeight,
+          fit: fit,
+          errorBuilder: (_, _, _) => _fallback(),
+        ),
       );
     }
 
@@ -101,15 +118,17 @@ class MedicineImage extends StatelessWidget {
         ? (_finiteWidth! * dpr).round().clamp(1, 2048)
         : (MediaQuery.sizeOf(context).width * dpr).round().clamp(1, 2048);
 
-    return CachedNetworkImage(
-      imageUrl: resolved,
-      width: _finiteWidth,
-      height: _finiteHeight,
-      fit: fit,
-      memCacheWidth: memCacheWidth,
-      fadeInDuration: const Duration(milliseconds: 150),
-      placeholder: (_, _) => _shimmer(),
-      errorWidget: (_, _, _) => _fallback(),
+    return wrapWhite(
+      CachedNetworkImage(
+        imageUrl: resolved,
+        width: _finiteWidth,
+        height: _finiteHeight,
+        fit: fit,
+        memCacheWidth: memCacheWidth,
+        fadeInDuration: const Duration(milliseconds: 150),
+        placeholder: (_, _) => _shimmer(),
+        errorWidget: (_, _, _) => _fallback(),
+      ),
     );
   }
 }

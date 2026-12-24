@@ -680,7 +680,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                           date.split(' ').take(2).join(' ').toUpperCase(),
                           maxLines: 1,
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.primaryDark,
                           ),
@@ -737,7 +737,7 @@ class _PrescriptionVaultState extends State<PrescriptionVault> {
                                 Text(
                                   status.toUpperCase(),
                                   style: TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                     color: isApproved
                                         ? const Color(0xFF15803D)

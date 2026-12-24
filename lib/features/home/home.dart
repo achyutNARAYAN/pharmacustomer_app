@@ -513,7 +513,7 @@ class _HomeState extends State<Home> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.primaryDark,
                             ),
@@ -766,7 +766,7 @@ class _HomeState extends State<Home> {
               Text(
                 'Most Ordered',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFFC2410C),
                 ),

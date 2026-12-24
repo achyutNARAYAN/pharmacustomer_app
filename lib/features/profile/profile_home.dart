@@ -285,7 +285,7 @@ class _ProfileHomeState extends State<ProfileHome> {
                 trailing: const Text(
                   'Soon',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.primaryDark,
                   ),
@@ -1179,7 +1179,7 @@ class _HeroCard extends StatelessWidget {
                                     Text(
                                       'Verified',
                                       style: TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
                                       ),
@@ -1217,7 +1217,7 @@ class _HeroCard extends StatelessWidget {
                                   Text(
                                     'Edit Profile',
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: Colors.white,
                                     ),
@@ -1391,7 +1391,7 @@ class _StatItem extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: Colors.white.withValues(alpha: 0.8),
             ),
@@ -1471,7 +1471,7 @@ class _FamilyPill extends StatelessWidget {
                   child: Text(
                     tag!,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: isSelf ? Colors.white : AppTheme.primaryDark,
                     ),
@@ -1589,7 +1589,7 @@ class _QuickAction extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: b.fg,
                             ),
@@ -1709,7 +1709,7 @@ class _QuickServicesRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 12,
                         height: 1.15,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.text,
@@ -1852,7 +1852,7 @@ class _SettingsRow extends StatelessWidget {
                   Text(
                     data.subtitle,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: AppTheme.mutedText,
                       fontWeight: FontWeight.w500,
                     ),
