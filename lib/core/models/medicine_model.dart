@@ -114,6 +114,34 @@ class Medicine {
     return m > s && s > 0;
   }
 
+  /// Rounded percentage discount off MRP when strictly greater than selling price.
+  int? get discountPercent {
+    final s = effectivePricePaise;
+    final mParsed = double.tryParse(mrp.replaceAll('₹', '').replaceAll(',', '').trim());
+    final m = (mParsed != null && mParsed > 0)
+        ? (mParsed * 100).round()
+        : (mrpPaise ?? 0);
+    if (m <= s || s <= 0) return null;
+    final pct = (((m - s) / m) * 100).round();
+    return pct >= 1 ? pct : null;
+  }
+
+  /// Compact rupee display omitting `.00` for whole-rupee prices (e.g. `₹18`).
+  static String formatCompactRupees(String raw) {
+    final cleaned = raw.replaceAll('₹', '').replaceAll(',', '').trim();
+    final parsed = double.tryParse(cleaned);
+    if (parsed == null) {
+      return raw.startsWith('₹') ? raw : '₹$raw';
+    }
+    if ((parsed - parsed.roundToDouble()).abs() < 0.005) {
+      return '₹${parsed.round()}';
+    }
+    return '₹${parsed.toStringAsFixed(2)}';
+  }
+
+  String get formattedPriceCompact => formatCompactRupees(price);
+  String get formattedMrpCompact => formatCompactRupees(mrp);
+
   bool get isInjectable =>
       isInjectableDosageForm(dosageForm) || isInjectableDosageForm(name);
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../constants/app_assets.dart';
 import '../models/medicine_model.dart';
 import '../storage/medicines_cache.dart';
 import '../theme.dart';
@@ -14,6 +15,8 @@ class DynamicMedicineCategory {
   final int medicineCount;
   final IconData icon;
   final Color iconColor;
+  final Color pastelBgColor;
+  final CategoryVisualKind visualKind;
 
   const DynamicMedicineCategory({
     required this.label,
@@ -22,6 +25,8 @@ class DynamicMedicineCategory {
     required this.medicineCount,
     required this.icon,
     this.iconColor = AppTheme.primaryDark,
+    this.pastelBgColor = const Color(0xFFE4F7FA),
+    this.visualKind = CategoryVisualKind.general,
   });
 }
 
@@ -113,7 +118,7 @@ class MedicineCatalogService {
           ? previewNames.join(', ')
           : '${meds.length} ${meds.length == 1 ? 'medicine' : 'medicines'}';
 
-      final visual = _iconForCategory(categoryName);
+      final visual = _visualForCategory(categoryName);
       categories.add(
         DynamicMedicineCategory(
           label: categoryName,
@@ -122,6 +127,8 @@ class MedicineCatalogService {
           medicineCount: meds.length,
           icon: visual.icon,
           iconColor: visual.color,
+          pastelBgColor: visual.pastelBg,
+          visualKind: visual.kind,
         ),
       );
     });
@@ -138,6 +145,8 @@ class MedicineCatalogService {
           medicineCount: medicines.length,
           icon: Icons.grid_view_rounded,
           iconColor: AppTheme.primary,
+          pastelBgColor: const Color(0xFFE6F4FB),
+          visualKind: CategoryVisualKind.allMedicines,
         ),
       );
     }
@@ -145,45 +154,110 @@ class MedicineCatalogService {
     return categories;
   }
 
-  static ({IconData icon, Color color}) _iconForCategory(String category) {
+  static ({
+    IconData icon,
+    Color color,
+    Color pastelBg,
+    CategoryVisualKind kind,
+  }) _visualForCategory(String category) {
     final lower = category.toLowerCase();
     if (lower.contains('pain') || lower.contains('fever')) {
-      return (icon: Icons.healing_rounded, color: Colors.red);
+      return (
+        icon: Icons.healing_rounded,
+        color: Colors.red,
+        pastelBg: const Color(0xFFFEECEB),
+        kind: CategoryVisualKind.painFever,
+      );
     }
     if (lower.contains('allergy') || lower.contains('respirat')) {
-      return (icon: Icons.air_rounded, color: Colors.teal);
+      return (
+        icon: Icons.air_rounded,
+        color: Colors.teal,
+        pastelBg: const Color(0xFFE4F6FA),
+        kind: CategoryVisualKind.allergyRespiratory,
+      );
     }
     if (lower.contains('gastro') ||
         lower.contains('acid') ||
         lower.contains('digest')) {
-      return (icon: Icons.medication_rounded, color: Colors.cyan);
+      return (
+        icon: Icons.medication_rounded,
+        color: Colors.redAccent,
+        pastelBg: const Color(0xFFFCEEEF),
+        kind: CategoryVisualKind.gastro,
+      );
     }
     if (lower.contains('antibiotic')) {
-      return (icon: Icons.medication_liquid_rounded, color: Colors.teal);
+      return (
+        icon: Icons.medication_liquid_rounded,
+        color: AppTheme.primary,
+        pastelBg: const Color(0xFFE0F7FA),
+        kind: CategoryVisualKind.antibiotics,
+      );
     }
     if (lower.contains('cardiac') ||
         lower.contains('heart') ||
         lower.contains('blood pressure')) {
-      return (icon: Icons.favorite_rounded, color: Colors.redAccent);
+      return (
+        icon: Icons.favorite_rounded,
+        color: Colors.redAccent,
+        pastelBg: const Color(0xFFFEEBED),
+        kind: CategoryVisualKind.cardiac,
+      );
     }
     if (lower.contains('diabet')) {
-      return (icon: Icons.bloodtype_rounded, color: Colors.deepOrange);
+      return (
+        icon: Icons.bloodtype_rounded,
+        color: Colors.deepOrange,
+        pastelBg: const Color(0xFFFFF0EB),
+        kind: CategoryVisualKind.diabetes,
+      );
     }
     if (lower.contains('skin') || lower.contains('derma')) {
-      return (icon: Icons.spa_rounded, color: Colors.pink);
+      return (
+        icon: Icons.spa_rounded,
+        color: Colors.pink,
+        pastelBg: const Color(0xFFFDF0F6),
+        kind: CategoryVisualKind.derma,
+      );
     }
     if (lower.contains('vitamin') || lower.contains('supplement')) {
-      return (icon: Icons.wb_sunny_rounded, color: Colors.amber);
+      return (
+        icon: Icons.wb_sunny_rounded,
+        color: Colors.amber,
+        pastelBg: const Color(0xFFF2EEFE),
+        kind: CategoryVisualKind.vitamins,
+      );
     }
     if (lower.contains('antiseptic') || lower.contains('wound')) {
-      return (icon: Icons.medical_services_rounded, color: Colors.indigo);
+      return (
+        icon: Icons.medical_services_rounded,
+        color: Colors.indigo,
+        pastelBg: const Color(0xFFEEF2FF),
+        kind: CategoryVisualKind.allMedicines,
+      );
     }
     if (lower.contains('cholesterol')) {
-      return (icon: Icons.monitor_heart_rounded, color: Colors.deepPurple);
+      return (
+        icon: Icons.monitor_heart_rounded,
+        color: Colors.deepPurple,
+        pastelBg: const Color(0xFFF3EEFE),
+        kind: CategoryVisualKind.cardiac,
+      );
     }
     if (lower.contains('mental') || lower.contains('neuro')) {
-      return (icon: Icons.psychology_rounded, color: Colors.blueGrey);
+      return (
+        icon: Icons.psychology_rounded,
+        color: Colors.blueGrey,
+        pastelBg: const Color(0xFFF1F5F9),
+        kind: CategoryVisualKind.mentalNeuro,
+      );
     }
-    return (icon: Icons.local_pharmacy_outlined, color: AppTheme.primaryDark);
+    return (
+      icon: Icons.local_pharmacy_outlined,
+      color: AppTheme.primaryDark,
+      pastelBg: const Color(0xFFE4F7FA),
+      kind: CategoryVisualKind.general,
+    );
   }
 }

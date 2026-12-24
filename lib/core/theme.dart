@@ -11,10 +11,38 @@ class AppTheme {
 
   // ── Surface & Background ────────────────────────────────────────────────────
   static const Color surfaceLowest = Color(0xFFFFFFFF);
-  static const Color background = Color(0xFFF0FBFF);
+  static const Color background = Color(0xFFF5FBFC);
   static const Color surfaceLow = Color(0xFFE0F8FF);
+  static const Color headerWash = Color(0xFFD9F3F7);
   static const Color surfaceContainerDim = Color(0xFFC2DFE8);
-  static const Color outlineBorder = Color(0xFFD1E5EC);
+  static const Color outlineBorder = Color(0xFFD8E9EF);
+
+  // ── Redesign Tokens ─────────────────────────────────────────────────────────
+  static const Color coralCta = Color(0xFFFF6B4A);
+  static const Color heroTealStart = Color(0xFF0B7E8A);
+  static const Color heroTealEnd = Color(0xFF054E57);
+  static const Color mintCardTint = Color(0xFFE6F7FA);
+
+  static List<BoxShadow> get softCardShadow => [
+        BoxShadow(
+          color: const Color(0xFF087F8C).withValues(alpha: 0.06),
+          blurRadius: 16,
+          offset: const Offset(0, 6),
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.025),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
+      ];
+
+  static List<BoxShadow> get pillShadow => [
+        BoxShadow(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ];
 
   // ── Status — Success ─────────────────────────────────────────────────────────
   static const Color successText = Color(0xFF16A34A);

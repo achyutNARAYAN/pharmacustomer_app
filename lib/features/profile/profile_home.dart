@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../profile/providers/profile_notifier.dart';
+import '../../core/constants/app_assets.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
+import '../../core/widgets/coming_soon_sheet.dart';
 import '../../core/widgets/customer_support_sheet.dart';
+import '../../core/widgets/pharma_illustrations.dart';
+import '../../core/widgets/priority_trust_banner.dart';
 import '../auth/login.dart';
 import '../auth/providers/auth_provider.dart';
+import '../cart/coupon_offers.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../orders/order_history.dart';
 import '../orders/providers/orders_provider.dart';
 import '../prescriptions/prescription_vault.dart';
@@ -27,12 +35,14 @@ class ProfileHome extends StatefulWidget {
     required this.email,
     required this.address,
     required this.onEdit,
+    this.onSwitchTab,
   });
   final String name;
   final String phoneNumber;
   final String email;
   final String address;
   final VoidCallback onEdit;
+  final ValueChanged<int>? onSwitchTab;
 
   @override
   State<ProfileHome> createState() => _ProfileHomeState();
@@ -165,6 +175,164 @@ class _ProfileHomeState extends State<ProfileHome> {
         .join(' ');
   }
 
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  String _formatPhone(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'Add phone number';
+    return trimmed.startsWith('+') ? trimmed : '+91 $trimmed';
+  }
+
+  void _openOrders(BuildContext context) {
+    if (widget.onSwitchTab != null) {
+      widget.onSwitchTab!(2);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const OrderHistory()),
+    ).then((_) => _refreshBackendData(silent: true));
+  }
+
+  void _openPrescriptions(BuildContext context, String displayName) {
+    if (widget.onSwitchTab != null) {
+      widget.onSwitchTab!(3);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PrescriptionVault(patientName: displayName),
+      ),
+    ).then((_) => _refreshBackendData(silent: true));
+  }
+
+  void _openOffersSheet(BuildContext context) {
+    CartNotifier? cart;
+    try {
+      cart = context.read<CartNotifier>();
+    } catch (_) {}
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => CouponOffers(
+        applied: (cart?.couponCode ?? '').isNotEmpty,
+        onApply: (_) {},
+      ),
+    );
+  }
+
+  void _openSettingsSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.outlineBorder,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Settings & Account',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.text,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.edit_outlined, color: AppTheme.primary),
+                title: const Text('Edit profile details'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onEdit();
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.notifications_none_rounded,
+                  color: AppTheme.primary,
+                ),
+                title: const Text('Notification preferences'),
+                trailing: const Text(
+                  'Soon',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryDark,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showComingSoonSheet(
+                    context,
+                    title: 'Notification Preferences',
+                    description:
+                        'Custom controls for order updates, refill reminders, and promotional alerts are coming soon.',
+                    icon: Icons.notifications_active_outlined,
+                  );
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.support_agent_rounded, color: AppTheme.primary),
+                title: const Text('Help & Customer Support'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showCustomerSupportSheet(context);
+                },
+              ),
+              const Divider(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.logout_rounded, color: AppTheme.error),
+                title: const Text(
+                  'Log out',
+                  style: TextStyle(
+                    color: AppTheme.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _confirmLogout(context);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     CustomerAddressProvider? addressProvider;
@@ -202,21 +370,17 @@ class _ProfileHomeState extends State<ProfileHome> {
     final ordersBadges = <_QuickActionBadge>[
       _QuickActionBadge(
         label: '$deliveredCount Delivered',
-        bg: deliveredCount > 0 ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+        bg: deliveredCount > 0 ? const Color(0xFFE9F8EF) : const Color(0xFFF3F6F9),
         fg: deliveredCount > 0 ? const Color(0xFF15803D) : const Color(0xFF64748B),
+        trailingIcon: Icons.shopping_bag_outlined,
       ),
       _QuickActionBadge(
         label: '$cancelledCount Cancelled',
-        bg: cancelledCount > 0 ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
-        fg: cancelledCount > 0 ? const Color(0xFFB91C1C) : const Color(0xFF64748B),
+        bg: cancelledCount > 0 ? const Color(0xFFFEEEEF) : const Color(0xFFF3F6F9),
+        fg: cancelledCount > 0 ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+        trailingIcon: Icons.cancel_outlined,
       ),
     ];
-    final ordersIconBg = deliveredCount > 0
-        ? const Color(0xFFDCFCE7)
-        : (cancelledCount > 0 ? const Color(0xFFFEE2E2) : const Color(0xFFCCFBF1));
-    final ordersIconFg = deliveredCount > 0
-        ? const Color(0xFF15803D)
-        : (cancelledCount > 0 ? const Color(0xFFB91C1C) : const Color(0xFF0F766E));
 
     // ── Live Prescription Metrics ───────────────────────────────────────────
     final approvedRxCount = prescriptions
@@ -234,26 +398,23 @@ class _ProfileHomeState extends State<ProfileHome> {
     final rxBadges = <_QuickActionBadge>[
       _QuickActionBadge(
         label: '$approvedRxCount Approved',
-        bg: approvedRxCount > 0 ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+        bg: approvedRxCount > 0 ? const Color(0xFFE9F8EF) : const Color(0xFFF3F6F9),
         fg: approvedRxCount > 0 ? const Color(0xFF15803D) : const Color(0xFF64748B),
+        trailingIcon: Icons.check_circle_outline_rounded,
       ),
       _QuickActionBadge(
         label: '$pendingRxCount Approval Pending',
-        bg: pendingRxCount > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+        bg: pendingRxCount > 0 ? const Color(0xFFFEF6E6) : const Color(0xFFF3F6F9),
         fg: pendingRxCount > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B),
+        trailingIcon: Icons.access_time_rounded,
       ),
       _QuickActionBadge(
         label: '$expiredRxCount Expired',
-        bg: expiredRxCount > 0 ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
-        fg: expiredRxCount > 0 ? const Color(0xFFB91C1C) : const Color(0xFF64748B),
+        bg: expiredRxCount > 0 ? const Color(0xFFFEEEEF) : const Color(0xFFF3F6F9),
+        fg: expiredRxCount > 0 ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+        trailingIcon: Icons.calendar_today_outlined,
       ),
     ];
-    final rxIconBg = approvedRxCount > 0
-        ? const Color(0xFFDCFCE7)
-        : (pendingRxCount > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9));
-    final rxIconFg = approvedRxCount > 0
-        ? const Color(0xFF15803D)
-        : (pendingRxCount > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B));
 
     // ── Live Family Members ─────────────────────────────────────────────────
     final providerProfiles =
@@ -268,6 +429,8 @@ class _ProfileHomeState extends State<ProfileHome> {
     final displayName = _formatDisplayName(
       liveProfileName.isNotEmpty ? liveProfileName : widget.name,
     );
+    final initialLetter =
+        displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
 
     final selfProfile = providerProfiles.cast<PatientProfile?>().firstWhere(
           (p) => p?.isSelf == true,
@@ -290,235 +453,388 @@ class _ProfileHomeState extends State<ProfileHome> {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'PharmaCustomer',
-          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: -0.3),
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => _refreshBackendData(),
-        color: AppTheme.primary,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-          // ── 1. Gradient Hero Card ─────────────────────────────────────────
-          _HeroCard(
-            displayName: displayName,
-            phoneNumber: widget.phoneNumber,
-            resolvedAddress: resolvedAddress,
-            totalOrders: totalOrdersCount,
-            activeRx: approvedRxCount,
-            membersCount: totalMembersCount,
-            onEdit: widget.onEdit,
-            onChangeAddress: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => CustomerAddressManagementScreen(
-                  userName: displayName,
-                  userPhone: widget.phoneNumber,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
+      body: Stack(
+        children: [
+          const AtmosphericHeaderBackdrop(height: 220),
+          SafeArea(
+            bottom: false,
+            child: RefreshIndicator(
+              onRefresh: () => _refreshBackendData(),
+              color: AppTheme.primary,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+                children: [
+                  // ── 0. Greeting & Header Actions ───────────────────────────
+                  Row(
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppTheme.heroTealStart,
+                                  AppTheme.heroTealEnd,
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Text(
+                                initialLetter,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              width: 19,
+                              height: 19,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppTheme.outlineBorder,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.verified_user_rounded,
+                                size: 12,
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$_greeting,',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.mutedText,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              '$displayName 👋',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.text,
+                                letterSpacing: -0.3,
+                                height: 1.15,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              _formatPhone(widget.phoneNumber),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      CircleActionButton(
+                        icon: Icons.notifications_none_rounded,
+                        tooltip: 'Notifications',
+                        showDot: true,
+                        onTap: () => showComingSoonSheet(
+                          context,
+                          title: 'Notifications Center',
+                          description:
+                              'Delivery updates, prescription review alerts, and refill reminders will appear here soon.',
+                          icon: Icons.notifications_active_outlined,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CircleActionButton(
+                        icon: Icons.settings_outlined,
+                        tooltip: 'Settings',
+                        onTap: () => _openSettingsSheet(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
 
-          // ── 2. Managing Care For ──────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'MANAGING CARE FOR',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.mutedText,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              Semantics(
-                button: true,
-                label: 'Add family member',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => _openPatientSheet(context, existingMembers: familyMembers),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      child: Center(
-                        child: Text(
-                          '+ Add Member',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primary,
+                  // ── 1. Dark Teal Gradient Hero Card ────────────────────────
+                  _HeroCard(
+                    displayName: displayName,
+                    resolvedAddress: resolvedAddress,
+                    totalOrders: totalOrdersCount,
+                    activeRx: approvedRxCount,
+                    membersCount: totalMembersCount,
+                    onEdit: widget.onEdit,
+                    onTapOrders: () => _openOrders(context),
+                    onTapRx: () => _openPrescriptions(context, displayName),
+                    onTapMembers: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            SavedPatientProfilesScreen(userName: displayName),
+                      ),
+                    ).then((_) => _refreshBackendData(silent: true)),
+                    onChangeAddress: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => CustomerAddressManagementScreen(
+                          userName: displayName,
+                          userPhone: widget.phoneNumber,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // ── 2. Managing Care For ───────────────────────────────────
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Managing care for',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.text,
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _openPatientSheet(
+                          context,
+                          existingMembers: familyMembers,
+                        ),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            '+ Add Member',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.primary,
+                            ),
                           ),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _FamilyPill(
+                          label: displayName,
+                          tag: 'Self',
+                          isSelf: true,
+                          onTap: () => _openPatientSheet(
+                            context,
+                            current: selfProfile,
+                            existingMembers: familyMembers,
+                          ),
+                        ),
+                        if (familyMembers.isNotEmpty) const SizedBox(width: 8),
+                        ...familyMembers.map((m) {
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: _FamilyPill(
+                              label: m.name,
+                              tag: m.relationName,
+                              isSelf: false,
+                              onTap: () => _openPatientSheet(
+                                context,
+                                current: m,
+                                existingMembers: familyMembers,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                _FamilyPill(
-                  label: displayName,
-                  tag: 'Self',
-                  icon: Icons.person_rounded,
-                  isSelected: true,
-                  onTap: () => _openPatientSheet(
-                    context,
-                    current: selfProfile,
-                    existingMembers: familyMembers,
-                  ),
-                ),
-                if (familyMembers.isNotEmpty) const SizedBox(width: 8),
-                ...familyMembers.map((m) {
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _FamilyPill(
-                      label: m.name,
-                      tag: m.relationName,
-                      icon: Icons.people_rounded,
-                      isSelected: false,
-                      onTap: () => _openPatientSheet(
-                        context,
-                        current: m,
-                        existingMembers: familyMembers,
-                      ),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
-          // ── 3. Quick Actions Grid ─────────────────────────────────────────
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _QuickAction(
-                    title: 'My Orders',
-                    badges: ordersBadges,
-                    icon: Icons.local_shipping_outlined,
-                    iconBg: ordersIconBg,
-                    iconColor: ordersIconFg,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(builder: (_) => const OrderHistory()),
-                    ).then((_) => _refreshBackendData(silent: true)),
+                  // ── 3. My Orders & Prescriptions 2-Col Cards ───────────────
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _QuickAction(
+                            title: 'My Orders',
+                            leadingWidget:
+                                const MiniScooterIllustration(size: 36),
+                            badges: ordersBadges,
+                            onTap: () => _openOrders(context),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _QuickAction(
+                            title: 'Prescriptions',
+                            leadingWidget: SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: Image.asset(
+                                AppAssets.rxClipboard,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) => const Icon(
+                                  Icons.receipt_long_rounded,
+                                  color: AppTheme.primary,
+                                  size: 28,
+                                ),
+                              ),
+                            ),
+                            badges: rxBadges,
+                            onTap: () => _openPrescriptions(context, displayName),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _QuickAction(
-                    title: 'Prescriptions',
-                    badges: rxBadges,
-                    icon: Icons.receipt_long_outlined,
-                    iconBg: rxIconBg,
-                    iconColor: rxIconFg,
-                    onTap: () => Navigator.push(
+                  const SizedBox(height: 16),
+
+                  // ── 4. Your health, our priority Banner ────────────────────
+                  PriorityTrustBanner(
+                    title: 'Your health, our priority',
+                    subtitle:
+                        'We ensure your medicines are safe, authentic & on time.',
+                    actionLabel: 'Explore Services',
+                    assetPath: AppAssets.bottleShieldHero,
+                    onActionTap: () {
+                      if (widget.onSwitchTab != null) {
+                        widget.onSwitchTab!(1);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ── 5. 5 Quick-Action Tiles Strip ──────────────────────────
+                  _QuickServicesRow(
+                    onHealthRecords: () => showComingSoonSheet(
                       context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => PrescriptionVault(
-                          patientName: displayName,
+                      title: 'Health Records',
+                      description:
+                          'Store lab reports, medical summaries, and doctor notes safely in one place — coming soon.',
+                      icon: Icons.medical_information_outlined,
+                    ),
+                    onReminders: () => showComingSoonSheet(
+                      context,
+                      title: 'Medicine Reminders',
+                      description:
+                          'Automated dosage schedules and prescription refill alerts are coming soon.',
+                      icon: Icons.alarm_outlined,
+                    ),
+                    onOffers: () => _openOffersSheet(context),
+                    onWallet: () => showComingSoonSheet(
+                      context,
+                      title: 'PharmaWallet',
+                      description:
+                          'Instant refunds, cashback rewards, and 1-tap wallet checkout are coming soon.',
+                      icon: Icons.account_balance_wallet_outlined,
+                    ),
+                    onSupport: () => showCustomerSupportSheet(context),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // ── 6. Account & Preferences ───────────────────────────────
+                  const Text(
+                    'ACCOUNT & PREFERENCES',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.mutedText,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _SettingsGroup(
+                    rows: [
+                      _SettingsRowData(
+                        icon: Icons.people_outline_rounded,
+                        iconBg: const Color(0xFFE5F6F9),
+                        iconColor: AppTheme.primaryDark,
+                        title: 'Saved patient profiles',
+                        subtitle: savedProfilesSubtitle,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => SavedPatientProfilesScreen(
+                              userName: displayName,
+                            ),
+                          ),
+                        ).then((_) => _refreshBackendData(silent: true)),
+                      ),
+                      _SettingsRowData(
+                        icon: Icons.location_on_outlined,
+                        iconBg: const Color(0xFFE5F6F9),
+                        iconColor: AppTheme.primaryDark,
+                        title: 'Address management',
+                        subtitle: 'View and manage your saved addresses',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => CustomerAddressManagementScreen(
+                              userName: displayName,
+                              userPhone: widget.phoneNumber,
+                            ),
+                          ),
                         ),
                       ),
-                    ).then((_) => _refreshBackendData(silent: true)),
+                      _SettingsRowData(
+                        icon: Icons.credit_card_rounded,
+                        iconBg: const Color(0xFFE5F6F9),
+                        iconColor: AppTheme.primaryDark,
+                        title: 'Payment methods',
+                        subtitle: 'UPI, Cards & Wallets',
+                        onTap: () => showComingSoonSheet(
+                          context,
+                          title: 'Saved Payment Methods',
+                          description:
+                              'Manage saved UPI IDs and cards for faster checkout — coming soon. You can still pick any UPI app at checkout!',
+                          icon: Icons.credit_card_rounded,
+                        ),
+                      ),
+                      _SettingsRowData(
+                        icon: Icons.logout_rounded,
+                        iconBg: AppTheme.errorBg,
+                        iconColor: AppTheme.error,
+                        title: 'Log out',
+                        titleColor: AppTheme.error,
+                        subtitle: 'Sign out of your account',
+                        onTap: () => _confirmLogout(context),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-
-          // ── 4. Account & Preferences ──────────────────────────────────────
-          const Text(
-            'ACCOUNT & PREFERENCES',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.mutedText,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Card Group 1
-          _SettingsGroup(
-            rows: [
-              _SettingsRowData(
-                icon: Icons.people_outline,
-                iconBg: AppTheme.primaryContainer,
-                iconColor: AppTheme.primary,
-                title: 'Saved patient profiles',
-                subtitle: savedProfilesSubtitle,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => SavedPatientProfilesScreen(
-                      userName: displayName,
-                    ),
-                  ),
-                ).then((_) => _refreshBackendData(silent: true)),
-              ),
-              _SettingsRowData(
-                icon: Icons.location_on_outlined,
-                iconBg: AppTheme.primaryContainer,
-                iconColor: AppTheme.primary,
-                title: 'Address management',
-                subtitle: 'Manage HOME, WORK, OTHER delivery addresses',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => CustomerAddressManagementScreen(
-                      userName: displayName,
-                      userPhone: widget.phoneNumber,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Card Group 2
-          _SettingsGroup(
-            rows: [
-              _SettingsRowData(
-                icon: Icons.support_agent_rounded,
-                iconBg: AppTheme.infoBg,
-                iconColor: AppTheme.infoText,
-                title: 'Customer Support',
-                subtitle: 'Instant WhatsApp chat, toll-free call & FAQs',
-                onTap: () => showCustomerSupportSheet(context),
-              ),
-              _SettingsRowData(
-                icon: Icons.logout_rounded,
-                iconBg: AppTheme.errorBg,
-                iconColor: AppTheme.error,
-                title: 'Log out',
-                titleColor: AppTheme.error,
-                subtitle: 'Sign out of your account',
-                onTap: () => _confirmLogout(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
         ],
-        ),
       ),
     );
   }
@@ -722,37 +1038,42 @@ class _ProfileHomeState extends State<ProfileHome> {
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
     required this.displayName,
-    required this.phoneNumber,
     required this.resolvedAddress,
     required this.totalOrders,
     required this.activeRx,
     required this.membersCount,
     required this.onEdit,
+    required this.onTapOrders,
+    required this.onTapRx,
+    required this.onTapMembers,
     required this.onChangeAddress,
   });
 
   final String displayName;
-  final String phoneNumber;
   final String resolvedAddress;
   final int totalOrders;
   final int activeRx;
   final int membersCount;
   final VoidCallback onEdit;
+  final VoidCallback onTapOrders;
+  final VoidCallback onTapRx;
+  final VoidCallback onTapMembers;
   final VoidCallback onChangeAddress;
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF087F8C), Color(0xFF087F8C)],
+          colors: [AppTheme.heroTealStart, AppTheme.heroTealEnd],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.primary.withValues(alpha: 0.30),
+            color: AppTheme.primaryDark.withValues(alpha: 0.28),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -760,21 +1081,24 @@ class _HeroCard extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          // Decorative circles
           Positioned(
-            top: -28, right: -28,
+            top: -30,
+            right: -24,
             child: Container(
-              width: 120, height: 120,
+              width: 130,
+              height: 130,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.07),
+                color: Colors.white.withValues(alpha: 0.06),
               ),
             ),
           ),
           Positioned(
-            bottom: -40, left: 20,
+            bottom: -44,
+            left: 16,
             child: Container(
-              width: 100, height: 100,
+              width: 110,
+              height: 110,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(alpha: 0.05),
@@ -782,180 +1106,237 @@ class _HeroCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
             child: Column(
               children: [
-                // ── Info row ──
+                // ── Top identity + 3D graphic row ──
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.health_and_safety_rounded,
+                        size: 28,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Flexible(
-                                child: Text(
-                                  displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                    letterSpacing: -0.3,
-                                  ),
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 11,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Verified',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            phoneNumber.isEmpty
-                                ? 'Add phone number'
-                                : phoneNumber.startsWith('+')
-                                ? phoneNumber
-                                : '+91 $phoneNumber',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.75),
+                          const SizedBox(height: 8),
+                          InkWell(
+                            onTap: onEdit,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 13,
+                                    color: Colors.white,
+                                  ),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Edit Profile',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    InkWell(
-                      onTap: onEdit,
-                      borderRadius: BorderRadius.circular(12),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: 64,
-                          minHeight: 44,
-                        ),
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.edit_outlined,
-                                    size: 14, color: Colors.white),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Edit',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: 78,
+                      height: 76,
+                      child: Image.asset(
+                        AppAssets.bottleShieldHero,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
-                // ── Stats strip ──
+                // ── Frosted Stats Strip ──
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white.withValues(alpha: 0.11),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.35),
+                      color: Colors.white.withValues(alpha: 0.22),
                     ),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
                   child: Row(
                     children: [
                       Expanded(
                         child: _StatItem(
+                          icon: Icons.shopping_bag_outlined,
                           label: 'Total Orders',
                           value: '$totalOrders',
+                          onTap: onTapOrders,
                         ),
                       ),
                       Container(
-                        width: 1, height: 32,
-                        color: Colors.white.withValues(alpha: 0.85),
+                        width: 1,
+                        height: 36,
+                        color: Colors.white.withValues(alpha: 0.28),
                       ),
                       Expanded(
                         child: _StatItem(
+                          icon: Icons.description_outlined,
                           label: 'Active Rx',
                           value: '$activeRx',
+                          onTap: onTapRx,
                         ),
                       ),
                       Container(
-                        width: 1, height: 32,
-                        color: Colors.white.withValues(alpha: 0.85),
+                        width: 1,
+                        height: 36,
+                        color: Colors.white.withValues(alpha: 0.28),
                       ),
                       Expanded(
                         child: _StatItem(
+                          icon: Icons.people_outline_rounded,
                           label: 'Members',
                           value: '$membersCount',
+                          onTap: onTapMembers,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
 
-                // ── Address bar ──
-                if (resolvedAddress.isNotEmpty)
-                  Container(
+                // ── Address Bar ──
+                const SizedBox(height: 10),
+                InkWell(
+                  onTap: onChangeAddress,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 9),
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      color: Colors.white.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.38),
+                        color: Colors.white.withValues(alpha: 0.18),
                       ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.location_on_rounded,
-                            size: 14, color: Colors.white),
+                        const Icon(
+                          Icons.location_on_rounded,
+                          size: 14,
+                          color: Colors.white,
+                        ),
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
-                            'Home: $resolvedAddress',
+                            resolvedAddress.isNotEmpty
+                                ? 'Home: $resolvedAddress'
+                                : 'Add your delivery address',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.92),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        InkWell(
-                          onTap: onChangeAddress,
-                          child: const Text(
-                            'CHANGE',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFA7F3D0),
-                              letterSpacing: 0.5,
-                            ),
+                        const Text(
+                          'Change ›',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
                           ),
                         ),
                       ],
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -965,35 +1346,50 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-// ── Stat item inside hero card ────────────────────────────────────────────────
 class _StatItem extends StatelessWidget {
-  const _StatItem({required this.label, required this.value});
+  const _StatItem({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
+
+  final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-            color: Colors.white,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Column(
+        children: [
+          Icon(icon, size: 16, color: Colors.white.withValues(alpha: 0.85)),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              height: 1.1,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label.toUpperCase(),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: Colors.white.withValues(alpha: 0.65),
-            letterSpacing: 0.4,
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.8),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1002,99 +1398,80 @@ class _FamilyPill extends StatelessWidget {
   const _FamilyPill({
     required this.label,
     this.tag,
-    this.icon = Icons.people_rounded,
-    required this.isSelected,
+    required this.isSelf,
     required this.onTap,
   });
 
   final String label;
   final String? tag;
-  final IconData icon;
-  final bool isSelected;
+  final bool isSelf;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-        decoration: BoxDecoration(
-          gradient: isSelected
-              ? const LinearGradient(
-                  colors: [Color(0xFF055A63), Color(0xFF087F8C)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: isSelected ? null : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? Colors.transparent
-                : const Color(0xFFE2E8F0),
-            width: 1.5,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelf
+                  ? AppTheme.primary.withValues(alpha: 0.6)
+                  : AppTheme.outlineBorder.withValues(alpha: 0.9),
+              width: isSelf ? 1.4 : 1,
+            ),
+            boxShadow: AppTheme.pillShadow,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFF087F8C).withValues(alpha: 0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: isSelected ? Colors.white : AppTheme.primary,
-            ),
-            const SizedBox(width: 7),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 160),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : AppTheme.text,
-                ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.person_outline_rounded,
+                size: 16,
+                color: isSelf ? AppTheme.primary : AppTheme.textSecondary,
               ),
-            ),
-            if (tag != null && tag!.isNotEmpty) ...[
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Colors.white.withValues(alpha: 0.2)
-                      : AppTheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
                 child: Text(
-                  tag!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: isSelected ? Colors.white : AppTheme.primary,
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.text,
                   ),
                 ),
               ),
+              if (tag != null && tag!.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelf ? AppTheme.primary : const Color(0xFFE5F6F9),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    tag!,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: isSelf ? Colors.white : AppTheme.primaryDark,
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1106,99 +1483,239 @@ class _QuickActionBadge {
     required this.label,
     required this.bg,
     required this.fg,
+    required this.trailingIcon,
   });
 
   final String label;
   final Color bg;
   final Color fg;
+  final IconData trailingIcon;
 }
 
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.title,
+    required this.leadingWidget,
     required this.badges,
-    required this.icon,
-    required this.iconBg,
-    required this.iconColor,
     required this.onTap,
   });
 
   final String title;
+  final Widget leadingWidget;
   final List<_QuickActionBadge> badges;
-  final IconData icon;
-  final Color iconBg;
-  final Color iconColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: AppTheme.outlineBorder.withValues(alpha: 0.75),
             ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(icon, size: 22, color: iconColor),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.text,
-              ),
-            ),
-            const SizedBox(height: 5),
-            ...badges.map(
-              (b) => Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: b.bg,
-                    borderRadius: BorderRadius.circular(8),
+            boxShadow: AppTheme.softCardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  leadingWidget,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.text,
+                      ),
+                    ),
                   ),
-                  child: Text(
-                    b.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: b.fg,
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF1F5F9),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...badges.map(
+                (b) => Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: b.bg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            b.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: b.fg,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(b.trailingIcon, size: 14, color: b.fg),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _QuickServicesRow extends StatelessWidget {
+  final VoidCallback onHealthRecords;
+  final VoidCallback onReminders;
+  final VoidCallback onOffers;
+  final VoidCallback onWallet;
+  final VoidCallback onSupport;
+
+  const _QuickServicesRow({
+    required this.onHealthRecords,
+    required this.onReminders,
+    required this.onOffers,
+    required this.onWallet,
+    required this.onSupport,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [
+      (
+        label: 'Health\nRecords',
+        icon: Icons.medical_information_outlined,
+        bg: const Color(0xFFE7F6F9),
+        fg: AppTheme.primaryDark,
+        onTap: onHealthRecords,
+      ),
+      (
+        label: 'Reminders',
+        icon: Icons.notifications_none_rounded,
+        bg: const Color(0xFFE7F6F9),
+        fg: AppTheme.primaryDark,
+        onTap: onReminders,
+      ),
+      (
+        label: 'Offers',
+        icon: Icons.local_offer_outlined,
+        bg: const Color(0xFFE8F7EE),
+        fg: const Color(0xFF15803D),
+        onTap: onOffers,
+      ),
+      (
+        label: 'Wallet',
+        icon: Icons.account_balance_wallet_outlined,
+        bg: const Color(0xFFE7F6F9),
+        fg: AppTheme.primaryDark,
+        onTap: onWallet,
+      ),
+      (
+        label: 'Help &\nSupport',
+        icon: Icons.support_agent_rounded,
+        bg: const Color(0xFFE7F6F9),
+        fg: AppTheme.primaryDark,
+        onTap: onSupport,
+      ),
+    ];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(tiles.length, (i) {
+        final t = tiles[i];
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 7),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: t.onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppTheme.outlineBorder.withValues(alpha: 0.7),
+                    ),
+                    boxShadow: AppTheme.pillShadow,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: t.bg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(t.icon, size: 18, color: t.fg),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: 28,
+                        child: Center(
+                          child: Text(
+                            t.label,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              height: 1.15,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 }
@@ -1232,25 +1749,21 @@ class _SettingsGroup extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppTheme.outlineBorder.withValues(alpha: 0.8),
+        ),
+        boxShadow: AppTheme.softCardShadow,
       ),
       child: Column(
         children: [
           for (int i = 0; i < rows.length; i++) ...[
             if (i > 0)
-              Divider(
+              const Divider(
                 height: 1,
                 thickness: 1,
                 indent: 68,
-                color: const Color(0xFFF1F5F9),
+                color: Color(0xFFF1F5F9),
               ),
             _SettingsRow(data: rows[i]),
           ],
@@ -1268,9 +1781,9 @@ class _SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: data.onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         child: Row(
           children: [
             Container(
@@ -1282,7 +1795,7 @@ class _SettingsRow extends StatelessWidget {
               ),
               child: Icon(data.icon, size: 20, color: data.iconColor),
             ),
-            const SizedBox(width: 13),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1299,13 +1812,18 @@ class _SettingsRow extends StatelessWidget {
                   Text(
                     data.subtitle,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: AppTheme.mutedText,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
               ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppTheme.mutedText,
             ),
           ],
         ),

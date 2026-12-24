@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/logging/app_logger.dart';
+import 'core/providers/wishlist_notifier.dart';
 import 'features/cart/providers/cart_notifier.dart';
 import 'features/profile/providers/profile_notifier.dart';
 import 'core/storage/hive_store.dart';
@@ -179,6 +180,10 @@ class _BootstrapGateState extends State<BootstrapGate> {
               deps.prescriptionRepository.wipeUser(uid),
             ]),
           ),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, CustomerPreferencesNotifier>(
+          create: (_) => CustomerPreferencesNotifier(deps.store),
+          update: (_, auth, prefs) => prefs!..bindUser(auth.userId),
         ),
         ChangeNotifierProxyProvider<AuthProvider, CartNotifier>(
           create: (_) => CartNotifier(deps.cartRepository, deps.initialCart),

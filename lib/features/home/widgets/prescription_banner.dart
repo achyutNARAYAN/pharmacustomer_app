@@ -5,11 +5,9 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/doctor_mascot.dart';
 import '../../prescriptions/prescription_upload_sheet.dart';
 
-/// Full-width teal banner prompting the user to upload a prescription.
+/// Deep teal gradient banner prompting users to upload a prescription.
 class PrescriptionBanner extends StatelessWidget {
-  // Minimum inner width (inside the 16px horizontal padding) needed for the
-  // single-row layout without squeezing the title/subtitle column.
-  static const double _wideLayoutMinWidth = 360.0;
+  static const double _wideLayoutMinWidth = 310.0;
 
   final ValueChanged<PlatformFile>? onUploadSelected;
 
@@ -24,68 +22,137 @@ class PrescriptionBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final wideThreshold =
-        _wideLayoutMinWidth + (textScale > 1.0 ? (textScale - 1.0) * 160.0 : 0.0);
+        _wideLayoutMinWidth + (textScale > 1.0 ? (textScale - 1.0) * 140.0 : 0.0);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppTheme.primary,
+        gradient: const LinearGradient(
+          colors: [AppTheme.heroTealStart, AppTheme.heroTealEnd],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primaryDark.withValues(alpha: 0.24),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isCompact = constraints.maxWidth < wideThreshold;
-          const textContent = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Order with Prescription',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  height: 1.2,
-                ),
+      child: Stack(
+        children: [
+          // Subtle ambient circle accents
+          Positioned(
+            top: -26,
+            right: -18,
+            child: Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.06),
               ),
-              SizedBox(height: 4),
-              Text(
-                'Pharmacist review required before dispensing',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+          Positioned(
+            bottom: -32,
+            left: 52,
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.05),
               ),
-            ],
-          );
-          final uploadButton = _UploadPrescriptionButton(
-            onPressed: () => _openUpload(context),
-            fullWidth: isCompact,
-          );
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < wideThreshold;
+              const textContent = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Order with Prescription',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                      height: 1.15,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Upload prescription before dispensing',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFFD6F3F6),
+                      fontSize: 12,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              );
 
-          if (isCompact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Row(
+              final uploadBtn = _UploadPrescriptionButton(
+                onPressed: () => _openUpload(context),
+                fullWidth: isCompact,
+              );
+
+              if (isCompact) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Row(
+                        children: [
+                          DoctorMascot(size: 64),
+                          SizedBox(width: 10),
+                          Expanded(child: textContent),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      uploadBtn,
+                    ],
+                  ),
+                );
+              }
+
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 14, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    _AnimatedDoctorBadge(),
-                    SizedBox(width: 14),
-                    Expanded(child: textContent),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: DoctorMascot(size: 82),
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: textContent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: uploadBtn,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                uploadButton,
-              ],
-            );
-          }
-
-          return Row(
-            children: [
-              const _AnimatedDoctorBadge(),
-              const SizedBox(width: 14),
-              const Expanded(child: textContent),
-              const SizedBox(width: 12),
-              uploadButton,
-            ],
-          );
-        },
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -105,81 +172,28 @@ class _UploadPrescriptionButton extends StatelessWidget {
     return ElevatedButton.icon(
       onPressed: onPressed,
       icon: const Icon(
-        Icons.upload_file,
+        Icons.cloud_upload_outlined,
         size: 16,
-        color: AppTheme.primary,
+        color: AppTheme.primaryDark,
       ),
       label: const Text(
-        'Upload prescription',
+        'Upload',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: AppTheme.primary,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
+          color: AppTheme.primaryDark,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
         ),
       ),
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.white,
-        foregroundColor: AppTheme.primary,
+        foregroundColor: AppTheme.primaryDark,
         elevation: 0,
-        minimumSize: Size(fullWidth ? double.infinity : 0, fullWidth ? 42 : 36),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: Size(fullWidth ? double.infinity : 0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-    );
-  }
-}
-
-class _AnimatedDoctorBadge extends StatefulWidget {
-  const _AnimatedDoctorBadge();
-
-  @override
-  State<_AnimatedDoctorBadge> createState() => _AnimatedDoctorBadgeState();
-}
-
-class _AnimatedDoctorBadgeState extends State<_AnimatedDoctorBadge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat(reverse: true);
-    _pulse = Tween<double>(begin: 0.94, end: 1.06).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _pulse,
-      child: Container(
-        width: 54,
-        height: 54,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.22),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.45),
-            width: 1.5,
-          ),
-        ),
-        child: ClipOval(
-          child: const DoctorMascot(size: 54),
+          borderRadius: BorderRadius.circular(22),
         ),
       ),
     );

@@ -2,13 +2,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_assets.dart';
 import '../../core/errors/failures.dart';
 import '../../core/models/cart_item.dart';
 import '../cart/providers/cart_notifier.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/atmospheric_background.dart';
+import '../../core/widgets/circle_action_button.dart';
+import '../../core/widgets/coming_soon_sheet.dart';
 import '../../core/widgets/customer_support_sheet.dart';
+import '../../core/widgets/pharma_illustrations.dart';
 import '../cart/cart.dart';
 import '../cart/live_tracking.dart';
 import '../cart/payment_processing.dart';
@@ -880,238 +885,540 @@ class _OrderHistoryState extends State<OrderHistory> with WidgetsBindingObserver
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppTheme.background,
-        title: const Text(
-          'Your Orders',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.support_agent_rounded, color: AppTheme.primary),
-            tooltip: 'Help & Support',
-            onPressed: () => showCustomerSupportSheet(context),
+      body: Stack(
+        children: [
+          const AtmosphericHeaderBackdrop(height: 230),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                _buildOrdersHeader(context),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: () => ordersProvider.refresh(),
+                    color: AppTheme.primary,
+                    child: orders.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: [
+                              SizedBox(
+                                height: MediaQuery.of(context).size.height * 0.62,
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(32),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const MedicalBagIllustration(size: 112),
+                                        const SizedBox(height: 16),
+                                        const Text(
+                                          'No orders placed yet',
+                                          style: TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppTheme.text,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        const Text(
+                                          'When you place medicines or health orders, they will appear here with live tracking, refills and tax invoices.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: AppTheme.mutedText,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 24),
+                                        ElevatedButton.icon(
+                                          onPressed: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => const Search(),
+                                            ),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.shopping_basket_outlined,
+                                          ),
+                                          label: const Text('Browse Medicines'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppTheme.primary,
+                                            foregroundColor: Colors.white,
+                                            minimumSize: Size.zero,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 24,
+                                              vertical: 13,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(24),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                            children: [
+                              // Rounded Pill Search Bar
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(26),
+                                  border: Border.all(
+                                    color: AppTheme.outlineBorder
+                                        .withValues(alpha: 0.7),
+                                  ),
+                                  boxShadow: AppTheme.pillShadow,
+                                ),
+                                child: TextField(
+                                  controller: _searchController,
+                                  textInputAction: TextInputAction.search,
+                                  onChanged: (val) =>
+                                      setState(() => _searchQuery = val),
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(
+                                      Icons.search_rounded,
+                                      color: AppTheme.primary,
+                                      size: 21,
+                                    ),
+                                    suffixIcon: _searchQuery.isNotEmpty
+                                        ? IconButton(
+                                            icon: const Icon(
+                                              Icons.clear,
+                                              size: 18,
+                                            ),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              setState(
+                                                () => _searchQuery = '',
+                                              );
+                                            },
+                                          )
+                                        : null,
+                                    hintText:
+                                        'Search medicines, order ID or store...',
+                                    hintStyle: const TextStyle(
+                                      fontSize: 13.5,
+                                      color: AppTheme.mutedText,
+                                    ),
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                      horizontal: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+
+                              // Pill Filters + Quick Action Button
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: [
+                                          ('All', 'All (${orders.length})'),
+                                          ('Active', 'Active'),
+                                          ('Delivered', 'Delivered'),
+                                          ('Cancelled', 'Cancelled'),
+                                        ].map((entry) {
+                                          final value = entry.$1;
+                                          final label = entry.$2;
+                                          final selected = filter == value;
+                                          return Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: Material(
+                                              color: selected
+                                                  ? AppTheme.primary
+                                                  : Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(22),
+                                              child: InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(22),
+                                                onTap: () => setState(
+                                                  () => filter = value,
+                                                ),
+                                                child: Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 14,
+                                                    vertical: 8,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      22,
+                                                    ),
+                                                    border: Border.all(
+                                                      color: selected
+                                                          ? AppTheme.primary
+                                                          : AppTheme
+                                                              .outlineBorder
+                                                              .withValues(
+                                                                alpha: 0.85,
+                                                              ),
+                                                    ),
+                                                    boxShadow: selected
+                                                        ? null
+                                                        : AppTheme.pillShadow,
+                                                  ),
+                                                  child: Text(
+                                                    label,
+                                                    style: TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: selected
+                                                          ? Colors.white
+                                                          : AppTheme
+                                                              .textSecondary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  CircleActionButton(
+                                    icon: Icons.tune_rounded,
+                                    tooltip: 'Order filters & support',
+                                    size: 38,
+                                    iconSize: 18,
+                                    onTap: () => _showOrdersFilterMenu(context),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+
+                              if (filteredOrders.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 40,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'No orders match "$filter"',
+                                      style: const TextStyle(
+                                        color: AppTheme.mutedText,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else ...[
+                                // ── 1. ACTIVE ORDERS SECTION ───────────────────
+                                if (activeOrders.isNotEmpty &&
+                                    (filter == 'All' || filter == 'Active')) ...[
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFF16A34A),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Active Orders (${activeOrders.length})',
+                                        style: const TextStyle(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppTheme.text,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 16),
+                                    child: Text(
+                                      'Your order is on the way',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppTheme.mutedText,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ...activeOrders.map(
+                                    (order) => Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 14),
+                                      child: _ActiveOrderCard(
+                                        order: order,
+                                        onTap: () => _showOrderDetailsSheet(
+                                          context,
+                                          order,
+                                        ),
+                                        onCancel: order.canCancel
+                                            ? () => _showCancelOrderDialog(
+                                                context,
+                                                order,
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+
+                                // ── 2. PAST ORDERS ARCHIVE ─────────────────────
+                                if (pastOrders.isNotEmpty &&
+                                    (filter == 'All' ||
+                                        filter == 'Delivered' ||
+                                        filter == 'Cancelled')) ...[
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.history_rounded,
+                                        size: 18,
+                                        color: AppTheme.text,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Expanded(
+                                        child: Text(
+                                          'Past Orders',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppTheme.text,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () {
+                                          if (filter != 'All') {
+                                            setState(() => filter = 'All');
+                                          }
+                                        },
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppTheme.primary,
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 4,
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'View All',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            SizedBox(width: 3),
+                                            Icon(
+                                              Icons.arrow_forward_rounded,
+                                              size: 15,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ...pastOrders.asMap().entries.map(
+                                    (entry) => Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 14),
+                                      child: _PastOrderCard(
+                                        order: entry.value,
+                                        useCapsuleIcon: entry.key.isEven,
+                                        onTap: () => _showOrderDetailsSheet(
+                                          context,
+                                          entry.value,
+                                        ),
+                                        onReorder: () => _handleReorder(
+                                          context,
+                                          entry.value,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ],
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ordersProvider.refresh(),
-        child: orders.isEmpty
-            ? ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.7,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                color: AppTheme.surfaceLow,
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: const Icon(
-                                Icons.receipt_long_outlined,
-                                size: 40,
-                                color: AppTheme.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            const Text(
-                              'No orders placed yet',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.text,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'When you place medicines or health orders, they will appear here with live tracking, refills and tax invoices.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: AppTheme.mutedText, height: 1.4),
-                            ),
-                            const SizedBox(height: 24),
-                            ElevatedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(builder: (_) => const Search()),
-                              ),
-                              icon: const Icon(Icons.shopping_basket_outlined),
-                              label: const Text('Browse Medicines'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.primary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                children: [
-                  // Clean Search Bar
-                  TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (val) => setState(() => _searchQuery = val),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search, color: AppTheme.primary, size: 20),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            )
-                          : null,
-                      hintText: 'Search medicines, order ID or store...',
-                      hintStyle: const TextStyle(fontSize: 13, color: AppTheme.mutedText),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+    );
+  }
 
-                  // Pill Filters
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: ['All', 'Active', 'Delivered', 'Cancelled']
-                          .map(
-                            (value) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(value),
-                                selected: filter == value,
-                                onSelected: (_) => setState(() => filter = value),
-                                backgroundColor: Colors.white,
-                                selectedColor: AppTheme.primary,
-                                showCheckmark: false,
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                labelStyle: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: filter == value ? Colors.white : AppTheme.textSecondary,
-                                ),
-                                side: BorderSide(
-                                  color: filter == value ? AppTheme.primary : const Color(0xFFE2E8F0),
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
+  Widget _buildOrdersHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Your Orders',
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.text,
+                    letterSpacing: -0.5,
                   ),
-                  const SizedBox(height: 16),
-
-                  if (filteredOrders.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child: Text(
-                          'No orders match "$filter"',
-                          style: const TextStyle(color: AppTheme.mutedText),
-                        ),
-                      ),
-                    )
-                  else ...[
-                    // ── 1. ACTIVE ORDERS SECTION (PINNED PROMINENT CARDS) ──
-                    if (activeOrders.isNotEmpty && (filter == 'All' || filter == 'Active')) ...[
-                      Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF16A34A),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'ACTIVE ORDERS (${activeOrders.length})',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.6,
-                              color: AppTheme.primaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      ...activeOrders.map(
-                        (order) => Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: _ActiveOrderCard(
-                            order: order,
-                            onTap: () => _showOrderDetailsSheet(context, order),
-                            onCancel: order.canCancel ? () => _showCancelOrderDialog(context, order) : null,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-
-                    // ── 2. PAST ORDERS ARCHIVE ──
-                    if (pastOrders.isNotEmpty && (filter == 'All' || filter == 'Delivered' || filter == 'Cancelled')) ...[
-                      if (activeOrders.isNotEmpty && filter == 'All') ...[
-                        const Text(
-                          'PAST ORDERS',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.6,
-                            color: AppTheme.mutedText,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      ...pastOrders.map(
-                        (order) => Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: _PastOrderCard(
-                            order: order,
-                            onTap: () => _showOrderDetailsSheet(context, order),
-                            onReorder: () => _handleReorder(context, order),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Track, manage and view your orders',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.mutedText,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: 44,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const MedicalBagIllustration(size: 74, compact: false),
+          const SizedBox(width: 6),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleActionButton(
+                icon: Icons.notifications_none_rounded,
+                tooltip: 'Order Notifications',
+                size: 40,
+                iconSize: 20,
+                onTap: () => showComingSoonSheet(
+                  context,
+                  title: 'Live Order Push Notifications',
+                  description:
+                      'Instant delivery status alerts, rider arrival pings, and refund updates will appear here soon.',
+                  icon: Icons.notifications_active_outlined,
+                ),
               ),
+              const SizedBox(height: 6),
+              CircleActionButton(
+                icon: Icons.support_agent_rounded,
+                tooltip: 'Order Support',
+                size: 34,
+                iconSize: 17,
+                backgroundColor: const Color(0xFFE3F5F8),
+                iconColor: AppTheme.primaryDark,
+                onTap: () => showCustomerSupportSheet(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showOrdersFilterMenu(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.outlineBorder,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Filter Orders',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.text,
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (final option in ['All', 'Active', 'Delivered', 'Cancelled'])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    filter == option
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: filter == option
+                        ? AppTheme.primary
+                        : AppTheme.mutedText,
+                  ),
+                  title: Text(
+                    option,
+                    style: TextStyle(
+                      fontWeight:
+                          filter == option ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                  onTap: () {
+                    setState(() => filter = option);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// ── Blinkit-Style Active Order Card (High prominence, live map action) ──
+/// ── Active Order Card with 4-Step Compact Stepper & OTP Guard ──
 class _ActiveOrderCard extends StatelessWidget {
   final OrderModel order;
   final VoidCallback onTap;
@@ -1128,218 +1435,290 @@ class _ActiveOrderCard extends StatelessWidget {
     final statusColor = _OrderHistoryState._statusTextColor(order.status);
     final statusBgColor = _OrderHistoryState._statusBgColor(order.status);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppTheme.primary.withValues(alpha: 0.35), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primary.withValues(alpha: 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: AppTheme.outlineBorder.withValues(alpha: 0.85),
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Row: Store & Status Pill
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceLow,
-                      borderRadius: BorderRadius.circular(10),
+            boxShadow: AppTheme.softCardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Row: 3D Bag Tile, Store Name & Status Pill
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5F6F9),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Center(
+                        child: MedicalBagIllustration(size: 40, compact: true),
+                      ),
                     ),
-                    child: const Icon(Icons.storefront_rounded, size: 18, color: AppTheme.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            order.storeName ?? 'Assigned pharmacy',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              color: AppTheme.text,
+                              letterSpacing: -0.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '#${order.orderId}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.mutedText,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusBgColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            order.isPaymentPending
+                                ? Icons.payment_rounded
+                                : Icons.local_shipping_rounded,
+                            size: 13,
+                            color: statusColor,
+                          ),
+                          const SizedBox(width: 5),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 112),
+                            child: Text(
+                              order.status.displayTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: statusColor,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 14,
+                            color: statusColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 4-Stage Visual Order Timeline Stepper
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+                child: OrderTimelineStepper(
+                  status: order.status,
+                  isCompact: true,
+                ),
+              ),
+
+              // Doorstep Delivery OTP (Active orders)
+              if (order.deliveryOtp != null &&
+                  order.deliveryOtp!.trim().isNotEmpty &&
+                  order.status.showDeliveryOtp)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE6F6F9),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppTheme.primary.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.key_rounded,
+                        size: 16,
+                        color: AppTheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Delivery OTP: ',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.primaryDark,
+                        ),
+                      ),
+                      Text(
+                        order.deliveryOtp!,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                          color: AppTheme.primaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+
+              // Footer: Total Bill + Pill Actions
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: Row(
+                  children: [
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          order.storeName ?? 'Assigned pharmacy',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.text),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        const Text(
+                          'Total Bill',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.mutedText,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                         Text(
-                          '#${order.orderId}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                          order.formattedTotal,
+                          style: const TextStyle(
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.text,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusBgColor,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      order.status.displayTitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: statusColor,
+                    const Spacer(),
+                    if (onCancel != null) ...[
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFDC2626),
+                          side: const BorderSide(color: Color(0xFFFCA5A5)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 9,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: onCancel,
+                        icon: const Icon(Icons.cancel_outlined, size: 15),
+                        label: const Text(
+                          'Cancel',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Doorstep Delivery OTP (Active orders)
-            if (order.deliveryOtp != null &&
-                order.deliveryOtp!.trim().isNotEmpty &&
-                order.status.showDeliveryOtp) ...[
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0F2F1),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.primary, width: 1),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.key_rounded, size: 16, color: AppTheme.primary),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Doorstep Delivery OTP: ',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primaryDark),
-                    ),
-                    Text(
-                      order.deliveryOtp!,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 2,
-                        color: AppTheme.primaryDark,
+                      const SizedBox(width: 8),
+                    ],
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: order.isPaymentPending
+                            ? const Color(0xFFD97706)
+                            : AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => order.isPaymentPending
+                                ? PaymentProcessing(
+                                    amount: order.totalPayablePaise / 100.0,
+                                    method: order.paymentMethod,
+                                    existingOrder: order,
+                                  )
+                                : LiveTracking(orderId: order.orderId),
+                          ),
+                        );
+                      },
+                      icon: Icon(
+                        order.isPaymentPending
+                            ? Icons.payment_rounded
+                            : Icons.moped_rounded,
+                        size: 16,
+                      ),
+                      label: Text(
+                        order.isPaymentPending ? 'Pay / Verify' : 'Track Order',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             ],
-
-            // Medicines Summary
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ...order.items.take(2).map((item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Text(
-                          '• ${item.name} × ${item.quantity}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                        ),
-                      )),
-                  if (order.items.length > 2)
-                    Text(
-                      '+ ${order.items.length - 2} more medicines',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.mutedText, fontStyle: FontStyle.italic),
-                    ),
-                ],
-              ),
-            ),
-
-            const Divider(height: 1, color: Color(0xFFE2E8F0)),
-
-            // Footer: Total & Track Button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              child: Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Total Bill', style: TextStyle(fontSize: 12, color: AppTheme.mutedText)),
-                      Text(
-                        order.formattedTotal,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.text),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  if (onCancel != null) ...[
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red.shade700,
-                        side: BorderSide(color: Colors.red.shade200),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: onCancel,
-                      child: const Text('Cancel', style: TextStyle(fontSize: 12)),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: order.isPaymentPending
-                          ? const Color(0xFFD97706)
-                          : AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => order.isPaymentPending
-                              ? PaymentProcessing(
-                                  amount: order.totalPayablePaise / 100.0,
-                                  method: order.paymentMethod,
-                                  existingOrder: order,
-                                )
-                              : LiveTracking(orderId: order.orderId),
-                        ),
-                      );
-                    },
-                    icon: Icon(
-                      order.isPaymentPending
-                          ? Icons.payment_rounded
-                          : Icons.moped_rounded,
-                      size: 16,
-                    ),
-                    label: Text(
-                      order.isPaymentPending ? 'Pay / Verify' : 'Track Order',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// ── Blinkit-Style Past Order Card (Clean, Reorder focused) ──
+/// ── Past Order Card with 3D Pill Icon, Invoice & Help/Reorder Pills ──
 class _PastOrderCard extends StatelessWidget {
   final OrderModel order;
+  final bool useCapsuleIcon;
   final VoidCallback onTap;
   final VoidCallback onReorder;
 
   const _PastOrderCard({
     required this.order,
+    required this.useCapsuleIcon,
     required this.onTap,
     required this.onReorder,
   });
@@ -1354,200 +1733,300 @@ class _PastOrderCard extends StatelessWidget {
     final statusColor = _OrderHistoryState._statusTextColor(order.status);
     final statusBgColor = _OrderHistoryState._statusBgColor(order.status);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: AppTheme.outlineBorder.withValues(alpha: 0.8),
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top: Store Name + Status Pill
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceLow,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.storefront_outlined, size: 16, color: AppTheme.primary),
+            boxShadow: AppTheme.softCardShadow,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE7F7FA),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Center(
+                  child: Category3DIcon(
+                    kind: useCapsuleIcon
+                        ? CategoryVisualKind.antibiotics
+                        : CategoryVisualKind.general,
+                    size: 30,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          order.storeName ?? 'pharmaCustomer Pharmacy',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.text),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                order.storeName ?? 'PharmaCustomer Pharmacy',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                  color: AppTheme.text,
+                                  letterSpacing: -0.2,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '#${order.orderId} • ${_formatDate(order.createdAt)}',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppTheme.mutedText,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(
-                          '#${order.orderId} • ${_formatDate(order.createdAt)}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusBgColor,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            order.status.displayTitle,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: statusBgColor,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      order.status.displayTitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Items Summary
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ...order.items.take(2).map((item) => Padding(
+                    const SizedBox(height: 8),
+                    ...order.items.take(2).map(
+                      (item) => Padding(
                         padding: const EdgeInsets.only(bottom: 2),
                         child: Text(
                           '• ${item.name} × ${item.quantity}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      )),
-                  if (order.items.length > 2)
-                    Text(
-                      '+ ${order.items.length - 2} more items',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.mutedText, fontStyle: FontStyle.italic),
-                    ),
-                  if (order.rejectionReason != null && order.rejectionReason!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Reason: ${order.rejectionReason}',
-                        style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
                       ),
                     ),
-                  if (order.cancellationReason != null && order.cancellationReason!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Reason: ${order.cancellationReason}',
-                        style: TextStyle(fontSize: 12, color: Colors.red.shade700),
-                      ),
-                    ),
-                  if (order.hasRefundActivity)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        order.isRefunded
-                            ? 'Refund completed${order.merchantRefundId != null ? ' · Ref ${order.merchantRefundId}' : ''}'
-                            : (order.isRefundFailed
-                                ? 'Refund issue — contact support'
-                                : 'Refund in progress'),
-                        style: TextStyle(
+                    if (order.items.length > 2)
+                      Text(
+                        '+ ${order.items.length - 2} more items',
+                        style: const TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: order.isRefunded
-                              ? const Color(0xFF16A34A)
-                              : (order.isRefundFailed
-                                  ? Colors.red.shade700
-                                  : const Color(0xFFB45309)),
+                          color: AppTheme.mutedText,
+                          fontStyle: FontStyle.italic,
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
-
-            // Bottom Actions Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: Row(
-                children: [
-                  Text(
-                    order.formattedTotal,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.text),
-                  ),
-                  const Spacer(),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => TaxInvoice(
-                            orderId: order.orderId,
-                            totalPaid: order.totalPayablePaise / 100.0,
-                            orderDate: order.createdAt,
+                    if (order.rejectionReason != null &&
+                        order.rejectionReason!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Reason: ${order.rejectionReason}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.amber.shade900,
                           ),
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.description_outlined, size: 14, color: AppTheme.text),
-                    label: const Text('Invoice', style: TextStyle(fontSize: 12, color: AppTheme.text)),
-                  ),
-                  const SizedBox(width: 8),
-                  if (isDelivered)
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      onPressed: onReorder,
-                      icon: const Icon(Icons.replay_rounded, size: 14),
-                      label: const Text('Reorder', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    if (order.cancellationReason != null &&
+                        order.cancellationReason!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Reason: ${order.cancellationReason}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.red.shade700,
+                          ),
+                        ),
                       ),
-                      onPressed: () => showCustomerSupportSheet(context, orderId: order.orderId),
-                      icon: const Icon(Icons.support_agent_rounded, size: 14, color: AppTheme.primary),
-                      label: const Text('Help', style: TextStyle(fontSize: 12, color: AppTheme.primaryDark)),
+                    if (order.hasRefundActivity)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Row(
+                          children: [
+                            Icon(
+                              order.isRefunded
+                                  ? Icons.check_circle_rounded
+                                  : (order.isRefundFailed
+                                      ? Icons.error_rounded
+                                      : Icons.schedule_rounded),
+                              size: 14,
+                              color: order.isRefunded
+                                  ? const Color(0xFF16A34A)
+                                  : (order.isRefundFailed
+                                      ? Colors.red.shade700
+                                      : const Color(0xFFB45309)),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                order.isRefunded
+                                    ? 'Refund completed${order.merchantRefundId != null ? ' · Ref ${order.merchantRefundId}' : ''}'
+                                    : (order.isRefundFailed
+                                        ? 'Refund issue — contact support'
+                                        : 'Refund in progress'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: order.isRefunded
+                                      ? const Color(0xFF16A34A)
+                                      : (order.isRefundFailed
+                                          ? Colors.red.shade700
+                                          : const Color(0xFFB45309)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          order.formattedTotal,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.text,
+                          ),
+                        ),
+                        const Spacer(),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.text,
+                            side: const BorderSide(color: Color(0xFFD6E4EA)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => TaxInvoice(
+                                  orderId: order.orderId,
+                                  totalPaid: order.totalPayablePaise / 100.0,
+                                  orderDate: order.createdAt,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.description_outlined,
+                            size: 14,
+                            color: AppTheme.text,
+                          ),
+                          label: const Text(
+                            'Invoice',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (isDelivered)
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.primaryDark,
+                              side: const BorderSide(color: Color(0xFFBCE4EA)),
+                              backgroundColor: const Color(0xFFF0FAFC),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 7,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: onReorder,
+                            icon: const Icon(Icons.refresh_rounded, size: 14),
+                            label: const Text(
+                              'Reorder',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          )
+                        else
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.primaryDark,
+                              side: const BorderSide(color: Color(0xFFBCE4EA)),
+                              backgroundColor: const Color(0xFFF0FAFC),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 7,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () => showCustomerSupportSheet(
+                              context,
+                              orderId: order.orderId,
+                            ),
+                            icon: const Icon(
+                              Icons.support_agent_rounded,
+                              size: 14,
+                            ),
+                            label: const Text(
+                              'Help',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

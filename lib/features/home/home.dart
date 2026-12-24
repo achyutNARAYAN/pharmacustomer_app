@@ -2,16 +2,19 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/theme.dart';
+import '../../core/constants/app_assets.dart';
 import '../../core/models/medicine_model.dart';
-import '../cart/providers/cart_notifier.dart';
 import '../../core/services/medicine_catalog_service.dart';
 import '../../core/storage/key_value_store.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/atmospheric_background.dart';
 import '../../core/widgets/cart_icon_button.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../../core/widgets/customer_support_sheet.dart';
-import 'search.dart';
 import '../cart/address.dart';
+import '../cart/providers/cart_notifier.dart';
 import '../medicine/medicine_detail.dart';
+import 'search.dart';
 import 'widgets/condition_item.dart';
 import 'widgets/prescription_banner.dart';
 import 'widgets/trending_card.dart';
@@ -20,12 +23,16 @@ class Home extends StatefulWidget {
   final String name;
   final String location;
   final ValueChanged<PlatformFile>? onPrescriptionUpload;
+  final VoidCallback? onOpenSearch;
+  final VoidCallback? onExploreCategories;
 
   const Home({
     super.key,
     required this.name,
     this.location = 'Set delivery location',
     this.onPrescriptionUpload,
+    this.onOpenSearch,
+    this.onExploreCategories,
   });
 
   @override
@@ -197,7 +204,6 @@ class _HomeState extends State<Home> {
     }
   }
 
-  // ── Time-of-day greeting ───────────────────────────────────────────────────
   String get _greeting {
     final hour = DateTime.now().hour;
     if (hour < 12) return 'Good Morning';
@@ -205,232 +211,398 @@ class _HomeState extends State<Home> {
     return 'Good Evening';
   }
 
+  void _navigateToSearch({bool autoFocus = false}) {
+    if (!autoFocus && widget.onExploreCategories != null) {
+      widget.onExploreCategories!();
+      return;
+    }
+    if (autoFocus && widget.onOpenSearch != null) {
+      widget.onOpenSearch!();
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => Search(autoFocus: autoFocus)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: _buildAppBar(),
-      body: RefreshIndicator(
-        onRefresh: _handleRefresh,
-        color: AppTheme.primary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _welcomeRow(context),
-              const SizedBox(height: 14),
-              _locationChip(context),
-              const SizedBox(height: 16),
-              _searchBar(context),
-              const SizedBox(height: 22),
-              PrescriptionBanner(onUploadSelected: widget.onPrescriptionUpload),
-              const SizedBox(height: 28),
-              _browseByConcernHeader(context),
-              const SizedBox(height: 14),
-              _conditionRow(),
-              const SizedBox(height: 28),
-              _trendingHeader(context),
-              const SizedBox(height: 14),
-              _trendingRow(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── AppBar ────────────────────────────────────────────────────────────────
-
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      automaticallyImplyLeading: false,
-      title: Row(
+      body: Stack(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
+          const AtmosphericHeaderBackdrop(height: 295),
+          SafeArea(
+            bottom: false,
+            child: RefreshIndicator(
+              onRefresh: _handleRefresh,
               color: AppTheme.primary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.local_pharmacy_outlined,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'PharmaCustomer',
-                maxLines: 1,
-                style: TextStyle(
-                  color: AppTheme.primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
-                ),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                children: [
+                  _buildTopBar(context),
+                  const SizedBox(height: 12),
+                  _buildHeroGreetingAndLocation(context),
+                  const SizedBox(height: 14),
+                  _searchBar(context),
+                  const SizedBox(height: 16),
+                  _buildDoorstepHeroBanner(context),
+                  const SizedBox(height: 14),
+                  PrescriptionBanner(
+                    onUploadSelected: widget.onPrescriptionUpload,
+                  ),
+                  const SizedBox(height: 24),
+                  _browseByConcernHeader(context),
+                  const SizedBox(height: 12),
+                  _conditionRow(),
+                  const SizedBox(height: 24),
+                  _trendingHeader(context),
+                  const SizedBox(height: 12),
+                  _trendingRow(),
+                ],
               ),
             ),
           ),
         ],
       ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.support_agent_rounded),
-          tooltip: 'Help & Support',
-          onPressed: () => showCustomerSupportSheet(context),
-        ),
-        const CartIconButton(),
-        const SizedBox(width: 4),
-      ],
     );
   }
 
-  // ── Section builders ───────────────────────────────────────────────────────
-
-  Widget _welcomeRow(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildTopBar(BuildContext context) {
+    return Row(
       children: [
-        Text(
-          'WELCOME BACK',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: AppTheme.mutedText,
-            letterSpacing: 1,
-          ),
+        const Expanded(
+          child: TwoToneBrandTitle(fontSize: 19, showIconBadge: true),
         ),
-        const SizedBox(height: 4),
-        Text(
-          '$_greeting, ${widget.name}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineMedium?.copyWith(fontSize: 20, height: 1.15),
+        const SizedBox(width: 8),
+        CircleActionButton(
+          icon: Icons.support_agent_rounded,
+          tooltip: 'Help & Support',
+          onTap: () => showCustomerSupportSheet(context),
         ),
+        const SizedBox(width: 8),
+        const CartIconButton(circular: true),
       ],
     );
   }
 
-  Widget _locationChip(BuildContext context) {
+  Widget _buildHeroGreetingAndLocation(BuildContext context) {
     final isUnset = widget.location.trim().isEmpty ||
         widget.location.trim() == 'Set delivery location';
+    final displayName = widget.name.trim().isNotEmpty
+        ? widget.name.trim().split(' ').first
+        : 'there';
 
-    return Semantics(
-      button: true,
-      label: isUnset
-          ? 'Set delivery location'
-          : 'Delivering to ${widget.location}. Tap to change',
-      child: Material(
-        color: isUnset ? AppTheme.primaryContainer : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const Address()),
-            );
-          },
-          child: ExcludeSemantics(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 50),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isUnset ? AppTheme.primary : AppTheme.outlineBorder,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isUnset
-                        ? Icons.add_location_alt_outlined
-                        : Icons.location_on_rounded,
-                    size: 20,
-                    color: AppTheme.primary,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                button: true,
+                label: isUnset
+                    ? 'Set delivery location'
+                    : 'Delivering to ${widget.location}. Tap to change',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => const Address()),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.location_on_rounded,
+                              size: 14,
+                              color: AppTheme.primaryDark,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isUnset ? 'Set location' : 'Delivering to',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: AppTheme.primaryDark,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
                         Text(
-                          isUnset ? 'Set delivery location' : 'Delivering to',
+                          isUnset ? 'Add delivery address' : widget.location,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: isUnset ? 13 : 12,
-                            fontWeight:
-                                isUnset ? FontWeight.w700 : FontWeight.w600,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
                             color: isUnset
                                 ? AppTheme.primaryDark
-                                : AppTheme.mutedText,
+                                : AppTheme.text,
                           ),
                         ),
-                        if (!isUnset)
-                          Text(
-                            widget.location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.text,
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                  const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: AppTheme.primaryDark,
-                    size: 22,
-                  ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                '$_greeting, $displayName 👋',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                  letterSpacing: -0.4,
+                  color: AppTheme.text,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Your health, our priority • Delivered with care',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.mutedText,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
-      ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 92,
+          height: 92,
+          child: Image.asset(
+            AppAssets.shieldPlusPills,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _searchBar(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const Search(autoFocus: true)),
-      ),
-      child: Container(
-        height: 54,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppTheme.outlineBorder),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
+    return Semantics(
+      button: true,
+      label: 'Search medicines, brands, generics',
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(26),
+          onTap: () => _navigateToSearch(autoFocus: true),
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: AppTheme.outlineBorder.withValues(alpha: 0.75),
+              ),
+              boxShadow: AppTheme.pillShadow,
             ),
-          ],
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.search_rounded,
+                  color: AppTheme.textSecondary,
+                  size: 21,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Search medicines, brands, generics...',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppTheme.mutedText,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: AppTheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildDoorstepHeroBanner(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFEDF8FA), Color(0xFFD0EFF4)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFC9EAF0)),
+        boxShadow: AppTheme.softCardShadow,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 10, 14),
         child: Row(
           children: [
-            const Icon(Icons.search, color: AppTheme.primary, size: 20),
-            const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'Search medicines, brands, generics...',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: AppTheme.mutedText, fontSize: 14),
+              flex: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.bolt_rounded,
+                          size: 13,
+                          color: AppTheme.primary,
+                        ),
+                        SizedBox(width: 3),
+                        Text(
+                          'Fast & Reliable',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Medicines\n',
+                          style: TextStyle(
+                            fontSize: 21,
+                            height: 1.1,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.text,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        TextSpan(
+                          text: 'at your ',
+                          style: TextStyle(
+                            fontSize: 20,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.text,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        TextSpan(
+                          text: 'Doorstep',
+                          style: TextStyle(
+                            fontSize: 20,
+                            height: 1.15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.primary,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Order now and stay healthy!',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: () => _navigateToSearch(autoFocus: false),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.coralCta,
+                      foregroundColor: Colors.white,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Shop Medicines'),
+                        SizedBox(width: 5),
+                        Icon(Icons.arrow_forward_rounded, size: 15),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 10,
+              child: Image.asset(
+                AppAssets.heroScooterRider,
+                height: 138,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.moped_rounded,
+                  size: 76,
+                  color: AppTheme.primary,
+                ),
               ),
             ),
           ],
@@ -443,24 +615,35 @@ class _HomeState extends State<Home> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Flexible(
+        const Flexible(
           child: Text(
-            'Browse by Condition',
-            style: Theme.of(context).textTheme.headlineSmall,
+            'Browse by Category',
+            style: TextStyle(
+              fontSize: 17.5,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.text,
+              letterSpacing: -0.3,
+            ),
           ),
         ),
         TextButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const Search()),
+          onPressed: () => _navigateToSearch(autoFocus: false),
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.primary,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           ),
-          child: const Text(
-            'View all  ›',
-            style: TextStyle(
-              color: AppTheme.primary,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'View all',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+              SizedBox(width: 3),
+              Icon(Icons.arrow_forward_rounded, size: 15),
+            ],
           ),
         ),
       ],
@@ -471,9 +654,10 @@ class _HomeState extends State<Home> {
     final dynamicCats = MedicineCatalogService.buildCategories(
       _trendingMedicines,
       includeAllTile: false,
-    ).take(3).toList();
+    ).take(4).toList();
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final cat in dynamicCats) ...[
           Expanded(
@@ -481,33 +665,88 @@ class _HomeState extends State<Home> {
               icon: cat.icon,
               label: cat.label,
               iconColor: cat.iconColor,
+              pastelBgColor: cat.pastelBgColor,
+              visualKind: cat.visualKind,
               categoryName: cat.categoryQuery,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
         ],
-        const Expanded(
+        if (dynamicCats.isEmpty) ...[
+          const Expanded(
+            child: ConditionItem(
+              icon: Icons.medication_outlined,
+              label: 'All Medicines',
+              iconColor: AppTheme.primary,
+              pastelBgColor: Color(0xFFE0F7FA),
+              visualKind: CategoryVisualKind.allMedicines,
+              categoryName: 'All',
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        Expanded(
           child: ConditionItem(
-            icon: Icons.category_outlined,
-            label: 'All Meds',
-            iconColor: AppTheme.primary,
+            icon: Icons.grid_view_rounded,
+            label: 'More',
+            iconColor: AppTheme.textSecondary,
             categoryName: 'All',
+            isMoreTile: true,
+            onTap: () => _navigateToSearch(autoFocus: false),
           ),
         ),
       ],
     );
   }
 
-  Widget _trendingHeader(BuildContext context) => Text(
-    'Popular medicines',
-    style: Theme.of(context).textTheme.headlineSmall,
-  );
+  Widget _trendingHeader(BuildContext context) {
+    return Row(
+      children: [
+        const Text(
+          'Popular Medicines',
+          style: TextStyle(
+            fontSize: 17.5,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.text,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFEFEA),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.local_fire_department_rounded,
+                size: 13,
+                color: Color(0xFFEA580C),
+              ),
+              SizedBox(width: 4),
+              Text(
+                'Most Ordered',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFC2410C),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _trendingRow() {
     if (_isLoadingTrending && _trendingMedicines.isEmpty) {
       return const Center(
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
+          padding: EdgeInsets.symmetric(vertical: 28),
           child: CircularProgressIndicator(),
         ),
       );
@@ -519,7 +758,7 @@ class _HomeState extends State<Home> {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: AppTheme.outlineBorder),
         ),
         child: Center(
@@ -547,7 +786,7 @@ class _HomeState extends State<Home> {
     }
 
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final cardHeight = 240 + (textScale - 1.0).clamp(0.0, 1.0) * 64;
+    final cardHeight = 232 + (textScale - 1.0).clamp(0.0, 1.0) * 56;
     return SizedBox(
       height: cardHeight,
       child: ListView.separated(
@@ -557,11 +796,11 @@ class _HomeState extends State<Home> {
         itemBuilder: (context, index) {
           final med = _trendingMedicines[index];
           return SizedBox(
-            width: 180,
+            width: 154,
             child: GestureDetector(
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
+                MaterialPageRoute<void>(
                   builder: (_) => MedicineDetail(medicine: med),
                 ),
               ),
@@ -569,16 +808,18 @@ class _HomeState extends State<Home> {
                 id: med.id,
                 title: med.name,
                 subtitle: med.tag ?? med.description,
-                price: '₹${med.price}',
+                price: med.price,
+                mrp: med.mrp,
+                discountPercent: med.discountPercent,
                 imageUrl: med.imageUrl,
                 requiresPrescription: med.requiresPrescription,
                 tag: med.requiresPrescription ? 'Rx' : 'OTC',
                 tagColor: med.requiresPrescription
-                    ? Colors.amber.shade50
-                    : Colors.teal.shade50,
+                    ? const Color(0xFFFEF3C7)
+                    : const Color(0xFFE6F6F9),
                 tagTextColor: med.requiresPrescription
-                    ? Colors.amber.shade900
-                    : Colors.teal.shade800,
+                    ? const Color(0xFF92400E)
+                    : AppTheme.primaryDark,
               ),
             ),
           );

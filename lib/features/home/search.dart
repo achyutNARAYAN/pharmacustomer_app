@@ -1,13 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
+import '../../core/constants/app_assets.dart';
 import '../../core/models/medicine_model.dart';
 import '../../core/models/cart_item.dart';
+import '../../core/providers/wishlist_notifier.dart';
 import '../cart/cart_add_helper.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/atmospheric_background.dart';
 import '../../core/widgets/cart_icon_button.dart';
+import '../../core/widgets/circle_action_button.dart';
 import '../../core/widgets/medicine_image.dart';
+import '../../core/widgets/pharma_illustrations.dart';
 import '../prescriptions/prescription_upload_sheet.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/medicine_catalog_service.dart';
@@ -29,6 +35,9 @@ class Search extends StatefulWidget {
 
 class _SearchState extends State<Search> {
   final TextEditingController _searchController = TextEditingController();
+  final PageController _bannerController = PageController();
+  final ScrollController _browseScrollController = ScrollController();
+  final GlobalKey _categoriesSectionKey = GlobalKey();
   Timer? _debounceTimer;
   int _searchRequestId = 0;
   SearchFilterState _filterState = const SearchFilterState();
@@ -125,6 +134,11 @@ class _SearchState extends State<Search> {
           _lastCompletedQuery = query;
           _searchFailed = false;
         });
+        if (query.trim().length >= 2) {
+          try {
+            context.read<CustomerPreferencesNotifier?>()?.recordSearch(query);
+          } catch (_) {}
+        }
       }
     } catch (_) {
       if (mounted && currentRequestId == _searchRequestId) {
@@ -181,7 +195,33 @@ class _SearchState extends State<Search> {
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
+    _bannerController.dispose();
+    _browseScrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openPrescriptionUpload() async {
+    final file = await showPrescriptionUploadSheet(context);
+    if (file == null || !mounted) return;
+    final name = context.read<ProfileNotifier?>()?.name;
+    await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute<Object?>(
+        builder: (_) => PrescriptionReview(
+          file: file,
+          patientName: name?.isNotEmpty == true ? name! : 'Customer',
+        ),
+      ),
+    );
+  }
+
+  void _runQuickSearch(String term) {
+    _debounceTimer?.cancel();
+    _searchController.text = term;
+    _searchController.selection = TextSelection.fromPosition(
+      TextPosition(offset: term.length),
+    );
+    _fetchLiveMedicines(term);
   }
 
   @override
@@ -190,99 +230,121 @@ class _SearchState extends State<Search> {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: BackButton(
-          color: AppTheme.text,
-          onPressed: widget.onBack ?? () => Navigator.pop(context),
-        ),
-        title: Container(
-          height: 48,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.outlineBorder),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primary.withValues(alpha: 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: TextField(
-            controller: _searchController,
-            autofocus: widget.autoFocus,
-            onChanged: _onSearchChanged,
-            onSubmitted: (val) {
-              _debounceTimer?.cancel();
-              final trimmed = val.trim();
-              if (trimmed.isNotEmpty) {
-                _fetchLiveMedicines(trimmed);
-              } else if (_filterState.hasActiveFiltersOrSort) {
-                _fetchLiveMedicines('');
-              } else {
-                setState(() {
-                  _liveMedicines = [];
-                  _isSearching = false;
-                  _lastCompletedQuery = null;
-                  _searchFailed = false;
-                });
-              }
-            },
-            decoration: InputDecoration(
-              hintText: 'Search medicines, brands, generics...',
-              prefixIcon: const Icon(
-                Icons.search,
-                color: AppTheme.primary,
-                size: 20,
-              ),
-              suffixIcon: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_searchController.text.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(
-                        Icons.close,
-                        size: 18,
-                        color: Colors.grey,
-                      ),
-                      onPressed: () {
-                        _debounceTimer?.cancel();
-                        _searchController.clear();
-                        if (_filterState.hasActiveFiltersOrSort) {
-                          setState(() {
-                            _liveMedicines = [];
-                            _isSearching = true;
-                            _lastCompletedQuery = null;
-                            _searchFailed = false;
-                          });
-                          _fetchLiveMedicines('');
-                        } else {
-                          setState(() {
-                            _liveMedicines = [];
-                            _isSearching = false;
-                            _lastCompletedQuery = null;
-                            _searchFailed = false;
-                          });
-                        }
-                      },
-                    ),
-                ],
-              ),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+      body: Stack(
+        children: [
+          const AtmosphericHeaderBackdrop(height: 220),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                _buildTopSearchHeader(context),
+                Expanded(child: _buildBody(query)),
+              ],
             ),
           ),
-        ),
-        actions: const [
-          CartIconButton(iconColor: AppTheme.primary),
-          SizedBox(width: 4),
         ],
       ),
-      body: _buildBody(query),
+    );
+  }
+
+  Widget _buildTopSearchHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Row(
+        children: [
+          CircleActionButton(
+            icon: Icons.arrow_back_ios_new_rounded,
+            tooltip: 'Back',
+            size: 40,
+            iconSize: 18,
+            onTap: widget.onBack ?? () => Navigator.pop(context),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              height: 46,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: AppTheme.outlineBorder.withValues(alpha: 0.75),
+                ),
+                boxShadow: AppTheme.pillShadow,
+              ),
+              child: TextField(
+                controller: _searchController,
+                autofocus: widget.autoFocus,
+                onChanged: _onSearchChanged,
+                onSubmitted: (val) {
+                  _debounceTimer?.cancel();
+                  final trimmed = val.trim();
+                  if (trimmed.isNotEmpty) {
+                    _fetchLiveMedicines(trimmed);
+                  } else if (_filterState.hasActiveFiltersOrSort) {
+                    _fetchLiveMedicines('');
+                  } else {
+                    setState(() {
+                      _liveMedicines = [];
+                      _isSearching = false;
+                      _lastCompletedQuery = null;
+                      _searchFailed = false;
+                    });
+                  }
+                },
+                decoration: InputDecoration(
+                  hintText: 'Search medicines, brands...',
+                  hintStyle: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppTheme.mutedText,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppTheme.textSecondary,
+                    size: 20,
+                  ),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: AppTheme.mutedText,
+                          ),
+                          onPressed: () {
+                            _debounceTimer?.cancel();
+                            _searchController.clear();
+                            if (_filterState.hasActiveFiltersOrSort) {
+                              setState(() {
+                                _liveMedicines = [];
+                                _isSearching = true;
+                                _lastCompletedQuery = null;
+                                _searchFailed = false;
+                              });
+                              _fetchLiveMedicines('');
+                            } else {
+                              setState(() {
+                                _liveMedicines = [];
+                                _isSearching = false;
+                                _lastCompletedQuery = null;
+                                _searchFailed = false;
+                              });
+                            }
+                          },
+                        )
+                      : null,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const CartIconButton(circular: true),
+        ],
+      ),
     );
   }
 
@@ -334,125 +396,555 @@ class _SearchState extends State<Search> {
 
   // ── Browse categories ─────────────────────────────────────────────────────
 
+  List<String> _popularSearchTerms(BuildContext context) {
+    CustomerPreferencesNotifier? prefs;
+    try {
+      prefs = context.watch<CustomerPreferencesNotifier>();
+    } catch (_) {}
+
+    final cached = MedicineCatalogService.getCachedMedicines();
+    final defaults = [
+      'Dolo 650',
+      'Augmentin',
+      'Crocin',
+      'Pantocid',
+      'Neurobion',
+    ];
+    final combined = <String>[
+      ...(prefs?.recentSearches ?? const <String>[]),
+      for (final med in cached.take(6)) med.name,
+      ...defaults,
+    ];
+    final seen = <String>{};
+    final result = <String>[];
+    for (final raw in combined) {
+      final clean = raw.trim();
+      if (clean.isEmpty) continue;
+      final short = clean.split(' ').take(2).join(' ');
+      if (seen.add(short.toLowerCase())) {
+        result.add(short);
+        if (result.length >= 6) break;
+      }
+    }
+    return result;
+  }
+
   Widget _buildBrowseCategoriesView() {
+    final popularTerms = _popularSearchTerms(context);
+
     return RefreshIndicator(
       onRefresh: () => _loadDynamicCategories(forceRefresh: true),
       color: AppTheme.primary,
       child: SingleChildScrollView(
+        controller: _browseScrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── 1. Quick Filter & Sort Strip ───────────────────────────────────
+            // ── 1. Quick Filter & Sort Strip ──────────────────────────────
             SearchFilterQuickBar(
               state: _filterState,
               onOpenFilterSheet: _openFilterSheet,
               onOpenSortSheet: _openSortSheet,
               onStateChanged: _updateFilterState,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // ── 2. Shop by Health Concern Header ───────────────────────────────
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.grid_view_rounded,
-                    color: AppTheme.primary,
-                    size: 16,
-                  ),
+            // ── 2. Browse by Health Concern Hero Carousel ─────────────────
+            _buildHeroCarousel(),
+            const SizedBox(height: 10),
+            Center(
+              child: SmoothPageIndicator(
+                controller: _bannerController,
+                count: 3,
+                effect: const ExpandingDotsEffect(
+                  activeDotColor: AppTheme.primaryDark,
+                  dotColor: Color(0xFFC5DEE4),
+                  dotHeight: 6,
+                  dotWidth: 6,
+                  expansionFactor: 3.0,
+                  spacing: 5,
                 ),
-                const SizedBox(width: 8),
-                const Text(
-                  'Browse by Health Concern',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.text,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            const Padding(
-              padding: EdgeInsets.only(left: 30),
-              child: Text(
-                'Browse prescription and over-the-counter medicines',
-                style: TextStyle(color: AppTheme.mutedText, fontSize: 12),
               ),
             ),
             const SizedBox(height: 16),
 
-            // ── 3. Dynamic 2-Column Health Category Grid ────────────────────
-            if (_isLoadingCategories && _categories.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppTheme.primary),
-                ),
-              )
-            else if (_categoriesLoadFailed && _categories.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  children: [
-                    const Icon(
-                      Icons.cloud_off_rounded,
-                      color: AppTheme.mutedText,
-                      size: 32,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Could not load categories from catalogue.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.textSecondary,
-                        fontWeight: FontWeight.w600,
+            // ── 3. Dynamic 2-Column Health Category Grid ──────────────────
+            Container(
+              key: _categoriesSectionKey,
+              child: _isLoadingCategories && _categories.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(
+                        child: CircularProgressIndicator(color: AppTheme.primary),
                       ),
+                    )
+                  : _categoriesLoadFailed && _categories.isEmpty
+                  ? Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: AppTheme.mutedText,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Could not load categories from catalogue.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () =>
+                                _loadDynamicCategories(forceRefresh: true),
+                            child: const Text('Tap to retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : GridView.builder(
+                      itemCount: _categories.length,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 11,
+                        crossAxisSpacing: 11,
+                        mainAxisExtent: 82 +
+                            ((MediaQuery.textScalerOf(context).scale(14) / 14) -
+                                    1.0)
+                                .clamp(0.0, 1.0) *
+                                36,
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = _categories[index];
+                        return _buildClinicalCategoryCard(item);
+                      },
                     ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () =>
-                          _loadDynamicCategories(forceRefresh: true),
-                      child: const Text('Tap to retry'),
+            ),
+            const SizedBox(height: 18),
+
+            // ── 4. Upload Prescription Promo Card ─────────────────────────
+            _buildUploadPrescriptionCard(),
+            const SizedBox(height: 20),
+
+            // ── 5. Popular Searches Strip ─────────────────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Popular Searches',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.text,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CategoryDetail(categoryName: 'All'),
                     ),
-                  ],
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.primary,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'View All',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(width: 3),
+                      Icon(Icons.arrow_forward_rounded, size: 15),
+                    ],
+                  ),
                 ),
-              )
-            else
-              GridView.builder(
-                itemCount: _categories.length,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  mainAxisExtent: 74 +
-                      ((MediaQuery.textScalerOf(context).scale(14) / 14) - 1.0)
-                          .clamp(0.0, 1.0) *
-                          34,
-                ),
-                itemBuilder: (context, index) {
-                  final item = _categories[index];
-                  return _buildClinicalCategoryCard(item);
-                },
+              ],
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: popularTerms
+                    .map(
+                      (term) => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Material(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(22),
+                            onTap: () => _runQuickSearch(term),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                  color: AppTheme.outlineBorder
+                                      .withValues(alpha: 0.85),
+                                ),
+                                boxShadow: AppTheme.pillShadow,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.search_rounded,
+                                    size: 15,
+                                    color: AppTheme.mutedText,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    term,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.text,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
               ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeroCarousel() {
+    final slides = [
+      (
+        pill: 'Your Health, Our Priority',
+        pillIcon: Icons.favorite_rounded,
+        pillIconColor: const Color(0xFF16A34A),
+        headlineTop: 'Browse by',
+        headlineAccent: 'Health Concern',
+        subtitle: 'Find the right medicines, faster!',
+        ctaLabel: 'Explore Categories',
+        asset: AppAssets.bottleShieldHero,
+        onTap: () {
+          final ctx = _categoriesSectionKey.currentContext;
+          if (ctx != null) {
+            Scrollable.ensureVisible(
+              ctx,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        },
+      ),
+      (
+        pill: 'Pharmacist Verified',
+        pillIcon: Icons.verified_rounded,
+        pillIconColor: AppTheme.primary,
+        headlineTop: 'Order with',
+        headlineAccent: 'Your Prescription',
+        subtitle: 'Quick verification before dispensing',
+        ctaLabel: 'Upload Rx',
+        asset: AppAssets.rxClipboard,
+        onTap: _openPrescriptionUpload,
+      ),
+      (
+        pill: 'Fast Doorstep Delivery',
+        pillIcon: Icons.bolt_rounded,
+        pillIconColor: const Color(0xFFF59E0B),
+        headlineTop: '100% Genuine',
+        headlineAccent: 'Medicines & Care',
+        subtitle: 'Browse our complete pharmacy catalogue',
+        ctaLabel: 'Browse All',
+        asset: AppAssets.heroScooterRider,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => const CategoryDetail(categoryName: 'All'),
+          ),
+        ),
+      ),
+    ];
+
+    return SizedBox(
+      height: 176,
+      child: PageView.builder(
+        controller: _bannerController,
+        itemCount: slides.length,
+        itemBuilder: (context, index) {
+          final s = slides[index];
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFEAF8FA), Color(0xFFC5ECF1)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFBFE6EC)),
+              boxShadow: AppTheme.softCardShadow,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 13,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                s.pill,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.primaryDark,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(s.pillIcon, size: 12, color: s.pillIconColor),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        s.headlineTop,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.text,
+                          height: 1.1,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      Text(
+                        s.headlineAccent,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primaryDark,
+                          height: 1.15,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ElevatedButton(
+                        onPressed: s.onTap,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryDark,
+                          foregroundColor: Colors.white,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(s.ctaLabel),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.arrow_forward_rounded, size: 14),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  flex: 9,
+                  child: Image.asset(
+                    s.asset,
+                    height: 126,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.medical_services_rounded,
+                      size: 64,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildUploadPrescriptionCard() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFE7F7F9), Color(0xFFCDEFF3)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFC2E8EE)),
+        boxShadow: AppTheme.softCardShadow,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 62,
+            height: 62,
+            child: Image.asset(
+              AppAssets.rxClipboard,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.receipt_long_rounded,
+                size: 42,
+                color: AppTheme.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDDF5EB),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Quick & Easy',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF15803D),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'Upload Prescription',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Get your medicines with ease',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            onPressed: _openPrescriptionUpload,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryDark,
+              foregroundColor: Colors.white,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Upload'),
+                SizedBox(width: 4),
+                Icon(Icons.arrow_forward_rounded, size: 15),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -463,45 +955,35 @@ class _SearchState extends State<Search> {
       label: '${item.label}, ${item.subtitle}',
       child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(
+            MaterialPageRoute<void>(
               builder: (_) => CategoryDetail(categoryName: item.categoryQuery),
             ),
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.02),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppTheme.outlineBorder.withValues(alpha: 0.75),
+              ),
+              boxShadow: AppTheme.softCardShadow,
             ),
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppTheme.primary.withValues(alpha: 0.15),
-                      width: 1,
-                    ),
+                    color: item.pastelBgColor,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
-                    item.icon,
-                    color: AppTheme.primaryDark,
-                    size: 20,
+                  child: Center(
+                    child: Category3DIcon(kind: item.visualKind, size: 28),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -516,7 +998,7 @@ class _SearchState extends State<Search> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
                           color: AppTheme.text,
                           letterSpacing: -0.2,
                         ),
@@ -524,10 +1006,10 @@ class _SearchState extends State<Search> {
                       const SizedBox(height: 2),
                       Text(
                         item.subtitle,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           color: AppTheme.mutedText,
                           height: 1.2,
                         ),
@@ -535,11 +1017,11 @@ class _SearchState extends State<Search> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
                 const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 12,
-                  color: AppTheme.mutedText,
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: AppTheme.primaryDark,
                 ),
               ],
             ),

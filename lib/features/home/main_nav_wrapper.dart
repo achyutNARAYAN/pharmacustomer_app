@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets/app_toast.dart';
-import '../cart/providers/cart_notifier.dart';
 import '../profile/providers/profile_notifier.dart';
 import '../prescriptions/providers/prescription_provider.dart';
 import '../prescriptions/repositories/prescription_repository.dart';
@@ -58,6 +57,18 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
         workAddress: profile.workAddress,
         parentsAddress: profile.parentsAddress,
       );
+    }
+  }
+
+  void _switchToTab(int i) {
+    setState(() {
+      _currentIndex = i;
+      _visitedTabs.add(i);
+    });
+    if (i == 3) {
+      context.read<PrescriptionProvider>().ensureLoaded();
+    } else if (i == 4) {
+      context.read<CustomerAddressProvider>().ensureLoaded();
     }
   }
 
@@ -143,6 +154,7 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
                   name: profile.name,
                   location: loc,
                   onPrescriptionUpload: _reviewHomePrescription,
+                  onExploreCategories: () => _switchToTab(1),
                 );
               },
             ),
@@ -169,71 +181,18 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
                 email: profile.email,
                 address: profile.address,
                 onEdit: _editProfile,
+                onSwitchTab: _switchToTab,
               )
             else
               const SizedBox.shrink(),
           ],
         ),
       ),
-      bottomNavigationBar: Consumer2<CartNotifier, OrdersProvider>(
-        builder: (_, cart, orders, _) => BottomNavigationBar(
+      bottomNavigationBar: Consumer<OrdersProvider>(
+        builder: (_, orders, _) => _PharmaBottomNavBar(
           currentIndex: _currentIndex,
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: AppTheme.primary,
-          unselectedItemColor: AppTheme.mutedText,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
-          showUnselectedLabels: true,
-          elevation: 8,
-          onTap: (i) {
-            setState(() {
-              _currentIndex = i;
-              _visitedTabs.add(i);
-            });
-            if (i == 3) {
-              context.read<PrescriptionProvider>().ensureLoaded();
-            } else if (i == 4) {
-              context.read<CustomerAddressProvider>().ensureLoaded();
-            }
-          },
-          items: [
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: 'Home',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.search_rounded),
-              activeIcon: Icon(Icons.search_rounded),
-              label: 'Search',
-            ),
-            BottomNavigationBarItem(
-              icon: _BadgedIcon(
-                icon: Icons.local_shipping_outlined,
-                count: orders.activeCount,
-                color: AppTheme.mutedText,
-              ),
-              activeIcon: _BadgedIcon(
-                icon: Icons.local_shipping_rounded,
-                count: orders.activeCount,
-                color: AppTheme.primary,
-              ),
-              label: 'Orders',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.description_outlined),
-              activeIcon: Icon(Icons.description_rounded),
-              label: 'Rx Vault',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline_rounded),
-              activeIcon: Icon(Icons.person_rounded),
-              label: 'Profile',
-            ),
-          ],
+          activeOrderCount: orders.activeCount,
+          onTap: _switchToTab,
         ),
       ),
       ),
@@ -242,6 +201,129 @@ class _MainNavWrapperState extends State<MainNavWrapper> {
 }
 
 // ── Helper widgets ────────────────────────────────────────────────────────────
+
+class _PharmaBottomNavBar extends StatelessWidget {
+  final int currentIndex;
+  final int activeOrderCount;
+  final ValueChanged<int> onTap;
+
+  const _PharmaBottomNavBar({
+    required this.currentIndex,
+    required this.activeOrderCount,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      const (
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        label: 'Home',
+        badge: 0,
+      ),
+      const (
+        icon: Icons.search_rounded,
+        activeIcon: Icons.search_rounded,
+        label: 'Search',
+        badge: 0,
+      ),
+      (
+        icon: Icons.local_shipping_outlined,
+        activeIcon: Icons.local_shipping_rounded,
+        label: 'Orders',
+        badge: activeOrderCount,
+      ),
+      const (
+        icon: Icons.description_outlined,
+        activeIcon: Icons.description_rounded,
+        label: 'Rx Vault',
+        badge: 0,
+      ),
+      const (
+        icon: Icons.person_outline_rounded,
+        activeIcon: Icons.person_rounded,
+        label: 'Profile',
+        badge: 0,
+      ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(
+          top: BorderSide(color: Color(0xFFE5F0F4)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            children: List.generate(items.length, (i) {
+              final item = items[i];
+              final selected = currentIndex == i;
+              final color = selected ? AppTheme.primary : AppTheme.mutedText;
+
+              return Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: selected,
+                  label: item.badge > 0
+                      ? '${item.label}, ${item.badge} active'
+                      : item.label,
+                  child: InkWell(
+                    onTap: () => onTap(i),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _BadgedIcon(
+                          icon: selected ? item.activeIcon : item.icon,
+                          count: item.badge,
+                          color: color,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                            color: color,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          height: 3,
+                          width: selected ? 22 : 0,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _BadgedIcon extends StatelessWidget {
   final IconData icon;
@@ -256,36 +338,36 @@ class _BadgedIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (count == 0) return Icon(icon, color: color);
-    return Semantics(
-      label: '$count active ${count == 1 ? 'order' : 'orders'}',
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Icon(icon, color: color),
-          Positioned(
-            right: -7,
-            top: -5,
-            child: ExcludeSemantics(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: const BoxDecoration(
-                  color: AppTheme.error,
-                  borderRadius: BorderRadius.all(Radius.circular(10)),
-                ),
-                child: Text(
-                  '$count',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
+    if (count == 0) return Icon(icon, color: color, size: 23);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon, color: color, size: 23),
+        Positioned(
+          right: -8,
+          top: -5,
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: AppTheme.error,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: Text(
+                count > 99 ? '99+' : '$count',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

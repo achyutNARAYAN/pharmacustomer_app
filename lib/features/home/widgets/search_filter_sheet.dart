@@ -63,6 +63,7 @@ class SearchFilterQuickBar extends StatelessWidget {
           const SizedBox(width: 8),
           _QuickPill(
             key: const Key('quick_filter_in_stock'),
+            leadingDotColor: const Color(0xFF16A34A),
             label: 'In Stock',
             selected: state.availableOnly,
             onTap: () => onStateChanged(
@@ -151,6 +152,7 @@ class SearchFilterQuickBar extends StatelessWidget {
 class _QuickPill extends StatelessWidget {
   final IconData? icon;
   final IconData? trailingIcon;
+  final Color? leadingDotColor;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -159,6 +161,7 @@ class _QuickPill extends StatelessWidget {
     super.key,
     this.icon,
     this.trailingIcon,
+    this.leadingDotColor,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -167,24 +170,38 @@ class _QuickPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bgColor = selected ? AppTheme.primaryContainer : Colors.white;
-    final borderColor = selected ? AppTheme.primary : AppTheme.outlineBorder;
+    final borderColor = selected
+        ? AppTheme.primary
+        : AppTheme.outlineBorder.withValues(alpha: 0.85);
     final fgColor = selected ? AppTheme.primaryDark : AppTheme.textSecondary;
 
     return Material(
       color: bgColor,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(color: borderColor),
+            boxShadow: selected ? null : AppTheme.pillShadow,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (leadingDotColor != null) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: leadingDotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               if (icon != null) ...[
                 Icon(icon, size: 15, color: fgColor),
                 const SizedBox(width: 5),
@@ -192,7 +209,7 @@ class _QuickPill extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                   color: fgColor,
                 ),

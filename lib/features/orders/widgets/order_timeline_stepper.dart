@@ -103,7 +103,7 @@ class OrderTimelineStepper extends StatelessWidget {
     return _buildFullStepper();
   }
 
-  /// Compact Horizontal Step Bar (ideal for Cards & Overview)
+  /// Compact 4-stage Horizontal Stepper matching the Orders card design.
   Widget _buildCompactStepper() {
     final currentStep = status.timelineStep;
     final isTerminal = status.isTerminal;
@@ -111,44 +111,102 @@ class OrderTimelineStepper extends StatelessWidget {
     if (isTerminal) {
       return _buildTerminalBanner();
     }
+    if (status == OrderStatus.PAYMENT_PENDING) {
+      return _buildPaymentPendingBanner();
+    }
+
+    // Collapse the 7-step backend state machine into 4 clear customer stages:
+    // 0: Order Placed (step >= 1)
+    // 1: Preparing Order (STORE_ACCEPTED / PACKING / READY_FOR_PICKUP -> step >= 2)
+    // 2: Out for Delivery (DRIVER_ASSIGNED / OUT_FOR_DELIVERY -> step >= 5)
+    // 3: Delivered (step >= 7)
+    final activeStage = currentStep >= 7
+        ? 3
+        : (currentStep >= 5
+            ? 2
+            : (currentStep >= 2 ? 1 : 0));
+
+    const stages = [
+      (label: 'Order\nPlaced', icon: Icons.check_rounded),
+      (label: 'Preparing\nOrder', icon: Icons.inventory_2_rounded),
+      (label: 'Out for\nDelivery', icon: Icons.moped_rounded),
+      (label: 'Delivered', icon: Icons.check_rounded),
+    ];
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: List.generate(_steps.length, (index) {
-            final stepIndex = index + 1;
-            final isDone = currentStep >= stepIndex;
-            final isCurrent = currentStep == stepIndex;
-
-            return Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: isDone
-                            ? AppTheme.primary
-                            : (isCurrent ? AppTheme.primaryDark : Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: List.generate(stages.length * 2 - 1, (idx) {
+              if (idx.isOdd) {
+                final leftStage = idx ~/ 2;
+                final segmentDone = activeStage > leftStage;
+                return Expanded(
+                  child: Container(
+                    height: 2.5,
+                    color: segmentDone
+                        ? AppTheme.primary
+                        : const Color(0xFFD9E4EA),
                   ),
-                  if (index < _steps.length - 1) const SizedBox(width: 3),
-                ],
+                );
+              }
+              final stageIndex = idx ~/ 2;
+              final isCompleted =
+                  activeStage > stageIndex || (activeStage == 3 && stageIndex == 3);
+              final isCurrent = activeStage == stageIndex && activeStage < 3;
+              final isReached = isCompleted || isCurrent;
+
+              return Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isReached
+                      ? AppTheme.primary
+                      : const Color(0xFFCBD5E1),
+                  boxShadow: isCurrent
+                      ? [
+                          BoxShadow(
+                            color: AppTheme.primary.withValues(alpha: 0.25),
+                            blurRadius: 0,
+                            spreadRadius: 3.5,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Icon(
+                  isCurrent ? stages[stageIndex].icon : Icons.check_rounded,
+                  size: isCurrent ? 13 : 14,
+                  color: Colors.white,
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(stages.length, (stageIndex) {
+            final isReached = activeStage >= stageIndex;
+            final isCurrent = activeStage == stageIndex;
+            return Expanded(
+              child: Text(
+                stages[stageIndex].label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.2,
+                  fontWeight: isCurrent
+                      ? FontWeight.w700
+                      : (isReached ? FontWeight.w600 : FontWeight.w500),
+                  color: isReached ? AppTheme.text : AppTheme.mutedText,
+                ),
               ),
             );
           }),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          status.timelineStepLabel,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.primaryDark,
-          ),
         ),
       ],
     );
